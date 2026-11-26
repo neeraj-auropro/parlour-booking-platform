@@ -1,0 +1,19 @@
+name: Clarification
+description: Something in a story is unclear, contradictory, or needs a decision before work continues
+title: "[CLAR] "
+labels: ["type:clarification"]
+body:
+  - type: input
+    id: story
+    attributes: {label: Story key, placeholder: BKG-003}
+    validations: {required: true}
+  - type: textarea
+    id: question
+    attributes: {label: The question, description: Quote the exact line from the story or prototype that is unclear.}
+    validations: {required: true}
+  - type: textarea
+    id: options
+    attributes: {label: Options and their consequences}
+  - type: textarea
+    id: impact
+    attributes: {label: What is blocked until this is answered}

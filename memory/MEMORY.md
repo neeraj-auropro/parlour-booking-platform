@@ -1,0 +1,7 @@
+- **Read docs/AI-RULES.md first** — evidence for every claim, no invented APIs or requirements, no scope beyond the story.
+- **₹0 constraint** — free tiers only, no credit card on any account.
+- **Prototype is source of truth for screens** — `mocks/personas-prototype.html`; a prototype change means specs may have drifted.
+- **Capacity is open (C-001)** — don't hard-code one customer per slot.
+- **The owner is not technical** — admin screens need big targets, plain words, one-tap actions.
+- **Stories are generated** — edit `tools/catalogue.py` on a `plan/` branch, then `make generate`.
+- **One story = one branch = one PR**, into `develop`, only when `make check-deps` says READY.

@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  plan-integrity:
+    name: Plan integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Lint the plan (dependencies, cycles, tiers, Gherkin)
+        run: make lint-plan
+      - name: Generated specs, demos and board are up to date
+        run: |
+          make generate
+          git diff --exit-code || (echo "::error::Run 'make generate' and commit the result." && exit 1)
+
+  app:
+    name: App checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip until the app is scaffolded (FND-001)
+        if: hashFiles('package.json') == ''
+        run: echo "No package.json yet — app checks start with FND-001."
+      - uses: actions/setup-node@v4
+        if: hashFiles('package.json') != ''
+        with: {node-version-file: .nvmrc, cache: npm}
+      - uses: actions/setup-java@v4
+        if: hashFiles('package.json') != ''
+        with: {distribution: temurin, java-version: "21"}
+      - if: hashFiles('package.json') != ''
+        run: npm ci
+      - name: Lint, type check, unit tests
+        if: hashFiles('package.json') != ''
+        run: npm run check
+      - name: Security rules tests (Firestore emulator)
+        if: hashFiles('package.json') != ''
+        run: npm run test:rules
+      - name: Build
+        if: hashFiles('package.json') != ''
+        run: npm run build

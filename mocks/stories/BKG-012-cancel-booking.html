@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BKG-012 · Cancel a booking — story demo</title>
+<style>
+:root{--bg:#fbf6f3;--surface:#fff;--ink:#2b1726;--soft:#6f5867;--line:#ead9d8;--plum:#5a2149;
+--kum:#9e2a3a;--turm:#b9781a;--ok:#1f7a4d;--tint:#f5e7ea;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1218;--surface:#241820;--ink:#f4e8ee;--soft:#bba5b2;
+--line:#3a2a33;--plum:#e2a4c8;--kum:#f08898;--turm:#e6b45e;--ok:#72d3a2;--tint:#2f2029;color-scheme:dark}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--plum)}.wrap{max-width:980px;margin:auto;padding:24px 20px 64px}
+.crumbs{font-size:14px;color:var(--soft);display:flex;gap:6px;flex-wrap:wrap}
+.crumbs a{color:var(--soft)}
+h1{font:600 clamp(26px,4.5vw,38px)/1.15 "Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;margin:10px 0 6px;color:var(--plum)}
+h2{font:600 21px/1.3 "Iowan Old Style",Palatino,Georgia,serif;margin:40px 0 12px}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 18px}
+.tag{border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:13px;background:var(--surface)}
+.tag.key{background:var(--plum);color:var(--bg);border-color:var(--plum);font-weight:600}
+.story{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;max-width:70ch}
+.story p{margin:4px 0}.story b{color:var(--kum)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button,.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);
+border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
+button.primary{background:var(--plum);border-color:var(--plum);color:var(--bg)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--turm);outline-offset:2px}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:center}
+.col{display:flex;flex-direction:column;gap:8px}.col h3{font-size:13px;color:var(--soft);margin:0 0 2px;font-weight:600}
+.arrow{color:var(--soft);font-size:22px}
+.node{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;padding:8px 10px;
+background:var(--surface);text-decoration:none;color:var(--ink);font-size:14px}
+.node b{font-size:12px;color:var(--soft)}.node.me{border:2px solid var(--plum)}.node.me b{color:var(--plum)}
+.empty{font-size:14px;color:var(--soft)}
+@media (max-width:640px){.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button[aria-selected=true]{background:var(--plum);color:var(--bg);border-color:var(--plum)}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ol.steps li{display:grid;grid-template-columns:72px 1fr;gap:12px;padding:12px;border-radius:8px;border:1px solid transparent;
+opacity:.35;transition:opacity .25s,background .25s}
+ol.steps li.seen{opacity:1}ol.steps li.now{opacity:1;background:var(--tint);border-color:var(--line)}
+ol.steps .k{font-weight:700;font-size:14px;color:var(--kum)}
+ol.steps li[data-k=Then] .k,ol.steps li[data-k=And].then .k{color:var(--ok)}
+.nav{display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap}.nav .count{margin-left:auto;color:var(--soft);font-size:14px}
+@media (prefers-reduced-motion:reduce){ol.steps li{transition:none}}
+ul.traps{margin:0;padding-left:20px}ul.traps li{margin:6px 0;max-width:72ch}
+.frame{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.frame iframe{display:block;width:100%;height:560px;border:0}
+.frame p{margin:0;padding:10px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+.check h3{font-size:15px;margin:18px 0 6px}
+.check label{display:flex;gap:10px;align-items:flex-start;padding:6px 0;max-width:80ch;cursor:pointer}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--plum);flex:none}
+.bar{height:8px;background:var(--tint);border-radius:99px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+.note{font-size:14px;color:var(--soft);max-width:72ch}
+</style></head><body><div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../developer-board.html">Developer board</a><span>/</span>
+<span>Booking</span><span>/</span><span>Customer Changes</span></nav>
+<h1>Cancel a booking</h1>
+<div class="meta"><span class="tag key">BKG-012</span><span class="tag">Tier S3</span>
+<span class="tag">P1</span><span class="tag">ui, data</span></div>
+<div class="story"><p><b>As a</b> customer</p><p><b>I want</b> to cancel my booking</p>
+<p><b>So that</b> the slot is freed for someone else.</p></div>
+<div class="tools"><button id="copyBranch">Copy branch name</button>
+<a class="btn" href="../../specs/booking/customer-changes/cancel-booking/cancel-booking.story.md">Open the story file</a></div>
+<p class="note">Branch <code>story/BKG-012-cancel-booking</code> · Issue <code>[BKG-012] Cancel a booking</code></p>
+
+<h2>Where it sits</h2>
+<div class="flow"><div class="col"><h3>Needs merged first</h3><a class="node " href="BKG-007-confirm-booking.html"><b>BKG-007</b><span>Confirm a booking</span></a><a class="node " href="SET-011-set-request-rules.html"><b>SET-011</b><span>Set request expiry and cancellation cutoff</span></a></div><div class="arrow" aria-hidden="true">→</div>
+<div class="col"><h3>This story</h3><div class="node me"><b>BKG-012</b><span>Cancel a booking</span></div></div>
+<div class="arrow" aria-hidden="true">→</div><div class="col"><h3>Unblocks</h3><a class="node " href="BKG-013-reschedule-booking.html"><b>BKG-013</b><span>Reschedule a booking</span></a><a class="node " href="NTF-001-notification-bell.html"><b>NTF-001</b><span>Notification bell</span></a></div></div>
+
+<h2>Scenarios, step by step</h2>
+<p class="note">Each scenario is an acceptance criterion. Step through it with the buttons or the arrow keys.
+Every step must be true in the finished feature, and each scenario needs a test titled with its ID.</p>
+<div class="tabs" id="tabs" role="tablist" aria-label="Acceptance criteria"></div>
+<div class="stage"><ol class="steps" id="steps"></ol>
+<div class="nav"><button id="prev">Back</button><button id="next" class="primary">Next step</button>
+<button id="all">Show all</button><span class="count" id="count"></span></div>
+<div id="live" class="note" aria-live="polite" style="position:absolute;left:-9999px"></div></div>
+
+<h2>Traps to test for</h2>
+<ul class="traps"><li>None beyond the standard checks.</li></ul>
+
+<h2>Screen</h2>
+<div class="frame"><iframe title="Prototype screen booking-status" loading="lazy" src="../personas-prototype.html#booking-status"></iframe><p>Prototype route <code>#booking-status</code>. The prototype is the source of truth for this screen. <a href="../personas-prototype.html#booking-status">Open full size</a></p></div>
+
+<h2>Verification checklist</h2>
+<p class="note">Tick as you collect evidence, then copy it into the pull request. Ticks are not saved on this page.</p>
+<div class="bar" aria-hidden="true"><i id="bar"></i></div><p class="note" id="prog"></p>
+<div class="check"><section><h3>Acceptance criteria</h3><label><input type="checkbox"><span>AC-1 proved by a named test</span></label><label><input type="checkbox"><span>AC-2 proved by a named test</span></label></section><section><h3>Standard checks — ui</h3><label><input type="checkbox"><span>Matches the prototype screen: layout, copy, spacing and tokens (screenshots attached to the PR)</span></label><label><input type="checkbox"><span>Loading, empty, error and success states are all implemented and demonstrated</span></label><label><input type="checkbox"><span>Works at 360 px wide on Android Chrome and on iPhone Safari (Playwright mobile viewports)</span></label><label><input type="checkbox"><span>No console errors or warnings; no layout shift while loading</span></label><label><input type="checkbox"><span>Fully usable by keyboard; every control has an accessible name; focus is visible</span></label><label><input type="checkbox"><span>Respects reduced motion; text contrast meets WCAG AA in light and dark themes</span></label></section><section><h3>Standard checks — data</h3><label><input type="checkbox"><span>Firestore rules updated in the same PR as the code that needs them</span></label><label><input type="checkbox"><span>Rules tests pass for signed out, guest, customer, another customer and owner</span></label><label><input type="checkbox"><span>Every state change that depends on current data runs in a transaction</span></label><label><input type="checkbox"><span>Timestamps are server timestamps; nothing trusts the phone clock</span></label><label><input type="checkbox"><span>No personal data (names, phone numbers) in publicly readable documents</span></label></section><section><h3>Process</h3><label><input type="checkbox"><span>Issue was READY (all dependencies merged) when work started — `make check-deps` output in the PR</span></label><label><input type="checkbox"><span>Branch is named exactly as in this story and was cut from the latest `develop`</span></label><label><input type="checkbox"><span>Implementation plan was written in the review file and approved before coding</span></label><label><input type="checkbox"><span>Every AC and V item has a test whose title starts with its ID, and each test failed before the change</span></label><label><input type="checkbox"><span>`npm run check`, rules tests and build pass locally; output pasted in the review</span></label><label><input type="checkbox"><span>No changes outside this story&#x27;s scope; any deviation is recorded as a clarification and approved</span></label><label><input type="checkbox"><span>Implementation review complete with `**Status**: Done`</span></label><label><input type="checkbox"><span>PR uses the template, links the issue with `Closes #…`, and all CI checks are green</span></label><label><input type="checkbox"><span>PR reviewed with `/review-pr` (and by a second person where possible) before merging</span></label></section></div>
+<div class="tools"><button id="copyCheck" class="primary">Copy checklist as markdown</button></div>
+</div>
+<script>
+const D={"branch": "story/BKG-012-cancel-booking", "ac": [{"id": "AC-1", "steps": [{"k": "Given", "t": "a booking more than the cutoff away"}, {"k": "When", "t": "the customer cancels"}, {"k": "Then", "t": "it becomes Cancelled and the slot reopens."}]}, {"id": "AC-2", "steps": [{"k": "Given", "t": "a booking inside the cutoff"}, {"k": "When", "t": "she tries to cancel"}, {"k": "Then", "t": "she is shown the parlour's phone number to call instead."}]}]};let tab=0,pos=0;
+const $=s=>document.querySelector(s);
+function drawTabs(){$("#tabs").innerHTML=D.ac.map((a,i)=>`<button role="tab" aria-selected="${i===tab}" data-i="${i}">${a.id}</button>`).join("")}
+function drawStage(){const s=D.ac[tab].steps;let then=false;
+$("#steps").innerHTML=s.map((x,i)=>{if(x.k==="Then")then=true;
+return`<li data-k="${x.k}" class="${i<pos?"seen":""} ${i===pos?"now":""} ${then&&x.k==="And"?"then":""}"><span class="k">${x.k}</span><span>${x.t.replace(/[&<]/g,c=>c==="&"?"&amp;":"&lt;")}</span></li>`}).join("");
+$("#count").textContent=`Step ${pos+1} of ${s.length}`;$("#prev").disabled=pos===0;$("#next").disabled=pos===s.length-1;
+const live=$("#live");live.textContent=`${s[pos].k} ${s[pos].t}`}
+$("#tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;tab=+b.dataset.i;pos=0;drawTabs();drawStage()};
+$("#prev").onclick=()=>{pos=Math.max(0,pos-1);drawStage()};
+$("#next").onclick=()=>{pos=Math.min(D.ac[tab].steps.length-1,pos+1);drawStage()};
+$("#all").onclick=()=>{pos=D.ac[tab].steps.length-1;document.querySelectorAll("#steps li").forEach(l=>l.classList.add("seen"));drawStage();document.querySelectorAll("#steps li").forEach(l=>l.classList.add("seen"))};
+document.addEventListener("keydown",e=>{if(e.target.matches("input"))return;if(e.key==="ArrowRight")$("#next").click();if(e.key==="ArrowLeft")$("#prev").click()});
+function progress(){const b=[...document.querySelectorAll(".check input")];const n=b.filter(x=>x.checked).length;
+$("#bar").style.width=(100*n/b.length)+"%";$("#prog").textContent=`${n} of ${b.length} checked`}
+document.querySelector(".check").addEventListener("change",progress);
+function copy(text,btn,label){navigator.clipboard.writeText(text).then(()=>{btn.textContent="Copied";setTimeout(()=>btn.textContent=label,1400)},()=>{btn.textContent="Copy failed — select manually"})}
+$("#copyBranch").onclick=e=>copy(D.branch,e.target,"Copy branch name");
+$("#copyCheck").onclick=e=>{let md="";document.querySelectorAll(".check section").forEach(s=>{md+=`### ${s.querySelector("h3").textContent}\n`;
+s.querySelectorAll("label").forEach(l=>{md+=`- [${l.querySelector("input").checked?"x":" "}] ${l.querySelector("span").textContent}\n`});md+="\n"});copy(md,e.target,"Copy checklist as markdown")};
+drawTabs();drawStage();progress();
+</script>
+</body></html>

@@ -1,0 +1,80 @@
+# Contributing
+
+Read this once. [docs/WORKFLOW.md](docs/WORKFLOW.md) is the process; [docs/AI-RULES.md](docs/AI-RULES.md)
+binds every AI-assisted step.
+
+## 0. The loop
+
+```
+  PICK → READ → PLAN (approved) → BUILD (tests first) → VERIFY (evidence) → PR → REVIEW → MERGE
+  /pick-story  story + demo  /plan-story  /implement-story  /verify-story  /raise-pr  /review-pr  squash
+```
+
+## 1. One story is one file
+
+`specs/{module}/{feature}/{story}/{story}.story.md`, generated from `tools/catalogue.py`:
+
+| § | Section | Purpose |
+|:--:|---|---|
+| — | Metadata | Key, tier, priority, persona, kind, branch, issue title, demo, review path |
+| 1 | User story | As a / I want / So that |
+| 2 | Business value | Why it matters |
+| 3 | Scope | In scope, out of scope (with sibling stories), stop-and-ask rule |
+| 4 | Acceptance criteria | AC-n Gherkin scenarios + V-n verification traps — the contract |
+| 5 | Dependencies | Must be merged first; module prerequisites; what it unblocks |
+| 6 | Design reference | Prototype screen, demo page, architecture, clarifications |
+| 7 | Test plan | Every AC/V ID → test level → required test title prefix |
+| 8 | Workflow | The exact branch and commands for this story |
+| 9 | Verification checklist | AC, traps, standard checks by kind, process checks |
+| 10 | Definition of done | — |
+
+Each story also has a **demo page** (`mocks/stories/<KEY>-<slug>.html`): where it sits in the flow,
+every scenario step by step, the traps, the prototype screen and an interactive checklist.
+
+## 2. The app's script contract
+
+CI calls these, so the scaffold (FND-001) must provide them:
+
+| Script | Does |
+|---|---|
+| `npm run check` | ESLint (zero warnings) + `tsc --noEmit` + unit/component tests |
+| `npm run test:rules` | Firestore security-rules tests in the emulator |
+| `npm run test:e2e` | Playwright against emulators at mobile viewports |
+| `npm run build` | Production build |
+| `npm run emulators` / `npm run seed` | Local emulators and sample data |
+
+## 3. Tests
+
+- Every test that proves a requirement has a title starting with its ID: `AC-2: …`, `V-1: …`.
+- Each must be seen **failing before** the implementation.
+- Rules tests use the harness (FND-007) and cover signed out, guest, customer, another customer, owner.
+- Coverage ≥ 80% on changed code.
+
+## 4. Implementation review
+
+`execution/{module}/{feature}/{story}/{story}.implementation.review.md` — created at planning,
+completed at verification. It is what marks a story built: CI and the dependency checker read it.
+
+```markdown
+# Implementation review: <KEY> <title>
+**Status**: In progress | Done
+**Branch**: story/<KEY>-<slug>  ·  **Issue**: #N  ·  **PR**: #N
+
+## Plan          approach, files, data & rules, tests table, states, risks, out of scope, approval
+## Built         what changed, by commit
+## Proved        real output of npm run check, test:rules, build
+## Verified      one row per §9 item: verdict + evidence
+## Deviations    "None" or clarification IDs
+## Stubbed       anything faked, and the story that replaces it
+```
+
+## 5. Secrets
+
+Never commit `.env`, service-account keys or tokens. `.env.example` lists names only. The FCM
+service account lives only in Cloudflare Worker secrets.
+
+## 6. Generated files
+
+`specs/**` (except vision, personas, system, architecture, technology), `mocks/stories/*` and
+`mocks/developer-board.html` are generated. CI fails if they are out of date. Change the plan in
+`tools/catalogue.py` on a `plan/` branch and run `make generate`.

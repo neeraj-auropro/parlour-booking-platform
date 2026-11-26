@@ -1,0 +1,21 @@
+name: Bug
+description: Something that worked as a story's acceptance criteria say it should, and now doesn't
+title: "[BUG] "
+labels: ["type:bug"]
+body:
+  - type: input
+    id: story
+    attributes: {label: Story key that defines the expected behaviour, placeholder: BKG-005}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: Steps to reproduce}
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes: {label: Expected (quote the AC ID), placeholder: "AC-1: exactly one succeeds …"}
+    validations: {required: true}
+  - type: textarea
+    id: actual
+    attributes: {label: Actual, description: Include screenshots, phone model and browser.}
+    validations: {required: true}

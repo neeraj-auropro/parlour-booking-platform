@@ -1,0 +1,16 @@
+name: New story proposal
+description: Propose new scope. Accepted proposals are added to tools/catalogue.py on a plan/ branch.
+title: "[PROPOSAL] "
+labels: ["type:proposal"]
+body:
+  - type: textarea
+    id: story
+    attributes: {label: "As a … I want … so that …"}
+    validations: {required: true}
+  - type: textarea
+    id: ac
+    attributes: {label: Acceptance criteria (Given / When / Then)}
+    validations: {required: true}
+  - type: textarea
+    id: deps
+    attributes: {label: Which existing stories must come first?}
