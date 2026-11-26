@@ -22,17 +22,18 @@ MODULES = [
                 "purpose": "A clean, strict, testable codebase with automated checks on every pull request.",
                 "stories": [
                     dict(slug="repo-scaffold", title="Scaffold the application", p="P1", who="developer",
-                         want="a React + TypeScript + Vite app with strict types, linting, formatting and a test runner",
+                         want="a React + TypeScript + Vite app in `web-ui/` with strict types, linting, formatting and a test runner",
                          so="every story starts from the same quality baseline",
                          ac="""Given a fresh clone,
-When the developer runs `npm ci` and then `npm run check`,
-Then lint, type check and unit tests all run and pass with zero warnings.
+When the developer runs `npm ci` and then `npm run check` in `web-ui/`,
+Then lint, format check, type check and unit tests all run and pass with zero warnings, and `npm run build` succeeds.
 
-Given a file with a type error or lint error,
+Given a file with a type error, a lint error or unformatted code,
 When `npm run check` runs,
-Then it fails and names the file and line.""",
+Then it fails and names the file (and the line, for type and lint errors).""",
                          verify=["TypeScript `strict` is on and `any` is a lint error, not a warning.",
-                                 "Node and package versions are pinned (`.nvmrc`, lockfile committed)."],
+                                 "Node and package versions are pinned (`web-ui/.nvmrc`, `web-ui/package-lock.json` committed).",
+                                 "The `python tools/run.py fe-*` tasks and the pre-commit hooks run against the scaffold and pass; Prettier uses the committed `web-ui/.prettierrc.json`."],
                          after=[]),
                     dict(slug="ci-pipeline", title="Continuous integration on every pull request", p="P1", who="developer",
                          want="GitHub Actions to run every check on each pull request and block merging when any fail",

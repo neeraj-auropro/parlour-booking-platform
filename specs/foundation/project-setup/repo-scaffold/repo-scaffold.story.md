@@ -19,7 +19,7 @@
 ## 1. User story
 
 - **As a** developer
-- **I want** a React + TypeScript + Vite app with strict types, linting, formatting and a test runner
+- **I want** a React + TypeScript + Vite app in `web-ui/` with strict types, linting, formatting and a test runner
 - **So that** every story starts from the same quality baseline.
 
 ## 2. Business value
@@ -28,7 +28,7 @@ Every story starts from the same quality baseline. Without this story, *Project 
 
 ## 3. Scope
 
-**In scope** — exactly what §4 describes. The requirement, in the persona's words: *“I want a React + TypeScript + Vite app with strict types, linting, formatting and a test runner.”*
+**In scope** — exactly what §4 describes. The requirement, in the persona's words: *“I want a React + TypeScript + Vite app in `web-ui/` with strict types, linting, formatting and a test runner.”*
 
 **Out of scope** — anything §4 does not require. Related work lives in its own stories:
 
@@ -46,16 +46,16 @@ written and seen failing **before** the implementation.
 
 ```gherkin
 Given a fresh clone,
-When the developer runs `npm ci` and then `npm run check`,
-Then lint, type check and unit tests all run and pass with zero warnings.
+When the developer runs `npm ci` and then `npm run check` in `web-ui/`,
+Then lint, format check, type check and unit tests all run and pass with zero warnings, and `npm run build` succeeds.
 ```
 
 **AC-2**
 
 ```gherkin
-Given a file with a type error or lint error,
+Given a file with a type error, a lint error or unformatted code,
 When `npm run check` runs,
-Then it fails and names the file and line.
+Then it fails and names the file (and the line, for type and lint errors).
 ```
 
 ### Verification traps
@@ -63,7 +63,8 @@ Then it fails and names the file and line.
 Defects that pass casual review. Each needs its own test.
 
 - **V-1** TypeScript `strict` is on and `any` is a lint error, not a warning.
-- **V-2** Node and package versions are pinned (`.nvmrc`, lockfile committed).
+- **V-2** Node and package versions are pinned (`web-ui/.nvmrc`, `web-ui/package-lock.json` committed).
+- **V-3** The `python tools/run.py fe-*` tasks and the pre-commit hooks run against the scaffold and pass; Prettier uses the committed `web-ui/.prettierrc.json`.
 
 ## 5. Dependencies
 
@@ -100,6 +101,7 @@ Check readiness: `make check-deps TIER=S0` — must show `READY` for `FND-001`.
 | AC-2 | Scripted check run in CI | `AC-2: …` |
 | V-1 | Scripted check run in CI | `V-1: …` |
 | V-2 | Scripted check run in CI | `V-2: …` |
+| V-3 | Scripted check run in CI | `V-3: …` |
 
 ## 8. Workflow
 
@@ -125,7 +127,8 @@ Copy into the PR description and tick only what has evidence.
 
 ### Verification traps
 - [ ] **V-1** TypeScript `strict` is on and `any` is a lint error, not a warning.
-- [ ] **V-2** Node and package versions are pinned (`.nvmrc`, lockfile committed).
+- [ ] **V-2** Node and package versions are pinned (`web-ui/.nvmrc`, `web-ui/package-lock.json` committed).
+- [ ] **V-3** The `python tools/run.py fe-*` tasks and the pre-commit hooks run against the scaffold and pass; Prettier uses the committed `web-ui/.prettierrc.json`.
 
 ### Standard checks — infra
 - [ ] Works from a clean clone using only the documented commands
@@ -137,7 +140,7 @@ Copy into the PR description and tick only what has evidence.
 - [ ] Branch is named exactly as in this story and was cut from the latest `dev`
 - [ ] Implementation plan was written in the review file and approved before coding
 - [ ] Every AC and V item has a test whose title starts with its ID, and each test failed before the change
-- [ ] `npm run check`, rules tests and build pass locally; output pasted in the review
+- [ ] In `web-ui/`: `npm run check` and build pass locally (and rules tests, once `firebase.json` exists); output pasted in the review
 - [ ] No changes outside this story's scope; any deviation is recorded as a clarification and approved
 - [ ] Implementation review complete with `**Status**: Done`
 - [ ] PR uses the template, links the issue with `Closes #…`, and all CI checks are green

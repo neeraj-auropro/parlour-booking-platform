@@ -45,9 +45,18 @@ python tools/run.py lint-plan
 python tools/run.py issues
 ```
 
+Frontend checks and git hooks (the app lives in `web-ui/`; see CONTRIBUTING §2a):
+
+```powershell
+python tools/run.py fe-install           # npm ci in web-ui/
+python tools/run.py pre-commit-install   # commit + push hooks (needs: pip install pre-commit)
+python tools/run.py fe-lint              # also fe-format, fe-format-check, fe-typecheck, fe-test, fe-coverage
+```
+
 ## Layout
 
 ```
+web-ui/     the app (React + TypeScript + Vite) — scaffolded by FND-001
 specs/       vision, personas, system, architecture, technology; one folder per module → feature → story
 execution/   implementation reviews — the record that marks a story built
 mocks/       personas prototype (source of truth for screens), developer board, stories/ demo pages

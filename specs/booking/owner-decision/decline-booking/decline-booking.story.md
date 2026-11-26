@@ -135,7 +135,7 @@ Copy into the PR description and tick only what has evidence.
 - [ ] Branch is named exactly as in this story and was cut from the latest `dev`
 - [ ] Implementation plan was written in the review file and approved before coding
 - [ ] Every AC and V item has a test whose title starts with its ID, and each test failed before the change
-- [ ] `npm run check`, rules tests and build pass locally; output pasted in the review
+- [ ] In `web-ui/`: `npm run check` and build pass locally (and rules tests, once `firebase.json` exists); output pasted in the review
 - [ ] No changes outside this story's scope; any deviation is recorded as a clarification and approved
 - [ ] Implementation review complete with `**Status**: Done`
 - [ ] PR uses the template, links the issue with `Closes #…`, and all CI checks are green

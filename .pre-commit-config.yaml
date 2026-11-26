@@ -1,0 +1,87 @@
+# Pre-commit hooks for the frontend (web-ui/) and the repository.
+# Copied from auropro-hyd/predictive-maint-platform and adapted (D-006): its Python hooks
+# (ruff, mypy, import-linter) are dropped because this repo has no Python application, and
+# hooks call `python tools/run.py` instead of `make` so they work on Windows without make.
+#
+# GitHub Actions (.github/workflows/) still run on every PR; these hooks catch problems
+# earlier, on your own machine. Keep them fast: anything slow belongs on pre-push.
+#
+# Install once after cloning (installs the commit AND push hooks):
+#
+#     python tools/run.py pre-commit-install        (or: make pre-commit-install)
+#
+# Run against every file manually:
+#
+#     python -m pre_commit run --all-files
+#
+# Generated files are excluded from the fixers on purpose: specs/ and mocks/ are written by
+# tools/, and a fixer that rewrites them would make the next regeneration show up as a diff
+# (CI's "Plan integrity" job would then fail).
+
+exclude: ^(mocks/|specs/)
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-json
+        # tsconfig files are JSON-with-comments, which TypeScript allows and check-json rejects.
+        exclude: ^web-ui/tsconfig.*\.json$
+      - id: check-toml
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.0
+    hooks:
+      - id: gitleaks
+
+  # Real environment files must never be committed. Only *.example files are allowed.
+  # (.gitignore already ignores them; this catches `git add -f`.)
+  - repo: local
+    hooks:
+      - id: forbid-env-files
+        name: forbid committing .env files
+        entry: ".env files hold real secrets; commit the .env.example instead"
+        language: fail
+        files: (^|/)(\.env|[^/]+\.env)$
+        exclude: \.example$
+
+  # ---- frontend (web-ui/) ------------------------------------------------------
+  # Run only when web-ui/ files change, and skip cleanly until web-ui/ exists.
+  # Needs the frontend deps installed once: python tools/run.py fe-install
+  - repo: local
+    hooks:
+      - id: fe-prettier
+        name: prettier (web-ui)
+        entry: python tools/run.py fe-format-check
+        language: system
+        files: ^web-ui/
+        pass_filenames: false
+
+      - id: fe-eslint
+        name: eslint (web-ui)
+        entry: python tools/run.py fe-lint
+        language: system
+        files: ^web-ui/.*\.(ts|tsx|js|jsx)$
+        pass_filenames: false
+
+      - id: fe-typecheck
+        name: tsc typecheck (web-ui)
+        entry: python tools/run.py fe-typecheck
+        language: system
+        stages: [pre-push]
+        files: ^web-ui/
+        pass_filenames: false
+
+      - id: fe-unit-tests
+        name: vitest (web-ui)
+        entry: python tools/run.py fe-test
+        language: system
+        stages: [pre-push]
+        files: ^web-ui/
+        pass_filenames: false
