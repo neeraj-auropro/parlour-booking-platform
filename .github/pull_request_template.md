@@ -20,7 +20,7 @@ paste output
 ```
 </details>
 
-<details><summary>npm run check · rules tests · build</summary>
+<details><summary>web-ui/: npm run check · build · rules tests (once firebase.json exists)</summary>
 
 ```
 paste output

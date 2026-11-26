@@ -24,28 +24,37 @@ jobs:
           make generate
           git diff --exit-code || (echo "::error::Run 'make generate' and commit the result." && exit 1)
 
+  # The app lives in web-ui/ (D-006). Each step skips until what it needs exists, the same rule
+  # as the pre-commit hooks: app checks start with FND-001, rules tests with FND-006/007.
   app:
     name: App checks
     runs-on: ubuntu-latest
+    defaults:
+      run: {working-directory: web-ui}
     steps:
       - uses: actions/checkout@v4
       - name: Skip until the app is scaffolded (FND-001)
-        if: hashFiles('package.json') == ''
-        run: echo "No package.json yet — app checks start with FND-001."
+        if: hashFiles('web-ui/package.json') == ''
+        working-directory: .
+        run: echo "No web-ui/package.json yet — app checks start with FND-001."
       - uses: actions/setup-node@v4
-        if: hashFiles('package.json') != ''
-        with: {node-version-file: .nvmrc, cache: npm}
-      - uses: actions/setup-java@v4
-        if: hashFiles('package.json') != ''
-        with: {distribution: temurin, java-version: "21"}
-      - if: hashFiles('package.json') != ''
+        if: hashFiles('web-ui/package.json') != ''
+        with: {node-version-file: web-ui/.nvmrc, cache: npm, cache-dependency-path: web-ui/package-lock.json}
+      - if: hashFiles('web-ui/package.json') != ''
         run: npm ci
-      - name: Lint, type check, unit tests
-        if: hashFiles('package.json') != ''
+      - name: Lint, format, type check, unit tests
+        if: hashFiles('web-ui/package.json') != ''
         run: npm run check
-      - name: Security rules tests (Firestore emulator)
-        if: hashFiles('package.json') != ''
-        run: npm run test:rules
       - name: Build
-        if: hashFiles('package.json') != ''
+        if: hashFiles('web-ui/package.json') != ''
         run: npm run build
+      - name: Skip rules tests until Firebase is set up (FND-006/007)
+        if: hashFiles('web-ui/package.json') != '' && hashFiles('firebase.json') == ''
+        working-directory: .
+        run: echo "No firebase.json yet — rules tests start with FND-006/007."
+      - uses: actions/setup-java@v4
+        if: hashFiles('web-ui/package.json') != '' && hashFiles('firebase.json') != ''
+        with: {distribution: temurin, java-version: "21"}
+      - name: Security rules tests (Firestore emulator)
+        if: hashFiles('web-ui/package.json') != '' && hashFiles('firebase.json') != ''
+        run: npm run test:rules

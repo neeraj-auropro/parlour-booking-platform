@@ -27,5 +27,6 @@ signed out, guest, customer, another customer and owner.
 Stop. Explain the difference. Update the plan only with the person's approval and record it.
 
 ## Finish
-Run `npm run check`, `npm run test:rules` and `npm run build`; paste the real output into the review
+In `web-ui/`, run `npm run check` and `npm run build`, and `npm run test:rules` once `firebase.json`
+exists (FND-006/007; D-006); paste the real output into the review
 under `## Proved`. Then tell the person to run `/verify-story <KEY>`. Do **not** set Status: Done here.

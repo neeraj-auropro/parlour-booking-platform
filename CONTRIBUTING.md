@@ -33,15 +33,32 @@ every scenario step by step, the traps, the prototype screen and an interactive 
 
 ## 2. The app's script contract
 
-CI calls these, so the scaffold (FND-001) must provide them:
+The app lives in `web-ui/` (D-006); run these there. Each script arrives with the story that
+needs it, and CI runs a step only once what it needs exists:
 
-| Script | Does |
-|---|---|
-| `npm run check` | ESLint (zero warnings) + `tsc --noEmit` + unit/component tests |
-| `npm run test:rules` | Firestore security-rules tests in the emulator |
-| `npm run test:e2e` | Playwright against emulators at mobile viewports |
-| `npm run build` | Production build |
-| `npm run emulators` / `npm run seed` | Local emulators and sample data |
+| Script | Does | From |
+|---|---|---|
+| `npm run check` | ESLint (zero warnings) + Prettier check + `tsc --noEmit` + unit/component tests | FND-001 |
+| `npm run build` | Production build | FND-001 |
+| `npm run test:rules` | Firestore security-rules tests in the emulator (CI runs it once `firebase.json` exists) | FND-006/007 |
+| `npm run emulators` / `npm run seed` | Local emulators and sample data | FND-006 |
+| `npm run test:e2e` | Playwright against emulators at mobile viewports | later stories |
+
+## 2a. Local checks (pre-commit hooks)
+
+Copied from `auropro-hyd/predictive-maint-platform` (D-006). Install once after cloning:
+
+```powershell
+python -m pip install --user pre-commit
+python tools/run.py fe-install
+python tools/run.py pre-commit-install
+```
+
+On commit: whitespace and file checks, gitleaks secret scan, a block on `.env` files, Prettier
+and ESLint on `web-ui/`. On push: `tsc` and Vitest on `web-ui/`. Run any of them directly with
+`python tools/run.py fe-lint | fe-format | fe-format-check | fe-typecheck | fe-test | fe-coverage`
+(or `make fe-…`). Every fe- task skips until `web-ui/package.json` exists, and fails if
+`web-ui/` exists but `fe-install` has not been run. Never bypass a hook with `--no-verify`.
 
 ## 3. Tests
 
