@@ -15,7 +15,7 @@ declines or suggests another time, and runs her day from her phone. Built by her
 
 ## How work is done — follow exactly
 1. Read `docs/AI-RULES.md` (binding), `docs/WORKFLOW.md`, `CONTRIBUTING.md`.
-2. One story = one GitHub issue `[KEY] Title` = one branch `story/<KEY>-<slug>` = one PR into `develop`.
+2. One story = one GitHub issue `[KEY] Title` = one branch `story/<KEY>-<slug>` = one PR into `dev`.
 3. Lifecycle commands: `/pick-story` → `/plan-story` (stop for approval) → `/implement-story`
    (tests first, seen failing) → `/verify-story` (evidence per §9 item) → `/raise-pr` → `/review-pr`.
 4. Stories are generated from `tools/catalogue.py`. Never hand-edit generated files; change the
@@ -32,8 +32,9 @@ declines or suggests another time, and runs her day from her phone. Built by her
 - Planning complete; **no application code yet**. First READY story: **FND-001 Scaffold the application**.
 - `mocks/personas-prototype.html` is a **placeholder**. Build the prototype before FND-003 (design
   tokens) and before any screen story. It becomes the source of truth for every screen.
-- Repo setup still to do by the person: GitHub repo, `develop` as default branch, branch
-  protection, then `python tools/run.py issues` (after `gh auth login`).
+- Repo: private `neeraj-auropro/parlour-booking-platform`. Default branch `main`, integration
+  branch `dev`, settings copied from `auropro-hyd/predictive-maint-platform` (D-005). No branch
+  protection on a free private repo (D-004). Story issues: `python tools/run.py issues`.
 
 ## Open questions for the person (needed for the prototype)
 1. Capacity per slot — one customer at a time, or helpers? (C-001; default 1 until answered)

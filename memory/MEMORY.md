@@ -4,4 +4,4 @@
 - **Capacity is open (C-001)** — don't hard-code one customer per slot.
 - **The owner is not technical** — admin screens need big targets, plain words, one-tap actions.
 - **Stories are generated** — edit `tools/catalogue.py` on a `plan/` branch, then `make generate`.
-- **One story = one branch = one PR**, into `develop`, only when `make check-deps` says READY.
+- **One story = one branch = one PR**, into `dev`, only when `make check-deps` says READY.

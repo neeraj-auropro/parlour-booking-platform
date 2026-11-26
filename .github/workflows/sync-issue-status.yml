@@ -1,9 +1,10 @@
 name: Sync issue status
 
-# After anything merges into develop, flip issues between status:blocked and status:ready.
+# After anything merges into dev, flip issues between status:blocked and status:ready,
+# and close the issue of every story whose review is Status: Done (D-005).
 on:
   push:
-    branches: [develop]
+    branches: [dev]
   workflow_dispatch:
 
 permissions:

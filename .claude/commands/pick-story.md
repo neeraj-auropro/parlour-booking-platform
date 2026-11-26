@@ -14,7 +14,7 @@ Read and follow `docs/AI-RULES.md` throughout. Resolve `$ARGUMENTS` to exactly o
 2. Find the issue: `gh issue list --state open --search "<KEY> in:title" --json number,title`.
    Exactly one must match; otherwise stop and report.
 3. Confirm the working tree is clean (`git status --porcelain` empty). If not, stop.
-4. `git switch develop && git pull --ff-only`, then `git switch -c <branch from the story file>`.
+4. `git switch dev && git pull --ff-only`, then `git switch -c <branch from the story file>`.
 5. `gh issue edit <N> --add-assignee @me --add-label status:in-progress --remove-label status:ready`
 6. Report: key, issue number, branch, and the paths of the story file and demo page. Then tell the
    person to read both and run `/plan-story <KEY>`.

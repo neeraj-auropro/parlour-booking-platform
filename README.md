@@ -13,7 +13,7 @@ See [`specs/`](specs/) for the [vision](specs/vision.md), [personas](specs/perso
 ## How work flows
 
 ```
-GitHub issue [KEY] → story/<KEY>-<slug> branch → plan (approved) → tests first → verify → PR → review → squash into develop
+GitHub issue [KEY] → story/<KEY>-<slug> branch → plan (approved) → tests first → verify → PR → review → squash into dev
 ```
 
 | Read this | For |

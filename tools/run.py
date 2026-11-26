@@ -29,6 +29,6 @@ if len(sys.argv) < 2 or sys.argv[1] not in TASKS:
 extra = sys.argv[2:]
 for step in TASKS[sys.argv[1]]:
     r = subprocess.run([sys.executable, *step, *extra], cwd=TOOLS,
-                       env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"})
+                       env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
     if r.returncode:
         sys.exit(r.returncode)

@@ -36,8 +36,8 @@ Then it fails and names the file and line.""",
                          after=[]),
                     dict(slug="ci-pipeline", title="Continuous integration on every pull request", p="P1", who="developer",
                          want="GitHub Actions to run every check on each pull request and block merging when any fail",
-                         so="nothing broken reaches the develop or main branch",
-                         ac="""Given a pull request into develop or main,
+                         so="nothing broken reaches the dev or main branch",
+                         ac="""Given a pull request into dev or main,
 When it is opened or updated,
 Then plan integrity, PR policy, lint, type check, unit tests, rules tests and build run, and the result shows on the PR.
 
