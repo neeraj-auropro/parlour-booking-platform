@@ -1,4 +1,4 @@
-<!-- Story PRs: title = "[KEY] Story title". Branch = story/<KEY>-<slug>. Target = develop. -->
+<!-- Story PRs: title = "[KEY] Story title". Branch = story/<KEY>-<slug>. Target = dev. -->
 
 ## Story
 

@@ -29,7 +29,7 @@ Evidence is a command and its output, a test name and its result, or a file path
 - **infra**: run the documented commands from a clean clone (`git clone` into a temp folder).
 
 ### Process
-- `git diff develop...HEAD --stat`: every changed file is justified by the plan. Anything else is ❌ (scope).
+- `git diff dev...HEAD --stat`: every changed file is justified by the plan. Anything else is ❌ (scope).
 - No generated file edited by hand (`make generate && git diff --exit-code`).
 - No skipped tests, `.only`, `@ts-ignore`, `eslint-disable` or `any` added.
 

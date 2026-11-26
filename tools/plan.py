@@ -144,7 +144,7 @@ STANDARD_CHECKS = {
 
 PROCESS_CHECKS = [
     "Issue was READY (all dependencies merged) when work started — `make check-deps` output in the PR",
-    "Branch is named exactly as in this story and was cut from the latest `develop`",
+    "Branch is named exactly as in this story and was cut from the latest `dev`",
     "Implementation plan was written in the review file and approved before coding",
     "Every AC and V item has a test whose title starts with its ID, and each test failed before the change",
     "`npm run check`, rules tests and build pass locally; output pasted in the review",

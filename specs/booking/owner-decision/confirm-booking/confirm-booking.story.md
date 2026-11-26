@@ -62,7 +62,7 @@ Defects that pass casual review. Each needs its own test.
 
 ## 5. Dependencies
 
-**Must be merged into `develop` first:**
+**Must be merged into `dev` first:**
 
 | Key | Story | Type | Tier |
 |---|---|---|:--:|
@@ -101,12 +101,12 @@ Check readiness: `make check-deps TIER=S3` — must show `READY` for `BKG-007`.
 ## 8. Workflow
 
 1. **Pick** — the GitHub issue `[BKG-007] Confirm a booking` is labelled `status:ready`. Assign it to yourself.
-2. **Branch** — `git switch develop && git pull && git switch -c story/BKG-007-confirm-booking`
+2. **Branch** — `git switch dev && git pull && git switch -c story/BKG-007-confirm-booking`
 3. **Read** — this file, the demo page and the prototype screen. Note anything unclear.
 4. **Plan** — `/plan-story BKG-007` writes the plan into the review file. Get it approved before coding.
 5. **Build** — `/implement-story BKG-007`: tests first, then code, inside the scope of §3.
 6. **Verify** — `/verify-story BKG-007`: every box in §9, with evidence.
-7. **PR** — `/raise-pr BKG-007` into `develop`, body from the PR template, `Closes #<issue>`.
+7. **PR** — `/raise-pr BKG-007` into `dev`, body from the PR template, `Closes #<issue>`.
 8. **Review** — `/review-pr <PR number>`; fix findings on the same branch.
 9. **Merge** — squash-merge once CI is green and review is approved; delete the branch.
 
@@ -139,7 +139,7 @@ Copy into the PR description and tick only what has evidence.
 
 ### Process
 - [ ] Issue was READY (all dependencies merged) when work started — `make check-deps` output in the PR
-- [ ] Branch is named exactly as in this story and was cut from the latest `develop`
+- [ ] Branch is named exactly as in this story and was cut from the latest `dev`
 - [ ] Implementation plan was written in the review file and approved before coding
 - [ ] Every AC and V item has a test whose title starts with its ID, and each test failed before the change
 - [ ] `npm run check`, rules tests and build pass locally; output pasted in the review
@@ -150,5 +150,5 @@ Copy into the PR description and tick only what has evidence.
 
 ## 10. Definition of done
 
-All of §9 is ticked with evidence, the PR is merged into `develop`, the issue is closed, and the
+All of §9 is ticked with evidence, the PR is merged into `dev`, the issue is closed, and the
 implementation review says `**Status**: Done`.
