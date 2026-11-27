@@ -14,15 +14,19 @@ export interface RunResult {
   out: string
 }
 
-// npm and npx are .cmd files on Windows, which Node only starts through a shell.
-// Arguments passed here never contain spaces, so shell quoting is not a concern.
+// npm and npx are .cmd files on Windows, which Node only starts through a shell; there the
+// command goes as one string (Node deprecates args + shell, DEP0190). Arguments passed here are
+// fixed in the tests and never contain spaces, so shell quoting is not a concern.
 export function run(cmd: string, args: string[], cwd: string): RunResult {
-  const r = spawnSync(cmd, args, {
+  const options = {
     cwd,
-    encoding: 'utf8',
-    shell: process.platform === 'win32',
+    encoding: 'utf8' as const,
     env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
-  })
+  }
+  const r =
+    process.platform === 'win32'
+      ? spawnSync([cmd, ...args].join(' '), { ...options, shell: true })
+      : spawnSync(cmd, args, options)
   return { code: r.status ?? -1, out: `${r.stdout}\n${r.stderr}` }
 }
 
