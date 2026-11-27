@@ -209,3 +209,32 @@ dist/assets/index-YjnV8AUt.js  219.12 kB │ gzip: 68.51 kB
 ```
 
 `npm run test:rules`: not applicable — no `firebase.json` yet (FND-006/007).
+
+## Verified
+
+Verification run 2026-11-27 at `c898062`. Mutation = the guarded line was broken on purpose, the
+test re-run, then the change reverted (`git checkout --`; AC-1 on a throwaway local branch,
+deleted afterwards). Working tree confirmed clean after each.
+
+| §9 item | Verdict | Evidence |
+|---|---|---|
+| **AC-1** proved by a named test | ✅ | `fresh-clone.test.ts` "AC-1: …" passes (Proved). Asserts clone of HEAD, `npm ci`/`check`/`build` exit 0, all four step headers present, no `warn`/`warning` in check or build output. Mutation: `check` without `npm run test`, committed → test fails `step "test" did not run` |
+| **AC-2** proved by a named test | ✅ | `broken-files.test.ts`, three "AC-2: …" tests pass; assert non-zero exit + `broken-type.ts(1,` + `TS2322`; `broken-lint.ts` + `1:7 error` + `no-unused-vars`; `broken-format.ts` + `Code style issues`. Mutation: `check` = `npm run test` only → all 3 fail |
+| **V-1** strict on, `any` is an error | ✅ | `strictness.test.ts` "V-1: …" passes; `tsconfig.json:15` `"strict": true`, `eslint.config.js:27` `no-explicit-any: 'error'`. Mutations: rule → `'warn'` fails; `strict: false` fails |
+| **V-2** Node and packages pinned, committed | ✅ | `pinning.test.ts` "V-2: …" passes; `.nvmrc` `26.13.1` = `engines.node` = running Node; all 19 deps exact; `.nvmrc` and lockfile in `git ls-tree HEAD`. Mutation: `react` → `^19.3.1` fails |
+| **V-3** fe- tasks + hooks pass; Prettier uses committed config | ✅ | `reference-tooling.test.ts` "V-3: …" passes (fe-lint, fe-format-check, fe-typecheck, fe-test exit 0, no "skipping"; pre-commit at both stages exit 0; `resolveConfig` = `.prettierrc.json`). Mutation: unformatted `src/mutant.ts` → fails |
+| Works from a clean clone using only the documented commands | ✅ | Manual: `git clone` → temp, checkout `c898062`, README steps in `web-ui/`: `npm ci` exit 0 (227 packages), `npm run check` exit 0 (lint, format:check, typecheck, test 1/1), `npm run build` exit 0; temp folder removed |
+| No secrets, keys or personal data committed | ✅ | `pre-commit run --all-files`: gitleaks "Detect hardcoded secrets … Passed", forbid-env Skipped (no .env). No names/phones in `web-ui/`. Also `npm audit`: `found 0 vulnerabilities`; `npm audit signatures`: 102 packages with verified attestations |
+| README or CONTRIBUTING updated | ✅ | `README.md` app commands block; `CONTRIBUTING.md` §2 Node/`npm ci`/exact versions + `test:scaffold` row |
+| Issue was READY when work started | ✅ | `python tools/run.py check-deps --story FND-001` → `🟢 S0 READY FND-001 repo-scaffold` |
+| Branch named as in story, cut from latest `dev` | ✅ | `story/FND-001-repo-scaffold`; `git merge-base HEAD origin/dev` = `f10cd44` = `origin/dev` tip |
+| Plan written and approved before coding | ✅ | `### Approval` 2026-11-27 by Mala Neeraj Srinivas; first code commit `59db207` came after |
+| Every AC/V test titled with its ID and failed first | ✅ | 7 tests, titles start `AC-1:`/`AC-2:`/`V-1:`/`V-2:`/`V-3:`; failing run with reasons in Proved |
+| `npm run check` and build pass; output pasted | ✅ | Proved section; re-confirmed in the clean clone |
+| No changes outside scope; deviations recorded and approved | ❌ | `git diff origin/dev...HEAD --stat`: 23 files, all in the plan **except** `.gitignore` (+`*.tsbuildinfo`). Also two test-method differences (V-1 `lintFiles` not `lintText`; V-2 `ls-tree HEAD`). Recorded under Built but **not yet approved** by the person. No `.only`/`.skip`/`@ts-ignore`/`eslint-disable`/`any` added (only match: the V-1 probe *string* `'export const x: any = 1'`, which is test data). `generate` → `git diff --exit-code` exit 0; `lint-plan` passed |
+| Implementation review complete with `**Status**: Done` | ⏳ | Set only when every row above is ✅ |
+| PR uses template, `Closes #2`, CI green | ⏳ | Checked at `/raise-pr` (no PR yet) |
+| PR reviewed with `/review-pr` | ⏳ | Checked at `/review-pr` |
+
+**To fix before Done:** the person approves (or rejects) the `.gitignore` line and the two
+test-method differences; the approval is recorded in `### Approval`.
