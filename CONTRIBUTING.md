@@ -33,13 +33,16 @@ every scenario step by step, the traps, the prototype screen and an interactive 
 
 ## 2. The app's script contract
 
-The app lives in `web-ui/` (D-006); run these there. Each script arrives with the story that
-needs it, and CI runs a step only once what it needs exists:
+The app lives in `web-ui/` (D-006); run these there. Use the Node version in `web-ui/.nvmrc`
+(installs refuse any other: `engine-strict`), and install with `npm ci` so the lockfile's exact
+versions are used. New packages are saved at exact versions (`save-exact`). Each script arrives
+with the story that needs it, and CI runs a step only once what it needs exists:
 
 | Script | Does | From |
 |---|---|---|
 | `npm run check` | ESLint (zero warnings) + Prettier check + `tsc --noEmit` + unit/component tests | FND-001 |
 | `npm run build` | Production build | FND-001 |
+| `npm run test:scaffold` | FND-001's scaffold checks (fresh clone, broken files, strictness, pinning, hooks). Slow (~1.5 min, runs `npm ci`); not part of `check`. CI runs it from FND-002 | FND-001 |
 | `npm run test:rules` | Firestore security-rules tests in the emulator (CI runs it once `firebase.json` exists) | FND-006/007 |
 | `npm run emulators` / `npm run seed` | Local emulators and sample data | FND-006 |
 | `npm run test:e2e` | Playwright against emulators at mobile viewports | later stories |
