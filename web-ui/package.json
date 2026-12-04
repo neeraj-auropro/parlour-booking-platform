@@ -20,6 +20,7 @@
     "test:scaffold": "vitest run --config vitest.scaffold.config.ts",
     "emulators": "npm exec --yes --engine-strict=false --package=firebase-tools@15.38.1 -- firebase --project demo-parlour --config ../firebase.json emulators:start --only auth,firestore",
     "seed": "node scripts/seed.mjs",
+    "test:e2e": "npm exec --yes --engine-strict=false --package=firebase-tools@15.38.1 -- firebase --project demo-parlour --config ../firebase.json emulators:exec --only auth,firestore \"node scripts/seed.mjs && playwright test\"",
     "test:rules": "npm exec --yes --engine-strict=false --package=firebase-tools@15.38.1 -- firebase --project demo-parlour --config ../firebase.json emulators:exec --only auth,firestore \"vitest run --config vitest.rules.config.ts\""
   },
   "dependencies": {
@@ -33,6 +34,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@firebase/rules-unit-testing": "6.0.0",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",

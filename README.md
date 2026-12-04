@@ -67,6 +67,8 @@ npm run emulators              # terminal 1: Auth + Firestore emulators
 npm run seed                   # terminal 2: sample services, hours, owner account
 npm run dev                    # terminal 2: the app, talking to the emulators
 npm run test:rules             # security-rules tests (starts and stops the emulators itself)
+npx playwright install chromium webkit   # once
+npm run test:e2e               # browser tests at phone sizes on the emulators (stop `npm run dev` first)
 ```
 
 The Cloudflare Worker (push and scheduled jobs; local only until a Cloudflare account exists, C-010):

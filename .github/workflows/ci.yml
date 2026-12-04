@@ -60,6 +60,12 @@ jobs:
       - name: Security rules tests (Firestore emulator)
         if: hashFiles('web-ui/package.json') != '' && hashFiles('firebase.json') != ''
         run: npm run test:rules
+      - name: Install Playwright browsers (Chromium for Android, WebKit for iPhone)
+        if: hashFiles('web-ui/package.json') != '' && hashFiles('web-ui/playwright.config.ts') != ''
+        run: npx --no-install playwright install --with-deps chromium webkit
+      - name: End-to-end tests at phone sizes (emulators)
+        if: hashFiles('web-ui/package.json') != '' && hashFiles('web-ui/playwright.config.ts') != ''
+        run: npm run test:e2e
 
   # The Cloudflare Worker (FND-008): format, type check and tests, incl. the local Workers runtime.
   worker:

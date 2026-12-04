@@ -29,7 +29,7 @@ export default defineConfig([
   },
   // Browser globals for the app; Node globals only for code that runs in Node (matches tsconfig.*.json).
   { files: ['src/**/*.{ts,tsx}'], languageOptions: { globals: globals.browser } },
-  { files: ['tests/**/*.ts', '*.config.ts'], languageOptions: { globals: globals.node } },
+  { files: ['tests/**/*.ts', 'e2e/**/*.ts', '*.config.ts'], languageOptions: { globals: globals.node } },
   {
     files: ['**/*.js'],
     extends: [js.configs.recommended],

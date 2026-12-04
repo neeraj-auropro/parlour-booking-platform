@@ -6,7 +6,8 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { collection, deleteDoc, doc, getDocs, setDoc, Timestamp } from 'firebase/firestore'
 import { categories, offers, packages, services, settings } from './sample-data.mjs'
 
-if (existsSync('.env')) process.loadEnvFile('.env') // values already in the environment win
+// values already in the environment win; without a .env the committed demo values are used
+process.loadEnvFile(existsSync('.env') ? '.env' : '.env.example')
 
 const projectId = process.env.VITE_FIREBASE_PROJECT_ID ?? ''
 const email = process.env.SEED_OWNER_EMAIL ?? ''

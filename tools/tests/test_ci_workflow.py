@@ -50,7 +50,7 @@ class Ci(unittest.TestCase):
             self.assertIn(step, plan, f"Plan integrity does not run {step}")
 
         app = CI_JOBS["App checks"]
-        for step in ["npm ci", "npm run check", "npm run build", "npm run test:rules"]:
+        for step in ["npm ci", "npm run check", "npm run build", "npm run test:rules", "npm run test:e2e", "playwright install"]:
             self.assertIn(step, app, f"App checks does not run {step}")
         self.assertIn("hashFiles('firebase.json') != ''", app, "rules tests must start once firebase.json exists")
 
