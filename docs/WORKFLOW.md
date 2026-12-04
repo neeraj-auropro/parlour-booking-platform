@@ -34,9 +34,19 @@ never need each other's unmerged code.
 | 3 | **Plan** | `/plan-story <KEY>` | Plan section of the implementation review | **You approve the plan** before any code |
 | 4 | **Build** | `/implement-story <KEY>` | Tests first (seen failing), then code | Scope = §3 of the story, nothing more |
 | 5 | **Verify** | `/verify-story <KEY>` | Every §9 item with evidence; review `Status: Done` | No item without evidence |
-| 6 | **PR** | `/raise-pr <KEY>` | PR into `dev` using the template, `Closes #N` | CI green: plan integrity, PR policy, app checks |
+| 6 | **PR** | `/raise-pr <KEY>` | PR into `dev` using the template, `Closes #N` | CI green: plan integrity, PR policy, app checks, scaffold tests |
 | 7 | **Review** | `/review-pr <N>` | Findings as PR comments; fixes pushed to the same branch | Reviewer boxes ticked |
-| 8 | **Merge** | GitHub: *Squash and merge* | *Sync issue status* closes the issue and flips later issues to `status:ready`; the story branch is kept for history | Rules in D-004 followed (no branch protection) |
+| 8 | **Merge** | `python tools/run.py merge <N>` | Squash-merged, branch kept; *Sync issue status* closes the issue and flips later issues to `status:ready` | The command refuses unless every check is green (C-007) |
+
+## Merging
+
+Merge **only** with `python tools/run.py merge <N>` (or `make merge PR=<N>`). Never use GitHub's
+merge button. This repository is private on a free account, so GitHub cannot block a merge
+itself (D-004); the command does instead. It refuses, and merges nothing, while the PR is a draft,
+closed or in conflict, or while any check is failing, still running or missing (only the latest
+run of each check counts). When all is green it merges the exact commit it checked, with the
+required method — a merge commit for `dev → main` releases, squash for everything else — and keeps
+the branch. Resolving every review conversation first is still on you.
 
 ## Changing the plan
 
@@ -52,8 +62,9 @@ and continue only after it is answered. Guessing is a defect.
 ## Releases
 
 At the end of each tier: open a PR `dev → main` titled `Release tier-S<n>`, run a full manual
-pass on a real Android phone and an iPhone, merge with *Create a merge commit* (not squash, so
-`dev` and `main` keep a shared history), then tag `tier-S<n>` on `main`.
+pass on a real Android phone and an iPhone, merge with `python tools/run.py merge <N>` (it uses a
+merge commit for `dev → main`, not squash, so `dev` and `main` keep a shared history), then tag
+`tier-S<n>` on `main`.
 
 ## One-time GitHub setup (done 2026-11-26; see D-004 and D-005)
 
@@ -64,10 +75,12 @@ Matches the team's reference repository `auropro-hyd/predictive-maint-platform`.
    workflow closes a story's issue once its review file reaches `Status: Done` on `dev`.
 2. **Settings → General → Pull Requests**: merge commits, squash merging and rebase merging all
    allowed; *Automatically delete head branches* **off** (story branches are kept for history).
-   By rule: story, plan, fix, chore and docs PRs use *Squash and merge*; releases use a merge commit.
+   By rule: story, plan, fix, chore and docs PRs are squashed; releases use a merge commit. The
+   merge command applies this (see *Merging*).
 3. **Branch protection: not available** on a private repository with a free account (D-004).
-   The rules are followed by process: no direct pushes to `main` or `dev`; merge only with
-   `Plan integrity`, `PR policy` and `App checks` green and every conversation resolved.
+   Instead: no direct pushes to `main` or `dev`; every merge goes through
+   `python tools/run.py merge <N>`, which refuses unless `Plan integrity`, `PR policy`,
+   `App checks` and `Scaffold tests` are all green (C-007); every conversation resolved first.
 4. **Approvals**: GitHub does not let the author of a PR approve their own PR. While working alone,
    `/review-pr` plus the ticked Reviewer section is the review.
 5. Run `python tools/run.py issues` once (needs `gh auth login`) to create labels, milestones and all story issues.
