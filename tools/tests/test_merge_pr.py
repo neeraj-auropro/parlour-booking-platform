@@ -16,7 +16,7 @@ _spec = importlib.util.spec_from_file_location("merge_pr", TOOLS / "merge-pr.py"
 merge_pr = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(merge_pr)
 
-REQUIRED = ["Plan integrity", "PR policy", "App checks", "Scaffold tests"]
+REQUIRED = ["Plan integrity", "PR policy", "App checks", "Scaffold tests", "Worker checks"]
 WORKFLOW = {"PR policy": "PR policy"}
 ZERO = "0001-01-01T00:00:00Z"  # what gh prints for a run that has not started
 

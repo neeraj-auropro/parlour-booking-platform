@@ -1,0 +1,32 @@
+{
+  "name": "parlour-worker",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": "26.13.1"
+  },
+  "dependencies": {
+    "jose": "6.2.19"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261202.1",
+    "@types/node": "26.6.11",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "wrangler": "4.171.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261201.1": true
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "typecheck": "tsc -b --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check \u0026\u0026 npm run typecheck \u0026\u0026 npm run test"
+  }
+}

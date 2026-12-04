@@ -69,6 +69,15 @@ npm run dev                    # terminal 2: the app, talking to the emulators
 npm run test:rules             # security-rules tests (starts and stops the emulators itself)
 ```
 
+The Cloudflare Worker (push and scheduled jobs; local only until a Cloudflare account exists, C-010):
+
+```powershell
+cd worker
+npm ci
+npm run dev      # local Workers runtime on http://127.0.0.1:8787 (/health)
+npm run check    # format, type check, tests
+```
+
 Frontend checks and git hooks (the app lives in `web-ui/`; see CONTRIBUTING §2a):
 
 ```powershell

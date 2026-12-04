@@ -63,6 +63,7 @@ app uses Firebase, so CI's `npm run build` (no `VITE_FIREBASE_*`) is fine. The s
 app must also fail the **build** when `mode === 'production'` lacks a real project, so a broken
 config can never reach users.
 | `npm run test:e2e` | Playwright against emulators at mobile viewports | later stories |
+| `worker/`: `npm run check` / `npm run dev` | The Cloudflare Worker: format, type check, tests (token checks + local Workers runtime); local dev server. Secrets only via `wrangler secret put` or git-ignored `.dev.vars` | FND-008 |
 
 ## 2a. Local checks (pre-commit hooks)
 

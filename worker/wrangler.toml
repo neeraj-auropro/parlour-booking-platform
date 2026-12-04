@@ -1,0 +1,9 @@
+# Cloudflare Worker for the parlour app (FND-008). Free plan (D-001).
+# Secrets (later, e.g. the FCM service account) are NEVER put here: use `wrangler secret put NAME`,
+# or a git-ignored `.dev.vars` file for local development.
+name = "parlour-worker"
+main = "src/index.ts"
+compatibility_date = "2026-11-25"
+
+[vars]
+FIREBASE_PROJECT_ID = "demo-parlour"

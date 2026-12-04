@@ -34,7 +34,7 @@ never need each other's unmerged code.
 | 3 | **Plan** | `/plan-story <KEY>` | Plan section of the implementation review | **You approve the plan** before any code |
 | 4 | **Build** | `/implement-story <KEY>` | Tests first (seen failing), then code | Scope = §3 of the story, nothing more |
 | 5 | **Verify** | `/verify-story <KEY>` | Every §9 item with evidence; review `Status: Done` | No item without evidence |
-| 6 | **PR** | `/raise-pr <KEY>` | PR into `dev` using the template, `Closes #N` | CI green: plan integrity, PR policy, app checks, scaffold tests |
+| 6 | **PR** | `/raise-pr <KEY>` | PR into `dev` using the template, `Closes #N` | CI green: plan integrity, PR policy, app checks, scaffold tests, worker checks |
 | 7 | **Review** | `/review-pr <N>` | Findings as PR comments; fixes pushed to the same branch | Reviewer boxes ticked |
 | 8 | **Merge** | `python tools/run.py merge <N>` | Squash-merged, branch kept; *Sync issue status* closes the issue and flips later issues to `status:ready` | The command refuses unless every check is green (C-007) |
 
@@ -49,7 +49,8 @@ running run blocks, and a release's push and pull-request runs must both be gree
 green it merges the exact commit it checked, with the required method — a merge commit for
 `dev → main` releases, squash for everything else (a hotfix is squashed into `main`, then the same
 fix goes to `dev` by its own PR) — and keeps the branch. Resolving every review conversation first
-is still on you.
+is still on you. When CI gains a new required check, a PR whose last run predates it shows that
+check as *missing*: push a commit or re-run the workflow, then merge.
 
 ## Changing the plan
 
@@ -83,7 +84,8 @@ Matches the team's reference repository `auropro-hyd/predictive-maint-platform`.
 3. **Branch protection: not available** on a private repository with a free account (D-004).
    Instead: no direct pushes to `main` or `dev`; every merge goes through
    `python tools/run.py merge <N>`, which refuses unless `Plan integrity`, `PR policy`,
-   `App checks` and `Scaffold tests` are all green (C-007); every conversation resolved first.
+   `App checks`, `Scaffold tests` and `Worker checks` are all green (C-007); every conversation
+   resolved first.
 4. **Approvals**: GitHub does not let the author of a PR approve their own PR. While working alone,
    `/review-pr` plus the ticked Reviewer section is the review.
 5. Run `python tools/run.py issues` once (needs `gh auth login`) to create labels, milestones and all story issues.
