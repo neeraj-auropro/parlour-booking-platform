@@ -17,14 +17,17 @@ def read(rel):
 
 
 def jobs(text):
-    """Map each job's display name (`name:` at job level) to the text of that job."""
+    """Map each job's check name (its `name:`, or its id when it has none, as GitHub shows it) to
+    the text of that job."""
     body = text.split("\njobs:\n", 1)[1]
     blocks = re.split(r"\n(?=  [A-Za-z0-9_-]+:\s*\n)", "\n" + body)
     out = {}
     for block in blocks:
+        job_id = re.match(r"\s*([A-Za-z0-9_-]+):\s*\n", block)
+        if not job_id:
+            continue
         m = re.search(r"^    name: (.+)$", block, re.M)
-        if m:
-            out[m.group(1).strip()] = block
+        out[m.group(1).strip() if m else job_id.group(1)] = block
     return out
 
 

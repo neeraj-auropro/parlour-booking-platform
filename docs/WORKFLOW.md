@@ -43,10 +43,13 @@ never need each other's unmerged code.
 Merge **only** with `python tools/run.py merge <N>` (or `make merge PR=<N>`). Never use GitHub's
 merge button. This repository is private on a free account, so GitHub cannot block a merge
 itself (D-004); the command does instead. It refuses, and merges nothing, while the PR is a draft,
-closed or in conflict, or while any check is failing, still running or missing (only the latest
-run of each check counts). When all is green it merges the exact commit it checked, with the
-required method — a merge commit for `dev → main` releases, squash for everything else — and keeps
-the branch. Resolving every review conversation first is still on you.
+closed or in conflict, or while any check is failing, still running or missing. Checks are
+grouped by workflow, name and triggering event: the latest run of each counts, but any queued or
+running run blocks, and a release's push and pull-request runs must both be green. When all is
+green it merges the exact commit it checked, with the required method — a merge commit for
+`dev → main` releases, squash for everything else (a hotfix is squashed into `main`, then the same
+fix goes to `dev` by its own PR) — and keeps the branch. Resolving every review conversation first
+is still on you.
 
 ## Changing the plan
 

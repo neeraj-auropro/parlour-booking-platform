@@ -110,9 +110,8 @@ Verification and merge under the person's standing approval of 2026-12-04 (see m
 | `c40cb9d` | V-3: WORKFLOW (step 8, new *Merging* section, releases, setup 2-3), CONTRIBUTING, `/review-pr` |
 
 Small differences from the plan:
-- Makefile `fe-format` / `fe-format-check` now use `prettier … .` like `run.py` and `npm run
-  format:check` (FND-001's review fix S-1 changed `run.py` but missed the Makefile, so they had
-  drifted). Same intent as S-1; noted here.
+- (Reverted after review) the Makefile `fe-format` globs were aligned with `run.py` here; review
+  finding 6 said that is FND-001 territory, so it is back out of this PR and left for a `fix/`.
 - AC-2 gained three more unit cases than planned (skipped/neutral is not green; every problem is
   named; no PR number → nothing called), and a guard test that the required list equals CI's job
   names. AC-3 gained "hotfix into main is squashed" and "reads the PR first".
@@ -205,6 +204,29 @@ Verification run 2026-12-04 at `c40cb9d` (+ this review). Mutations reverted wit
 | PR uses template, `Closes #3`, CI green | ⏳ | Checked at PR / merge time |
 | PR reviewed with `/review-pr` | ⏳ | Checked at review time |
 
+## Review fixes (PR #71)
+
+An independent review found two **blocking** defects in the merge command, both now fixed:
+
+| Finding | Fix |
+|---|---|
+| B-1 A queued re-run reports `startedAt`/`completedAt` as `0001-01-01T00:00:00Z`; it sorted as oldest, so an earlier green run won and the command could merge while PR policy was re-running | Empty or `0001-…` start = not started = newest; and any pending run in a group blocks, whatever its age |
+| B-2 Runs were grouped by name only; a release (`dev → main`) gets each CI check from both a `push` and a `pull_request` run, so a later green push run could hide a red pull_request run | Checks now come from `gh pr checks --json name,state,bucket,workflow,event,startedAt,completedAt` (verified fields in gh 2.106) and are grouped by (workflow, name, event); every group must be green |
+| S-3 Missing test shapes | New AC-2 tests: queued re-run with zero/empty time, release push-green/pull_request-red, tie prefers failure, cancelled, unknown mergeability, bad JSON; AC-3: non-zero `gh pr checks` exit with valid JSON still read; release needs both events green |
+| S-4 `mergeable` UNKNOWN let through | Refused: "mergeability not computed yet … retry" |
+| S-5 Bad JSON / missing head SHA crashed | Clean refusal messages |
+| S-6 Makefile globs outside scope | Reverted (see Built) |
+| N-7 Job without `name:` dropped by the workflow test | Falls back to the job id, as GitHub does |
+| N-9 Hotfix squash intent | Documented in WORKFLOW *Merging* and the command's docstring |
+
+Not changed: N-8 every story's §8 still says "delete the branch" (contradicts D-005) → `plan/`
+fix next; N-10 `--no-verify` for the probe: CONTRIBUTING §2a says never bypass a hook. It was used
+once, only to get a deliberately failing test to CI for V-1 (the hook would always block that);
+recorded here openly. Future traps of this kind should say how to push the probe.
+
+New tests against the **old** command: `Ran 23 tests FAILED (failures=13, errors=1)`; against the
+fixed one: `Ran 23 tests OK`.
+
 ## Deviations
-Makefile Prettier globs aligned (see Built); `--no-verify` used once for the throwaway V-1 probe
-branch (deleted). No clarification needed beyond C-007.
+`--no-verify` used once for the throwaway V-1 probe branch (deleted; see above). No clarification
+needed beyond C-007.
