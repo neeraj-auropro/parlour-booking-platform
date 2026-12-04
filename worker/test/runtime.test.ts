@@ -1,12 +1,12 @@
 // FND-008 AC-2 on the real Workers runtime (workerd via `wrangler dev`), locally (C-010: deploying
 // needs the person's Cloudflare account). Starts the Worker with a VERSION and calls /health.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { createServer } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 
 const WORKER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const PORT = 8799
 let proc: ChildProcess | undefined
 
 function stop() {
@@ -32,8 +32,24 @@ async function waitForHealth(url: string, ms: number) {
   }
 }
 
+// A port nothing is listening on, so the test can never talk to a stale Worker from an earlier run.
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = createServer()
+    srv.once('error', reject)
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address()
+      const port = typeof addr === 'object' && addr ? addr.port : 0
+      srv.close(() => {
+        resolve(port)
+      })
+    })
+  })
+}
+
 describe('worker runtime', () => {
   it('AC-2: the Workers runtime serves /health with the version', async () => {
+    const PORT = await freePort()
     const wrangler = path.join(WORKER, 'node_modules', 'wrangler', 'bin', 'wrangler.js')
     proc = spawn(
       process.execPath,

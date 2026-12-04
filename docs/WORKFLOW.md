@@ -49,7 +49,8 @@ running run blocks, and a release's push and pull-request runs must both be gree
 green it merges the exact commit it checked, with the required method — a merge commit for
 `dev → main` releases, squash for everything else (a hotfix is squashed into `main`, then the same
 fix goes to `dev` by its own PR) — and keeps the branch. Resolving every review conversation first
-is still on you.
+is still on you. When CI gains a new required check, a PR whose last run predates it shows that
+check as *missing*: push a commit or re-run the workflow, then merge.
 
 ## Changing the plan
 

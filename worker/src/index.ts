@@ -22,9 +22,12 @@ export function createWorker(deps: { keys: JWTVerifyGetKey }) {
 
       if (pathname.startsWith('/api/')) {
         const token = bearer(request.headers.get('authorization'))
-        const uid = token ? await verifyFirebaseToken(token, deps.keys, env.FIREBASE_PROJECT_ID) : null
-        if (!uid) return json(401, { error: 'unauthorized' })
-        if (pathname === '/api/whoami' && request.method === 'GET') return json(200, { uid })
+        const result = token
+          ? await verifyFirebaseToken(token, deps.keys, env.FIREBASE_PROJECT_ID)
+          : 'invalid'
+        if (result === 'unavailable') return json(503, { error: 'unavailable' })
+        if (result === 'invalid') return json(401, { error: 'unauthorized' })
+        if (pathname === '/api/whoami' && request.method === 'GET') return json(200, { uid: result.uid })
         return json(404, { error: 'not found' })
       }
 

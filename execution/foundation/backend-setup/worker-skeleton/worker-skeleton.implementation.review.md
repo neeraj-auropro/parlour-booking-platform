@@ -114,6 +114,28 @@ Tool tests: `Ran 23 tests OK` (required checks now include `Worker checks`).
 | PR template, `Closes #9`, CI green | ⏳ | at merge |
 | `/review-pr` | ⏳ | at review |
 
+## Review fixes (PR #80)
+
+Independent review: nothing blocking; two should-fix (token checks thinner than Google's list, no
+failure tests for them), all fixed, plus notes:
+
+| Finding | Fix | Proved by (mutation fails it) |
+|---|---|---|
+| `kid` not required | header must be RS256 with a non-empty `kid` | `V-1: a token without a key id (kid) is refused` |
+| future `iat` accepted (jose checks it only with `maxTokenAge`) | `iat` must be ≤ now + 5 s | `V-1: a token issued in the future is refused` |
+| `auth_time` not checked | `auth_time` required and ≤ now + 5 s | `V-1: a token without auth_time, or with auth_time in the future, is refused` |
+| `sub` length not enforced | `sub` 1–128 characters | `V-1: a subject longer than 128 characters is refused` |
+| Google key outage looked like "signed out" (401) | key-fetch timeout / network error → **503** `{error:'unavailable'}` | `V-1: when Google keys cannot be fetched the answer is 503, not 401` |
+| Runtime test used a fixed port (could hit a stale Worker) | random free port per run | — |
+| CORS absent (no spec mentions it) | recorded as open clarification **C-011** for the first story that calls the Worker from a browser | — |
+| New required check vs older PRs | one line in WORKFLOW *Merging*: re-run or push once | — |
+
+While fixing, the existing AC-1 test caught a regression in my change: a garbage token made jose
+throw a plain `TypeError` while decoding the header, which my outage rule counted as 503. Header
+decoding now has its own handler that always answers "invalid".
+
+After the fixes: `worker/` `npm run check` exit 0 — `Tests 15 passed (15)`.
+
 ## Deviations
 C-010 (deploy later with the person's account; AC-2 proved on the local Workers runtime). No ESLint
 in `worker/` yet.

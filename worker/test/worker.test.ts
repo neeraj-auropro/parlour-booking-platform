@@ -30,19 +30,26 @@ interface TokenOptions {
   sub?: string
   expiresIn?: string | number
   alg?: string
+  kid?: string | null
+  iat?: number
+  authTime?: number | null
 }
 
 async function token(o: TokenOptions = {}) {
   const now = Math.floor(Date.now() / 1000)
-  return new SignJWT({ auth_time: now - 60 })
-    .setProtectedHeader({ alg: o.alg ?? 'RS256', kid: 'k1' })
+  const claims = o.authTime === null ? {} : { auth_time: o.authTime ?? now - 60 }
+  const header = o.kid === null ? { alg: o.alg ?? 'RS256' } : { alg: o.alg ?? 'RS256', kid: o.kid ?? 'k1' }
+  return new SignJWT(claims)
+    .setProtectedHeader(header)
     .setIssuer(o.iss ?? `https://securetoken.google.com/${PROJECT}`)
     .setAudience(o.aud ?? PROJECT)
     .setSubject(o.sub ?? 'customer-uid')
-    .setIssuedAt(now - 60)
+    .setIssuedAt(o.iat ?? now - 60)
     .setExpirationTime(o.expiresIn ?? '1h')
     .sign(o.key ?? good.privateKey)
 }
+
+const inFuture = () => Math.floor(Date.now() / 1000) + 600
 
 async function call(pathname: string, auth?: string) {
   const headers = auth ? { authorization: auth } : undefined
@@ -93,7 +100,39 @@ describe('worker', () => {
     const noSub = await token({ sub: '' }) // jose itself accepts sub "", so our check must catch it
     expect((await call('/api/whoami', `Bearer ${noSub}`)).status).toBe(401)
     const jwk: JWK = { ...(await exportJWK(good.publicKey)), kid: 'k1', alg: 'RS256' }
-    expect(await verifyFirebaseToken(noSub, createLocalJWKSet({ keys: [jwk] }), PROJECT)).toBeNull()
+    expect(await verifyFirebaseToken(noSub, createLocalJWKSet({ keys: [jwk] }), PROJECT)).toBe('invalid')
+  })
+
+  it('V-1: a subject longer than 128 characters is refused', async () => {
+    expect((await call('/api/whoami', `Bearer ${await token({ sub: 'x'.repeat(129) })}`)).status).toBe(401)
+    expect((await call('/api/whoami', `Bearer ${await token({ sub: 'x'.repeat(128) })}`)).status).toBe(200)
+  })
+
+  it('V-1: a token without a key id (kid) is refused', async () => {
+    expect((await call('/api/whoami', `Bearer ${await token({ kid: null })}`)).status).toBe(401)
+  })
+
+  it('V-1: a token issued in the future is refused', async () => {
+    expect((await call('/api/whoami', `Bearer ${await token({ iat: inFuture() })}`)).status).toBe(401)
+  })
+
+  it('V-1: a token without auth_time, or with auth_time in the future, is refused', async () => {
+    expect((await call('/api/whoami', `Bearer ${await token({ authTime: null })}`)).status).toBe(401)
+    expect((await call('/api/whoami', `Bearer ${await token({ authTime: inFuture() })}`)).status).toBe(401)
+  })
+
+  it('V-1: when Google keys cannot be fetched the answer is 503, not 401', async () => {
+    const outage = createWorker({
+      keys: () => Promise.reject(new TypeError('fetch failed')),
+    })
+    const res = await outage.fetch(
+      new Request('https://worker.test/api/whoami', {
+        headers: { authorization: `Bearer ${await token()}` },
+      }),
+      ENV,
+    )
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ error: 'unavailable' })
   })
 
   it('V-1: a token signed with another algorithm is refused', async () => {
