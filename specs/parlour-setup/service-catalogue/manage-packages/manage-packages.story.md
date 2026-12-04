@@ -99,7 +99,7 @@ Check readiness: `make check-deps TIER=S2` — must show `READY` for `SET-005`.
 6. **Verify** — `/verify-story SET-005`: every box in §9, with evidence.
 7. **PR** — `/raise-pr SET-005` into `dev`, body from the PR template, `Closes #<issue>`.
 8. **Review** — `/review-pr <PR number>`; fix findings on the same branch.
-9. **Merge** — squash-merge once CI is green and review is approved; delete the branch.
+9. **Merge** — once CI is green and review findings are resolved: `python tools/run.py merge <PR number>` (squash; refuses while any check is not green; the branch is kept — D-004, D-005, C-007).
 
 See [docs/WORKFLOW.md](../../../../docs/WORKFLOW.md).
 
