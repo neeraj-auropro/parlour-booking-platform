@@ -30,6 +30,12 @@ export function fakeAuth(roles: Record<string, string | null> = { owner: 'owner'
       await Promise.resolve()
       emit(null)
     }),
+    signInGuest: vi.fn(async () => {
+      await Promise.resolve()
+      const guest = { uid: 'guest-new', email: null, isAnonymous: true }
+      emit(guest)
+      return guest
+    }),
     role: vi.fn((uid: string) => Promise.resolve(roles[uid] ?? null)),
     emit,
   }

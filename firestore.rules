@@ -5,10 +5,52 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    // The owner is whoever users/{uid} marks as owner (ACC-001 V-1) — never just a session.
+    function isOwner() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'owner';
+    }
+
     // ACC-001: a user reads only their own record (the owner reads her role). Nobody writes it from
     // the app, so no one can make themselves owner.
     match /users/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if isSelf(uid);
+      allow write: if false;
+    }
+
+    // ACC-003: name + phone, private to that person and the owner (V-2). Only that person writes her
+    // own details: a valid Indian mobile number, the server's time, and `guest` must say truthfully
+    // whether she is an anonymous session (D-008). Other fields (later: visit stats) are not hers to
+    // change and are kept on update.
+    function validDetails(d) {
+      return d.name is string && d.name.size() >= 1 && d.name.size() <= 60
+        && d.phone is string && d.phone.matches('^[6-9][0-9]{9}$')
+        && d.guest == (request.auth.token.firebase.sign_in_provider == 'anonymous')
+        && d.updatedAt == request.time;
+    }
+    match /customers/{uid} {
+      allow get: if isSelf(uid) || isOwner();
+      allow list: if isOwner();
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'guest', 'updatedAt'])
+        && validDetails(request.resource.data);
+      allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'guest', 'updatedAt'])
+        && validDetails(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ACC-003 V-1: a booking is readable only by its customer or the owner — a guessed ID is refused.
+    // Creating and changing bookings arrives with BKG-003 and later stories.
+    match /bookings/{id} {
+      allow get: if signedIn() && (resource.data.customerId == request.auth.uid || isOwner());
+      allow list: if false;
       allow write: if false;
     }
 

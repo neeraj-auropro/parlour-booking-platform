@@ -14,6 +14,8 @@ export interface AuthBackend {
   /** Rejects with an error carrying a Firebase `code` on failure. */
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  /** Signs in anonymously as a guest (D-008) and returns that user. */
+  signInGuest: () => Promise<AuthUser>
   /** The `role` field of users/{uid}, or null if there is none. */
   role: (uid: string) => Promise<string | null>
 }

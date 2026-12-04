@@ -1,0 +1,16 @@
+// Indian mobile numbers for guest booking (ACC-003 AC-2). The same rule is enforced by the database
+// (firestore.rules: ^[6-9][0-9]{9}$).
+
+export type PhoneCheck = { ok: true; phone: string } | { ok: false; message: string }
+
+/** Normalises spaces, dashes, a +91 / 91 / 0 prefix; then 10 digits starting 6–9. */
+export function checkPhone(input: string): PhoneCheck {
+  let digits = input.replace(/[\s-]/g, '')
+  if (digits.startsWith('+91')) digits = digits.slice(3)
+  else if (digits.length === 13 && digits.startsWith('091')) digits = digits.slice(3)
+  else if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2)
+  else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1)
+  if (!/^\d{10}$/.test(digits)) return { ok: false, message: 'Enter a 10-digit mobile number.' }
+  if (!/^[6-9]/.test(digits)) return { ok: false, message: 'Mobile numbers start with 6, 7, 8 or 9.' }
+  return { ok: true, phone: digits }
+}

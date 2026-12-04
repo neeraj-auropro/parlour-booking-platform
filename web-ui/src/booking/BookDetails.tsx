@@ -1,0 +1,117 @@
+import { useContext, useEffect, useMemo, useState, type SubmitEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { AuthBackendContext, type AuthUser } from '../auth/backend'
+import { firebaseBackend } from '../auth/firebaseBackend'
+import { Button, TextField } from '../ui'
+import { CustomerStoreContext } from './customerStore'
+import { firebaseCustomerStore } from './firebaseCustomerStore'
+import { checkPhone } from './phone'
+
+/**
+ * Prototype `#book-details` (ACC-003): a visitor books with just a name and a mobile number. On
+ * continue she is signed in anonymously (D-008) — or her current session is reused — and her details
+ * are saved to customers/{uid}. The prototype's "Or sign in with Google" is ACC-004.
+ */
+export default function BookDetails() {
+  const injectedAuth = useContext(AuthBackendContext)
+  const injectedStore = useContext(CustomerStoreContext)
+  const auth = useMemo(() => injectedAuth ?? firebaseBackend(), [injectedAuth])
+  const store = useMemo(() => injectedStore ?? firebaseCustomerStore(), [injectedStore])
+  const navigate = useNavigate()
+
+  // undefined until the saved session has been restored (so a fast tap cannot replace it)
+  const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [note, setNote] = useState('')
+  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({})
+  const [failed, setFailed] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => auth.watch(setUser), [auth])
+
+  async function submit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const checked = checkPhone(phone)
+    const next = {
+      name: !name.trim()
+        ? 'Enter your name.'
+        : name.trim().length > 60
+          ? 'Keep your name to 60 characters or fewer.'
+          : undefined,
+      phone: checked.ok ? undefined : checked.message,
+    }
+    setErrors(next)
+    if (next.name || !checked.ok) return
+    setBusy(true)
+    setFailed(false)
+    try {
+      // Reuse the current session (anonymous guest or a real account) — never replace a real account
+      // with an anonymous one. The guest flag reflects how she is signed in (rules enforce it).
+      const who = user ?? (await auth.signInGuest())
+      await store.saveDetails(who.uid, {
+        name: name.trim(),
+        phone: checked.phone,
+        guest: who.isAnonymous === true,
+      })
+      void navigate('/book/confirm', { state: { note: note.trim() } })
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <Link
+          to="/book/slots"
+          aria-label="Back to pick a time"
+          className="min-h-tap min-w-tap inline-flex items-center justify-center rounded-round border border-line bg-surface"
+        >
+          <span aria-hidden="true">‹</span>
+        </Link>
+        <h1 className="font-heading text-heading">Your details</h1>
+      </div>
+      <p className="text-muted">So the parlour can reach you about this booking. No account needed.</p>
+      <TextField
+        label="Name"
+        autoComplete="name"
+        maxLength={60}
+        value={name}
+        error={errors.name}
+        onChange={(e) => {
+          setName(e.target.value)
+        }}
+      />
+      <TextField
+        label="Phone (WhatsApp)"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        value={phone}
+        error={errors.phone}
+        onChange={(e) => {
+          setPhone(e.target.value)
+        }}
+      />
+      <TextField
+        label="Note for the parlour (optional)"
+        placeholder="e.g. sensitive skin"
+        value={note}
+        onChange={(e) => {
+          setNote(e.target.value)
+        }}
+      />
+      {failed && (
+        <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
+          Couldn&apos;t save your details. Check your connection and try again.
+        </p>
+      )}
+      <Button type="submit" loading={busy || user === undefined} block>
+        Review booking
+      </Button>
+    </form>
+  )
+}
