@@ -17,7 +17,9 @@ afterAll(async () => {
 
 describe('default rules', () => {
   it('V-1: default rules deny every read and write', async () => {
-    for (const p of ['settings/parlour', 'services/s1', 'bookings/b1', 'users/someone']) {
+    // Collections no story has opened yet. users (ACC-001), customers and bookings (ACC-003) have their
+    // own rules tests now.
+    for (const p of ['settings/parlour', 'services/s1', 'slots/2026-12-05', 'notes/anything']) {
       await h.expect((db) => db.doc(p).get(), DENIED)
       await h.expect((db) => db.doc(p).set({ x: 1 }), DENIED)
     }

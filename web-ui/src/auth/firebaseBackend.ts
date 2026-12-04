@@ -1,4 +1,4 @@
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth'
+import { onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
 import type { AuthBackend } from './backend'
@@ -18,6 +18,10 @@ export function firebaseBackend(): AuthBackend {
       await signInWithEmailAndPassword(auth, email, password)
     },
     signOut: () => signOut(auth),
+    async signInGuest() {
+      const { user } = await signInAnonymously(auth)
+      return { uid: user.uid, email: null, isAnonymous: true }
+    },
     async role(uid) {
       const snap = await getDoc(doc(db, 'users', uid))
       const role: unknown = snap.data()?.role

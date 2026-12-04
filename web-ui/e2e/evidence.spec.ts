@@ -8,8 +8,26 @@ const OWNER = { email: process.env.SEED_OWNER_EMAIL ?? '', password: process.env
 
 test.skip(!DIR, 'set EVIDENCE_DIR to capture screenshots')
 
+const STORY = process.env.EVIDENCE_STORY ?? ''
+
 for (const scheme of ['light', 'dark'] as const) {
+  test(`ACC-003 guest details screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ACC-003', 'EVIDENCE_STORY=ACC-003')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/book/details')
+    await expect(page.getByRole('heading', { name: 'Your details' })).toBeVisible()
+    await shot('1-details')
+    await page.getByLabel('Name').fill('Sneha')
+    await page.getByLabel('Phone (WhatsApp)').fill('98765')
+    await page.getByRole('button', { name: 'Review booking' }).click()
+    await expect(page.getByText('Enter a 10-digit mobile number.')).toBeVisible()
+    await shot('2-error')
+  })
+
   test(`ACC-001 owner sign-in screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ACC-001', 'EVIDENCE_STORY=ACC-001')
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     const shot = (name: string) =>
       page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })

@@ -21,6 +21,13 @@ export const routes: RouteObject[] = [
       { path: 'menu', element: <Placeholder title="Services & prices" story="BKG-001" /> },
       { path: 'bookings', element: <Placeholder title="My bookings" story="CX-010" /> },
       { path: 'me', element: <Placeholder title="Me" story="ACC-005" /> },
+      // Booking flow: its own lazy chunk, so Firebase never loads on the home page (ACC-003)
+      { path: 'book/slots', element: <Placeholder title="Pick a time" story="BKG-002" /> },
+      {
+        path: 'book/details',
+        lazy: async () => ({ Component: (await import('../booking/BookDetails')).default }),
+      },
+      { path: 'book/confirm', element: <Placeholder title="Review & request" story="BKG-003" /> },
       { path: '*', element: <NotFound /> },
     ],
   },

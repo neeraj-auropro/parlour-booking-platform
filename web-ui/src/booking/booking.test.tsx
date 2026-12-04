@@ -1,0 +1,87 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+import { routes } from '../app/routes'
+import { AuthBackendContext } from '../auth/backend'
+import { axeViolations } from '../test/axe'
+import { fakeAuth } from '../test/fakeAuth'
+import { CustomerStoreContext, type CustomerStore } from './customerStore'
+
+function setup(store: CustomerStore = { saveGuest: vi.fn(() => Promise.resolve()) }) {
+  const auth = fakeAuth()
+  auth.emit(null) // a visitor with no account
+  const router = createMemoryRouter(routes, { initialEntries: ['/book/details'] })
+  render(
+    <AuthBackendContext.Provider value={auth}>
+      <CustomerStoreContext.Provider value={store}>
+        <RouterProvider router={router} />
+      </CustomerStoreContext.Provider>
+    </AuthBackendContext.Provider>,
+  )
+  return { auth, store, router }
+}
+
+async function fill(name: string, phone: string) {
+  const user = userEvent.setup()
+  if (name) await user.type(await screen.findByLabelText('Name'), name)
+  if (phone) await user.type(await screen.findByLabelText('Phone (WhatsApp)'), phone)
+  await user.click(screen.getByRole('button', { name: 'Review booking' }))
+}
+
+describe('guest details', () => {
+  it('AC-1: a visitor enters a name and a 10-digit mobile number and continues; she is signed in as a guest and her details are saved', async () => {
+    const { auth, store, router } = setup()
+    expect(await screen.findByRole('heading', { name: 'Your details' })).toBeInTheDocument()
+    expect(screen.getByText(/No account needed/)).toBeInTheDocument()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+    await fill('Sneha', '98765 43210')
+    expect(await screen.findByRole('heading', { name: 'Review & request' })).toBeInTheDocument()
+    expect(auth.signInGuest).toHaveBeenCalledTimes(1)
+    expect(store.saveGuest).toHaveBeenCalledWith(expect.any(String), 'Sneha', '9876543210')
+    expect(router.state.location.pathname).toBe('/book/confirm')
+  })
+
+  it('AC-1: an existing session is reused instead of signing in again', async () => {
+    const { auth, store } = setup()
+    auth.emit({ uid: 'guest-1', email: null, isAnonymous: true })
+    await fill('Sneha', '9876543210')
+    await screen.findByRole('heading', { name: 'Review & request' })
+    expect(auth.signInGuest).not.toHaveBeenCalled()
+    expect(store.saveGuest).toHaveBeenCalledWith('guest-1', 'Sneha', '9876543210')
+  })
+
+  for (const [phone, message] of [
+    ['98765', 'Enter a 10-digit mobile number.'],
+    ['5876543210', 'Mobile numbers start with 6, 7, 8 or 9.'],
+    ['', 'Enter a 10-digit mobile number.'],
+  ]) {
+    it(`AC-2: an invalid phone number is explained exactly and the booking does not proceed ("${phone}")`, async () => {
+      const { auth, store, router } = setup()
+      await fill('Sneha', phone)
+      const field = await screen.findByLabelText('Phone (WhatsApp)')
+      expect(field).toHaveAttribute('aria-invalid', 'true')
+      expect(field).toHaveAccessibleDescription(message)
+      expect(auth.signInGuest).not.toHaveBeenCalled()
+      expect(store.saveGuest).not.toHaveBeenCalled()
+      expect(router.state.location.pathname).toBe('/book/details')
+    })
+  }
+
+  it('AC-2: a missing name is explained and the booking does not proceed', async () => {
+    const { store } = setup()
+    await fill('', '9876543210')
+    expect(await screen.findByLabelText('Name')).toHaveAccessibleDescription('Enter your name.')
+    expect(store.saveGuest).not.toHaveBeenCalled()
+  })
+
+  it('AC-1: if saving fails, a plain message shows and she stays on the step', async () => {
+    const store = { saveGuest: vi.fn(() => Promise.reject(new Error('offline'))) }
+    const { router } = setup(store)
+    await fill('Sneha', '9876543210')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't save your details. Check your connection and try again.",
+    )
+    expect(router.state.location.pathname).toBe('/book/details')
+  })
+})
