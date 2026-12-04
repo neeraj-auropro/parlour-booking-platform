@@ -48,8 +48,20 @@ with the story that needs it, and CI runs a step only once what it needs exists:
 | `npm run check` | ESLint (zero warnings) + Prettier check + `tsc --noEmit` + unit/component tests | FND-001 |
 | `npm run build` | Production build | FND-001 |
 | `npm run test:scaffold` | FND-001's scaffold checks (fresh clone, broken files, strictness, pinning, hooks). Slow (~1.5 min, runs `npm ci`); not part of `check`. CI runs it from FND-002 | FND-001 |
-| `npm run test:rules` | Firestore security-rules tests in the emulator (CI runs it once `firebase.json` exists) | FND-006/007 |
-| `npm run emulators` / `npm run seed` | Local emulators and sample data | FND-006 |
+| `npm run test:rules` | Firestore security-rules tests in the emulator (`firebase emulators:exec` + `vitest.rules.config.ts`); CI runs it because `firebase.json` exists | FND-006/007 |
+| `npm run emulators` / `npm run seed` | Local Auth + Firestore emulators (`demo-parlour`, no account) and sample data from the prototype (C-008); copy `web-ui/.env.example` to `.env` first; needs Java 21 | FND-006 |
+
+`firebase-tools` is run pinned through `npm exec --engine-strict=false --package=firebase-tools@15.38.1`
+rather than installed: its dependency `superstatic` does not yet declare Node 26, and our
+`engine-strict` would refuse it. Only that one command relaxes the engine check. (Its own
+dependencies are therefore resolved fresh on each CI run, outside the lockfile — accepted for a
+dev-only tool; caching the emulator download in CI is a possible `chore/`.)
+
+**Production Firebase config (for the deploy story):** `firebaseSettings` refuses a missing or
+`demo-` project in production, but only when Firebase is first used at runtime. Today nothing in the
+app uses Firebase, so CI's `npm run build` (no `VITE_FIREBASE_*`) is fine. The story that deploys the
+app must also fail the **build** when `mode === 'production'` lacks a real project, so a broken
+config can never reach users.
 | `npm run test:e2e` | Playwright against emulators at mobile viewports | later stories |
 
 ## 2a. Local checks (pre-commit hooks)

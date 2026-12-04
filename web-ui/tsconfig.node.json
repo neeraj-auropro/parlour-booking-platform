@@ -18,5 +18,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["tests", "vite.config.ts", "vitest.scaffold.config.ts"]
+  "include": ["tests", "vite.config.ts", "vitest.scaffold.config.ts", "vitest.rules.config.ts"]
 }
