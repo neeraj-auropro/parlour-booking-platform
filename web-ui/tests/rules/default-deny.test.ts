@@ -1,5 +1,5 @@
 // FND-006 V-1: until a story opens access, the Firestore rules deny every read and write.
-// Uses the FND-007 harness: all five identities, one line per operation.
+// Uses the FND-007 harness: every identity, one line per operation.
 // Runs inside the emulators: npm run test:rules
 import { afterAll, beforeAll, describe, it } from 'vitest'
 import { IDENTITIES, rulesHarness, type Harness, type Identity, type Outcome } from './harness'

@@ -105,5 +105,18 @@ deny-all on the harness, seed). `npm run check` exit 0 (`Tests 36 passed (36)`).
 | PR template, `Closes #8`, CI green | ⏳ | at merge |
 | `/review-pr` | ⏳ | at review |
 
+## Review fixes (PR #79)
+
+Independent review: no blocking issues; four should-fix, all fixed:
+
+| Finding | Fix | Proved by |
+|---|---|---|
+| `expect()` ran identities on shared data: a write allowed for one identity changed what later ones were checked against (create → update, delete → missing) | before **each** identity the harness clears Firestore and re-applies the owner record and every `seed()`; data is restored after `expect` too | new `AC-1: a write allowed for one identity does not change what the next identity is checked against`; mutation (no reset) → exactly that test fails |
+| No reset between tests | `h.reset()` forgets seeds and clears data | new `AC-1: reset forgets seeded data between tests` |
+| Identities did not cover ACC-003 V-1 ("another guest"); guest = anonymous not recorded; tokens lacked `email_verified` | `otherGuest` identity added (6 identities, a superset of the story's five); **D-008** records guests as anonymous Firebase sign-ins (free, no SMS; rules need a uid); customer/owner tokens carry `email_verified: true` | token self-test covers `otherGuest` |
+| V-1 only proved "expected denied, was allowed" | new self-tests: a too-strict rule → `owner: expected allowed, was denied`; a non-permission error is rethrown, not counted as denied | both pass |
+
+After the fixes: `npm run test:rules` → `Tests 10 passed (10)`; `npm run check` → `Tests 36 passed (36)`.
+
 ## Deviations
-None.
+Six identities instead of five (adds `otherGuest`, needed by ACC-003 V-1); D-008 recorded.

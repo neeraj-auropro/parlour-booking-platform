@@ -91,11 +91,14 @@ and ESLint on `web-ui/`. On push: `tsc` and Vitest on `web-ui/`. Run any of them
   const h = await rulesHarness('bookings')                    // own demo- project, real firestore.rules
   await h.seed((db) => db.doc('bookings/b1').set({ customerId: UID.customer }))
   await h.expect((db) => db.doc('bookings/b1').get(), {
-    signedOut: 'denied', guest: 'denied', customer: 'allowed', otherCustomer: 'denied', owner: 'allowed',
+    signedOut: 'denied', guest: 'denied', otherGuest: 'denied',
+    customer: 'allowed', otherCustomer: 'denied', owner: 'allowed',
   })
   ```
   A mismatch fails with every wrong identity listed (`guest: expected denied, was allowed`). The owner
-  is `users/owner` with `role: 'owner'`; a guest signs in anonymously; customers use Google.
+  is `users/owner` with `role: 'owner'`; guests sign in anonymously (D-008); customers use Google.
+  Data is reset to the seeds before each identity, so writes never leak between identities; call
+  `h.reset()` between tests that share a harness.
 - Coverage ≥ 80% on changed code.
 
 ## 4. Implementation review

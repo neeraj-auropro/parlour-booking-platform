@@ -34,9 +34,23 @@ service cloud.firestore {
   }
 }`
 
+// Create allowed only for the customer creating their own document; any update allowed. Without a
+// reset between identities, the customer's successful create would make later identities hit the
+// (open) update rule and wrongly pass.
+const CREATE_RULES = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /private/{id} {
+      allow create: if request.auth != null && request.resource.data.customerId == request.auth.uid;
+      allow update: if true;
+    }
+  }
+}`
+
 const PRIVATE_TABLE = {
   signedOut: 'denied',
   guest: 'denied',
+  otherGuest: 'denied',
   customer: 'allowed',
   otherCustomer: 'denied',
   owner: 'allowed',
@@ -55,7 +69,7 @@ async function withPrivateDoc(rules: string) {
 }
 
 describe('rules harness', () => {
-  it('AC-1: the harness checks one operation for all five identities, one line each', async () => {
+  it('AC-1: the harness checks one operation for every identity, one line each', async () => {
     const harness = await withPrivateDoc(PRIVATE_RULES)
     await harness.expect((db) => db.doc('private/p1').get(), PRIVATE_TABLE)
     await harness.allowed('owner', (db) => db.doc('private/p1').get())
@@ -67,6 +81,7 @@ describe('rules harness', () => {
     await h.expect((db) => db.doc('probe/anonymous').get(), {
       signedOut: 'denied',
       guest: 'allowed',
+      otherGuest: 'allowed',
       customer: 'denied',
       otherCustomer: 'denied',
       owner: 'denied',
@@ -74,6 +89,7 @@ describe('rules harness', () => {
     await h.expect((db) => db.doc('probe/google').get(), {
       signedOut: 'denied',
       guest: 'denied',
+      otherGuest: 'denied',
       customer: 'allowed',
       otherCustomer: 'allowed',
       owner: 'denied',
@@ -81,9 +97,35 @@ describe('rules harness', () => {
     await h.expect((db) => db.doc('self/customer').get(), {
       signedOut: 'denied',
       guest: 'denied',
+      otherGuest: 'denied',
       customer: 'allowed',
       otherCustomer: 'denied',
       owner: 'denied',
+    })
+  })
+
+  it('AC-1: a write allowed for one identity does not change what the next identity is checked against', async () => {
+    h = await rulesHarness('harness-writes', { rules: CREATE_RULES })
+    await h.expect((db) => db.doc('private/new').set({ customerId: 'customer' }), {
+      signedOut: 'denied',
+      guest: 'denied',
+      otherGuest: 'denied',
+      customer: 'allowed',
+      otherCustomer: 'denied',
+      owner: 'denied',
+    })
+  })
+
+  it('AC-1: reset forgets seeded data between tests', async () => {
+    const harness = await withPrivateDoc(PRIVATE_RULES)
+    await harness.reset()
+    await harness.expect((db) => db.doc('private/p1').get(), {
+      signedOut: 'denied',
+      guest: 'denied',
+      otherGuest: 'denied',
+      customer: 'denied', // the document no longer exists, so it is not "hers"
+      otherCustomer: 'denied',
+      owner: 'allowed',
     })
   })
 
@@ -91,7 +133,23 @@ describe('rules harness', () => {
     const harness = await withPrivateDoc(WRONG_RULES)
     const result = harness.expect((db) => db.doc('private/p1').get(), PRIVATE_TABLE)
     await expect(result).rejects.toThrow(/guest: expected denied, was allowed/)
+    await expect(result).rejects.toThrow(/otherGuest: expected denied, was allowed/)
     await expect(result).rejects.toThrow(/otherCustomer: expected denied, was allowed/)
     await expect(result).rejects.not.toThrow(/customer: expected allowed/)
+  })
+
+  it('V-1: a rule that wrongly denies is reported as "expected allowed, was denied"', async () => {
+    const tooStrict = PRIVATE_RULES.replace('isOwner() ||', 'false ||')
+    const harness = await withPrivateDoc(tooStrict)
+    await expect(harness.expect((db) => db.doc('private/p1').get(), PRIVATE_TABLE)).rejects.toThrow(
+      /owner: expected allowed, was denied/,
+    )
+  })
+
+  it('V-1: an error that is not a permission error is rethrown, never counted as denied', async () => {
+    const harness = await withPrivateDoc(PRIVATE_RULES)
+    const result = harness.expect(() => Promise.reject(new Error('emulator unreachable')), PRIVATE_TABLE)
+    await expect(result).rejects.toThrow('emulator unreachable')
+    await expect(result).rejects.not.toThrow(/Rules do not match/)
   })
 })
