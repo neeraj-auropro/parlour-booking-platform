@@ -15,4 +15,7 @@ merge or a direct push. The rules are enforced by process instead:
 - Story, plan, fix, chore and docs PRs: *Squash and merge*. Releases (`dev → main`): merge commit.
 - `/review-pr` and the ticked Reviewer section stand in for required review.
 
+From FND-002 (C-007, 2026-12-04): merges go through `python tools/run.py merge <PR>`, which
+refuses while any check is failing, running or missing, and applies the merge method above.
+
 Revisit if the repository is made public or the account gains branch protection.
