@@ -135,5 +135,20 @@ the test "fixes" it before pressing *Try again* (behaviour unchanged).
 | PR template, `Closes #6`, CI green | ⏳ | at merge |
 | `/review-pr` | ⏳ | at review |
 
+## Review fixes (PR #77)
+
+Independent review: no blocking defects (it confirmed by building that `index.html` has no
+modulepreload of owner chunks and the entry reaches them only via `__vitePreload(() => import(…), [])`).
+Fixed:
+
+| Finding | Fix | Proved by |
+|---|---|---|
+| Part of V-1 was vacuous (`aria-label":"Owner"` never appears); only the layout chunk was marked | dropped the vacuous check; owner pages also carry `data-area="owner-area"`; test needs ≥ 2 owner chunks and checks `index.html` does not reference any of them | mutation: owner pages imported by customer routes → V-1 fails |
+| After a redeploy the old chunk name 404s forever; Try again repeats the failed import | Try again reloads the page when the error is a chunk-load error (`isChunkLoadError`); `main.tsx` reloads once on `vite:preloadError` | new `AC-2: when a lazy chunk cannot be loaded (new deploy), Try again reloads the page`; mutation caught |
+| Tab bar under the iPhone home indicator; full width | `pb-safe` (= space-1 + `env(safe-area-inset-bottom)`), `viewport-fit=cover`; bar content inside the `max-w-content` column; content padding includes the safe area | browser check |
+| Notes: blank screen + "No HydrateFallback" warning on owner deep link; no way out of a permanent error; owner 404 sent the owner to customer Home | `hydrateFallbackElement: <Skeleton/>` on `/owner`; error panel has *Go home* (owner → `/owner`); owner 404 *Go home* → Today | AC-1 owner test now expects Today |
+
+After the fixes: `npm run check` exit 0 (`Tests 33 passed (33)`), `npm run build` exit 0.
+
 ## Deviations
 None beyond the file grouping noted in Built.

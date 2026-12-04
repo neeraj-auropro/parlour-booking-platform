@@ -40,7 +40,9 @@
   --spacing-6: var(--space-6);
   --spacing-tap: var(--tap);
   /* Derived sizes used by the prototype (no new raw values): toast offset 88px, skeleton row 64px */
-  --spacing-above-tabbar: calc(var(--tap) + var(--space-6) + var(--space-2));
+  --spacing-above-tabbar: calc(var(--tap) + var(--space-6) + var(--space-2) + env(safe-area-inset-bottom));
+  /* tab bar bottom padding: clears the iPhone home indicator in the installed app */
+  --spacing-safe: calc(var(--space-1) + env(safe-area-inset-bottom));
   --spacing-skeleton: calc(var(--tap) + var(--space-4));
 
   --text-*: initial;

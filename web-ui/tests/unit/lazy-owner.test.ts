@@ -9,8 +9,6 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-// Text that only the owner area renders (its layout's tab bar label).
-const OWNER_ONLY = 'aria-label":"Owner"'
 const OWNER_MARK = 'owner-area'
 
 describe('lazy owner code', () => {
@@ -36,10 +34,11 @@ describe('lazy owner code', () => {
       const ownerChunks = js.filter(
         (f) => f !== entryName && readFileSync(path.join(assets, f), 'utf8').includes(OWNER_MARK),
       )
-      expect(ownerChunks.length, 'an owner chunk exists').toBeGreaterThan(0)
+      // every owner module (layout + pages) carries data-area="owner-area"
+      expect(ownerChunks.length, 'owner chunks exist').toBeGreaterThanOrEqual(2)
       expect(entry.includes(OWNER_MARK), 'entry contains owner code').toBe(false)
-      expect(entry.includes(OWNER_ONLY)).toBe(false)
       for (const chunk of ownerChunks) {
+        expect(html, `${chunk} is not preloaded by index.html`).not.toContain(chunk)
         expect(entry, `${chunk} is loaded on demand`).toMatch(
           new RegExp(`import\\([^)]*${chunk.replace('.', '\\.')}`),
         )

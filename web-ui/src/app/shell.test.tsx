@@ -7,6 +7,7 @@ import { AppErrorBoundary } from './AppErrorBoundary'
 import { CustomerLayout } from './CustomerLayout'
 import { ErrorScreen } from './ErrorScreen'
 import * as log from './log'
+import * as reload from './reload'
 import { routes } from './routes'
 
 afterEach(() => {
@@ -20,16 +21,39 @@ function renderAt(path: string, table: RouteObject[] = routes) {
 }
 
 describe('app shell', () => {
-  for (const path of ['/no-such-page', '/owner/no-such-page']) {
+  for (const [path, home] of [
+    ['/no-such-page', 'Home'],
+    ['/owner/no-such-page', 'Today'],
+  ]) {
     it(`AC-1: an unknown URL shows a friendly not-found page that leads home (${path})`, async () => {
       const user = userEvent.setup()
       renderAt(path)
       expect(await screen.findByRole('heading', { name: "This page isn't here" })).toBeInTheDocument()
       expect(await axeViolations(document.body, { page: true })).toEqual([])
       await user.click(screen.getByRole('link', { name: 'Go home' }))
-      expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: home })).toBeInTheDocument()
     })
   }
+
+  it('AC-2: when a lazy chunk cannot be loaded (new deploy), Try again reloads the page', async () => {
+    vi.spyOn(log, 'logError').mockImplementation(() => undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const reloaded = vi.spyOn(reload, 'reloadPage').mockImplementation(() => undefined)
+    const table: RouteObject[] = [
+      {
+        path: '/owner',
+        errorElement: <ErrorScreen />,
+        lazy: () =>
+          Promise.reject(new TypeError('Failed to fetch dynamically imported module: /assets/Old-abc.js')),
+      },
+    ]
+    const user = userEvent.setup()
+    renderAt('/owner', table)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong/i)
+    expect(screen.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/owner')
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(reloaded).toHaveBeenCalledTimes(1)
+  })
 
   it('AC-2: a component that throws shows the error screen with Try again, and the error is logged', async () => {
     const logged = vi.spyOn(log, 'logError').mockImplementation(() => undefined)

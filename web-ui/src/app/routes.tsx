@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router'
+import { Skeleton } from '../ui'
 import { CustomerLayout } from './CustomerLayout'
 import { ErrorScreen } from './ErrorScreen'
 import { NotFound } from './NotFound'
@@ -26,6 +27,8 @@ export const routes: RouteObject[] = [
   {
     path: '/owner',
     errorElement: <ErrorScreen />,
+    // shown while the owner chunk downloads on a direct visit (no blank screen)
+    hydrateFallbackElement: <Skeleton label="Loading" />,
     lazy: async () => ({ Component: (await import('../owner/OwnerLayout')).OwnerLayout }),
     children: [
       { index: true, lazy: ownerPage('OwnerToday') },
