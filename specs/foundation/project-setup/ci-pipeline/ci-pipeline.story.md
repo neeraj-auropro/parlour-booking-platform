@@ -19,7 +19,7 @@
 ## 1. User story
 
 - **As a** developer
-- **I want** GitHub Actions to run every check on each pull request and block merging when any fail
+- **I want** GitHub Actions to run every check on each pull request, and a merge command that refuses while any check fails
 - **So that** nothing broken reaches the dev or main branch.
 
 ## 2. Business value
@@ -28,7 +28,7 @@ Nothing broken reaches the dev or main branch. Without this story, *Project Setu
 
 ## 3. Scope
 
-**In scope** — exactly what §4 describes. The requirement, in the persona's words: *“I want GitHub Actions to run every check on each pull request and block merging when any fail.”*
+**In scope** — exactly what §4 describes. The requirement, in the persona's words: *“I want GitHub Actions to run every check on each pull request, and a merge command that refuses while any check fails.”*
 
 **Out of scope** — anything §4 does not require. Related work lives in its own stories:
 
@@ -53,17 +53,26 @@ Then plan integrity, PR policy, lint, type check, unit tests, rules tests and bu
 **AC-2**
 
 ```gherkin
-Given any check fails,
-When someone tries to merge,
-Then branch protection prevents it.
+Given any check on a pull request is failing, still running or missing,
+When the developer runs `python tools/run.py merge <PR number>`,
+Then it refuses, names each check that is not green, and nothing is merged.
+```
+
+**AC-3**
+
+```gherkin
+Given every check on a pull request is green,
+When the developer runs `python tools/run.py merge <PR number>`,
+Then it merges with the method the workflow requires (squash; merge commit for dev into main) and keeps the branch.
 ```
 
 ### Verification traps
 
 Defects that pass casual review. Each needs its own test.
 
-- **V-1** A deliberately failing test on a throwaway branch is shown to block the merge; the PR link is recorded in the review.
+- **V-1** A deliberately failing test on a throwaway branch makes CI red and the merge command refuse it; the PR link and the refusal output are recorded in the review.
 - **V-2** No secrets are needed for CI to pass; emulators replace real Firebase.
+- **V-3** docs/WORKFLOW.md and CONTRIBUTING name the merge command as the only way to merge (D-004: GitHub cannot block the merge button on a free private repo).
 
 ## 5. Dependencies
 
@@ -94,8 +103,10 @@ Check readiness: `make check-deps TIER=S0` — must show `READY` for `FND-002`.
 |---|---|---|
 | AC-1 | Scripted check run in CI | `AC-1: …` |
 | AC-2 | Scripted check run in CI | `AC-2: …` |
+| AC-3 | Scripted check run in CI | `AC-3: …` |
 | V-1 | Scripted check run in CI | `V-1: …` |
 | V-2 | Scripted check run in CI | `V-2: …` |
+| V-3 | Scripted check run in CI | `V-3: …` |
 
 ## 8. Workflow
 
@@ -118,10 +129,12 @@ Copy into the PR description and tick only what has evidence.
 ### Acceptance criteria
 - [ ] **AC-1** proved by a named test
 - [ ] **AC-2** proved by a named test
+- [ ] **AC-3** proved by a named test
 
 ### Verification traps
-- [ ] **V-1** A deliberately failing test on a throwaway branch is shown to block the merge; the PR link is recorded in the review.
+- [ ] **V-1** A deliberately failing test on a throwaway branch makes CI red and the merge command refuse it; the PR link and the refusal output are recorded in the review.
 - [ ] **V-2** No secrets are needed for CI to pass; emulators replace real Firebase.
+- [ ] **V-3** docs/WORKFLOW.md and CONTRIBUTING name the merge command as the only way to merge (D-004: GitHub cannot block the merge button on a free private repo).
 
 ### Standard checks — infra
 - [ ] Works from a clean clone using only the documented commands
