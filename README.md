@@ -43,6 +43,8 @@ python tools/run.py check-deps --story FND-001
 python tools/run.py generate
 python tools/run.py lint-plan
 python tools/run.py issues
+python tools/run.py test-tools          # unit tests for tools/
+python tools/run.py merge 70            # the only way to merge: refuses unless every check is green
 ```
 
 The app (needs the Node version in `web-ui/.nvmrc`; see CONTRIBUTING §2):

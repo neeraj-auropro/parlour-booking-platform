@@ -27,4 +27,5 @@ Post findings with `gh pr review <N> --comment --body-file <file>`, grouped as
 **Blocking** (must fix before merge), **Should fix**, **Note**. Each finding cites file and line.
 
 If there are no blocking findings, say so plainly and tell the person they may tick the Reviewer
-section and squash-merge. Never merge yourself unless explicitly told to.
+section and merge with `python tools/run.py merge <N>` (never GitHub's merge button; D-004,
+C-007). Never merge yourself unless explicitly told to.

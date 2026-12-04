@@ -7,8 +7,13 @@ binds every AI-assisted step.
 
 ```
   PICK → READ → PLAN (approved) → BUILD (tests first) → VERIFY (evidence) → PR → REVIEW → MERGE
-  /pick-story  story + demo  /plan-story  /implement-story  /verify-story  /raise-pr  /review-pr  squash
+  /pick-story  story + demo  /plan-story  /implement-story  /verify-story  /raise-pr  /review-pr  merge
 ```
+
+**Merging:** only with `python tools/run.py merge <N>` (or `make merge PR=<N>`), never GitHub's
+merge button. It refuses unless every check on the PR is green, then squash-merges (merge commit
+for `dev → main`) and keeps the branch. GitHub cannot block merges on this free private repo
+(D-004), so this command is the guard (C-007; details in WORKFLOW → *Merging*).
 
 ## 1. One story is one file
 

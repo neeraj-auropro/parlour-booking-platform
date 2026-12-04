@@ -7,6 +7,8 @@
   python tools/run.py check-deps --story FND-001
   python tools/run.py issues            (needs: gh auth login)
   python tools/run.py sync-issues
+  python tools/run.py merge 70          merge PR #70 only if every check is green (D-004, C-007)
+  python tools/run.py test-tools        unit tests for tools/ (tools/tests/)
 
 Frontend (web-ui/) — copied from auropro-hyd/predictive-maint-platform (D-006):
 
@@ -41,6 +43,8 @@ TASKS = {
     "check-deps": [["check-story-dependencies.py"]],
     "issues": [["gen-issues.py"]],
     "sync-issues": [["gen-issues.py", "--sync-status"]],
+    "merge": [["merge-pr.py"]],
+    "test-tools": [["-m", "unittest", "discover", "-s", "tests", "-v"]],
 }
 NPX = ["npx", "--no-install"]
 # Every file in web-ui/; exclusions live in web-ui/.prettierignore (same as `npm run format:check`).
