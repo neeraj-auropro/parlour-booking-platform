@@ -17,11 +17,18 @@ export interface RunResult {
 // npm and npx are .cmd files on Windows, which Node only starts through a shell; there the
 // command goes as one string (Node deprecates args + shell, DEP0190). Arguments passed here are
 // fixed in the tests and never contain spaces, so shell quoting is not a concern.
+// Commands run as a developer would run them: without the test runner's own environment
+// (Vitest sets NODE_ENV=test, which would make `npm run build` bundle React's development build).
+export function cleanEnv(): NodeJS.ProcessEnv {
+  const kept = Object.entries(process.env).filter(([key]) => key !== 'NODE_ENV' && !key.startsWith('VITEST'))
+  return { ...Object.fromEntries(kept), FORCE_COLOR: '0', NO_COLOR: '1' }
+}
+
 export function run(cmd: string, args: string[], cwd: string): RunResult {
   const options = {
     cwd,
     encoding: 'utf8' as const,
-    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+    env: cleanEnv(),
   }
   const r =
     process.platform === 'win32'

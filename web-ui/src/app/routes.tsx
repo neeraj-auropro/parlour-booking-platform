@@ -1,0 +1,41 @@
+import type { RouteObject } from 'react-router'
+import { Skeleton } from '../ui'
+import { CustomerLayout } from './CustomerLayout'
+import { ErrorScreen } from './ErrorScreen'
+import { NotFound } from './NotFound'
+import { Placeholder } from './Placeholder'
+
+const ownerPage = (name: 'OwnerToday' | 'OwnerRequests' | 'OwnerCalendar' | 'OwnerSettings') => async () => {
+  const pages = await import('../owner/pages')
+  return { Component: pages[name] }
+}
+
+/** The whole app's routes. Owner routes load on demand (separate chunk, FND-005 V-1). */
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    element: <CustomerLayout />,
+    errorElement: <ErrorScreen />,
+    children: [
+      { index: true, element: <Placeholder title="Home" story="CX-001" /> },
+      { path: 'menu', element: <Placeholder title="Services & prices" story="BKG-001" /> },
+      { path: 'bookings', element: <Placeholder title="My bookings" story="CX-010" /> },
+      { path: 'me', element: <Placeholder title="Me" story="ACC-005" /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+  {
+    path: '/owner',
+    errorElement: <ErrorScreen />,
+    // shown while the owner chunk downloads on a direct visit (no blank screen)
+    hydrateFallbackElement: <Skeleton label="Loading" />,
+    lazy: async () => ({ Component: (await import('../owner/OwnerLayout')).OwnerLayout }),
+    children: [
+      { index: true, lazy: ownerPage('OwnerToday') },
+      { path: 'requests', lazy: ownerPage('OwnerRequests') },
+      { path: 'calendar', lazy: ownerPage('OwnerCalendar') },
+      { path: 'settings', lazy: ownerPage('OwnerSettings') },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+]
