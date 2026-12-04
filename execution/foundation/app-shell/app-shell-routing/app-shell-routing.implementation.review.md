@@ -150,5 +150,15 @@ Fixed:
 
 After the fixes: `npm run check` exit 0 (`Tests 33 passed (33)`), `npm run build` exit 0.
 
+**CI caught one more problem** (Scaffold tests, AC-1 "zero warnings"): the fresh-clone test runs
+`npm run build` inside Vitest, which sets `NODE_ENV=test`, so React's development build was bundled
+and the entry reached 535 kB → Vite's chunk-size warning (reproduced locally with `NODE_ENV=test`:
+`index-….js 534.53 kB` + "Adjust chunk size limit"). The router made the entry big enough to cross
+500 kB only now. Fix: `tests/scaffold/helpers.ts` runs commands with a clean environment
+(`cleanEnv()`: no `NODE_ENV`, no `VITEST*`), and `lazy-owner.test.ts` builds the same way. This
+touches an FND-001 test helper (recorded as a deviation); behaviour of the app is unchanged.
+Scaffold suite locally after the fix: `Test Files 5 passed (5)  Tests 9 passed (9)`.
+
 ## Deviations
-None beyond the file grouping noted in Built.
+`web-ui/tests/scaffold/helpers.ts` (FND-001's test helper) now runs commands without Vitest's
+`NODE_ENV=test` — needed so AC-1's real production build is checked; no app behaviour change.
