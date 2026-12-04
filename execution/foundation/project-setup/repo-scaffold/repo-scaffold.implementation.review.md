@@ -1,6 +1,6 @@
 # Implementation review: FND-001 Scaffold the application
 **Status**: Done
-**Branch**: story/FND-001-repo-scaffold  ·  **Issue**: #2  ·  **PR**: —
+**Branch**: story/FND-001-repo-scaffold  ·  **Issue**: #2  ·  **PR**: #67
 
 ## Plan
 
@@ -242,6 +242,55 @@ deleted afterwards). Working tree confirmed clean after each.
 
 The two ⏳ rows are checked at `/raise-pr` and `/review-pr`.
 
+## Review fixes (PR #67)
+
+`/review-pr 67` (2026-12-04) found one blocking item (B-1, PR body) and three should-fix items.
+The person said "Fix all four" on 2026-12-04. Fixed on this branch:
+
+| Finding | Fix | Files |
+|---|---|---|
+| B-1 PR body issue link not matched by `check-pr.py` (`**Closes** #2`) | PR body now has a plain `Closes #2` line; this file's `**PR**` now #67 | PR body, this file |
+| S-1 `format:check` skipped `tests/` and JSON | `prettier --check .` / `--write .` with `web-ui/.prettierignore` (dist, coverage, package-lock.json); `tools/run.py` uses the same `.` so they cannot drift. New test: `AC-2: npm run check fails and names the file for unformatted code outside src/ (tests, JSON)` | `web-ui/package.json`, `web-ui/.prettierignore`, `tools/run.py` |
+| S-2 Node types/globals reached browser code | `tsconfig.json` is now a solution file referencing `tsconfig.app.json` (`src/`, DOM, no Node types) and `tsconfig.node.json` (`tests/`, config files, Node types); ESLint gives browser globals to `src/` and Node globals only to tests/config. Build caches written next to the configs (`*.tsbuildinfo`, already ignored), not in `node_modules/.tmp`, which the test copies share through a junction. New test: `V-1: browser code in src/ cannot use Node-only globals such as process`; V-1 now checks `strict` in every referenced project | `web-ui/tsconfig*.json`, `web-ui/eslint.config.js`, `strictness.test.ts` |
+| S-3 Test helper edge cases | `copyWebUi` removes its temp folder if copying or linking fails; `removeCopy` leaves the folder and names the junction if unlinking fails (never deletes through it); `run()` reports "could not run <cmd>" on spawn errors; copies skip `*.tsbuildinfo` | `tests/scaffold/helpers.ts` |
+| Note | `tools/run.py` docstring now says coverage is in `vite.config.ts` | `tools/run.py` |
+
+Both new tests were run **before** the fix and failed for the right reason (2026-12-04):
+```
+ × AC-2: npm run check fails and names the file for unformatted code outside src/ (tests, JSON)
+   expected +0 not to be +0        (check exited 0 with an unformatted tests/ file)
+ × V-1: browser code in src/ cannot use Node-only globals such as process
+   expected +0 not to be +0        (tsc accepted process.env in src/)
+ Tests  2 failed | 4 passed (6)
+```
+The wider Prettier check immediately caught one real unformatted file (the new
+`strictness.test.ts`), which was then formatted.
+
+After the fixes (commit `FND-001: review fixes …`), full suite, `--reporter=verbose`:
+```
+ ✓ AC-2: npm run check fails and names the file and line for a type error
+ ✓ AC-2: npm run check fails and names the file and line for a lint error
+ ✓ AC-2: npm run check fails and names the file for unformatted code
+ ✓ AC-2: npm run check fails and names the file for unformatted code outside src/ (tests, JSON)
+ ✓ AC-1: a fresh clone passes npm ci, npm run check and npm run build with zero warnings
+ ✓ V-3: fe- tasks and pre-commit hooks pass against the scaffold, Prettier uses the committed config
+ ✓ V-1: TypeScript strict is on and any is a lint error, not a warning
+ ✓ V-1: browser code in src/ cannot use Node-only globals such as process
+ ✓ V-2: Node and package versions are pinned
+ Test Files  5 passed (5)
+      Tests  9 passed (9)
+```
+`npm run check` exit 0 (lint, `prettier --check .` "All matched files use Prettier code style!",
+typecheck, 1 unit test); `npm run build` exit 0 (`✓ built in 112ms`). No `fnd001-*` temp folders
+left; `git status` clean.
+
+Not changed (notes for later): V-3 needs Python + pre-commit on a CI runner (FND-002); AC-1's
+warning regex could fail falsely on a future message containing "warning"; exact `engines` means
+Node patch updates change `.nvmrc` and `engines` together; the PR template's `**Closes** #` form
+needs a `chore/` fix so later story PRs pass the policy check.
+
 ## Deviations
-`.gitignore` line and two test-method differences — approved 2026-12-04 (see Approval). No
-clarification needed: none changes behaviour or scope.
+`.gitignore` line and two test-method differences — approved 2026-12-04 (see Approval). Review
+fixes above (including the `tools/run.py` Prettier globs and the tsconfig split) — approved by the
+person on 2026-12-04 ("Fix all four"). No clarification needed: none changes the story's behaviour
+or scope.
