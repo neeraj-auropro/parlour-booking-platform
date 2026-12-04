@@ -16,6 +16,11 @@ issues:                        ## create/update GitHub labels, milestones and on
 	$(PY) gen-issues.py
 sync-issues:
 	$(PY) gen-issues.py --sync-status
+.PHONY: merge test-tools
+merge:                         ## make merge PR=70 — merge only if every check is green (D-004, C-007)
+	$(PY) merge-pr.py $(PR)
+test-tools:                    ## unit tests for tools/ (tools/tests/)
+	$(PY) -m unittest discover -s tests -v
 
 # ---- frontend (web-ui/) -------------------------------------------------------
 # Copied from auropro-hyd/predictive-maint-platform (D-006). On Windows without make, use
@@ -38,10 +43,10 @@ fe-lint: ## ESLint on web-ui/, zero warnings allowed
 	$(FE_RUN) npx --no-install eslint . --max-warnings=0; fi
 
 fe-format: ## Prettier: rewrite web-ui/ files
-	$(FE_RUN) npx --no-install prettier --write "src/**/*.{ts,tsx,css}" "*.{ts,js,html}"; fi
+	$(FE_RUN) npx --no-install prettier --write .; fi
 
-fe-format-check: ## Prettier: fail if any web-ui/ file is unformatted
-	$(FE_RUN) npx --no-install prettier --check "src/**/*.{ts,tsx,css}" "*.{ts,js,html}"; fi
+fe-format-check: ## Prettier: fail if any web-ui/ file is unformatted (exclusions: web-ui/.prettierignore)
+	$(FE_RUN) npx --no-install prettier --check .; fi
 
 fe-typecheck: ## TypeScript type check of web-ui/ (no emit)
 	$(FE_RUN) npx --no-install tsc -b --noEmit; fi
@@ -49,7 +54,7 @@ fe-typecheck: ## TypeScript type check of web-ui/ (no emit)
 fe-test: ## Vitest unit tests for web-ui/
 	$(FE_RUN) npx --no-install vitest run; fi
 
-fe-coverage: ## Vitest with coverage (threshold set in web-ui/vitest.config.ts)
+fe-coverage: ## Vitest with coverage (threshold set in web-ui/vite.config.ts)
 	$(FE_RUN) npx --no-install vitest run --coverage; fi
 
 # ---- developer tooling --------------------------------------------------------
