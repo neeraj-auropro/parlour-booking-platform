@@ -3,7 +3,7 @@
 ## Story
 
 - **Key**: <!-- e.g. BKG-003 -->
-- **Closes** #<!-- issue number -->
+- Closes #<!-- issue number; keep "Closes #N" plain (no bold): PR policy and GitHub only recognise it that way -->
 - **Story file**: <!-- specs/.../<slug>.story.md -->
 - **Implementation review**: <!-- execution/.../<slug>.implementation.review.md -->
 
