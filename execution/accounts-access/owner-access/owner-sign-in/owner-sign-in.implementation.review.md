@@ -145,6 +145,8 @@ expected before review); three should-fix, all fixed, plus notes:
 | Empty submit made a network call | client check: "Enter your email and password.", no call | `V-2: submitting empty fields asks for them without calling sign-in` |
 | e2e `toHaveURL(/\/$/)` too loose | exact customer-home URL | e2e AC-2 |
 
+**CI caught the owner chunk at 556 kB** (Firebase Auth + Firestore) → Vite's chunk-size warning failed the scaffold AC-1 "zero warnings" check. Fixed in `vite.config.ts` with Rolldown `codeSplitting` groups: `firebase-auth` (107 kB) and `firebase-core` (444 kB, incl. Firestore) are separate chunks, still reached only from the lazy owner area (FND-005 V-1 test passes); `OwnerGate` chunk is now 4 kB.
+
 After the fixes: `npm run check` → `Tests 52 passed (52)`; `npm run test:e2e` → 6 passed (Android +
 iPhone). Not changed: e2e runs on the dev server (a production-build e2e path can come with
 deployment); no Playwright browser cache in CI (≈1–2 min, accepted).
