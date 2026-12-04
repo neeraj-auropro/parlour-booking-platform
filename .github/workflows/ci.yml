@@ -61,6 +61,27 @@ jobs:
         if: hashFiles('web-ui/package.json') != '' && hashFiles('firebase.json') != ''
         run: npm run test:rules
 
+  # The Cloudflare Worker (FND-008): format, type check and tests, incl. the local Workers runtime.
+  worker:
+    name: Worker checks
+    runs-on: ubuntu-latest
+    defaults:
+      run: {working-directory: worker}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip until the worker exists (FND-008)
+        if: hashFiles('worker/package.json') == ''
+        working-directory: .
+        run: echo "No worker/package.json yet — worker checks start with FND-008."
+      - uses: actions/setup-node@v4
+        if: hashFiles('worker/package.json') != ''
+        with: {node-version-file: worker/.nvmrc, cache: npm, cache-dependency-path: worker/package-lock.json}
+      - if: hashFiles('worker/package.json') != ''
+        run: npm ci
+      - name: Format, type check, tests
+        if: hashFiles('worker/package.json') != ''
+        run: npm run check
+
   # FND-001's scaffold acceptance tests (fresh clone, broken files, strictness, pinning, hooks).
   # Slow (they run npm ci in a clone), so they are a job of their own, not part of `npm run check`.
   # Full history so the fresh-clone test can clone this checkout; Python + pre-commit for the

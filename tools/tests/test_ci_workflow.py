@@ -42,7 +42,7 @@ class Ci(unittest.TestCase):
             self.assertRegex(text, r"on:\s*\n\s+pull_request:", name)
             self.assertIn("branches: [dev, main]", text, name)
         self.assertIn("PR policy", POLICY_JOBS)
-        for job in ["Plan integrity", "App checks", "Scaffold tests"]:
+        for job in ["Plan integrity", "App checks", "Scaffold tests", "Worker checks"]:
             self.assertIn(job, CI_JOBS, f"ci.yml has no job named {job}")
 
         plan = CI_JOBS["Plan integrity"]
@@ -55,6 +55,9 @@ class Ci(unittest.TestCase):
         self.assertIn("hashFiles('firebase.json') != ''", app, "rules tests must start once firebase.json exists")
 
         scaffold = CI_JOBS["Scaffold tests"]
+        worker = CI_JOBS["Worker checks"]
+        for step in ["npm ci", "npm run check", "node-version-file: worker/.nvmrc"]:
+            self.assertIn(step, worker, f"Worker checks is missing {step}")
         for step in ["npm run test:scaffold", "pre-commit", "fetch-depth: 0", "node-version-file: web-ui/.nvmrc"]:
             self.assertIn(step, scaffold, f"Scaffold tests is missing {step}")
 

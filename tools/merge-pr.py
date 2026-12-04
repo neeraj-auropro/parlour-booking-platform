@@ -26,7 +26,7 @@ import subprocess
 import sys
 
 # The jobs CI defines (.github/workflows/ci.yml and pr-policy.yml). A test keeps this in step.
-REQUIRED_CHECKS = ["Plan integrity", "PR policy", "App checks", "Scaffold tests"]
+REQUIRED_CHECKS = ["Plan integrity", "PR policy", "App checks", "Scaffold tests", "Worker checks"]
 PR_FIELDS = "number,title,state,isDraft,baseRefName,headRefName,headRefOid,mergeable"
 CHECK_FIELDS = "name,state,bucket,workflow,event,startedAt,completedAt"
 NOT_STARTED = "9999-12-31T23:59:59Z"  # sorts after every real time: an unstarted run is the newest
