@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success'
 
@@ -12,8 +12,8 @@ const VARIANT: Record<ButtonVariant, string> = {
 
 export const BASE_CONTROL =
   'min-h-tap min-w-tap inline-flex items-center justify-center gap-2 rounded-round border px-5 font-semibold ' +
-  'transition-transform duration-[var(--motion)] motion-safe:active:scale-95 ' +
-  'disabled:cursor-not-allowed disabled:opacity-50'
+  'transition-transform duration-[var(--motion)] motion-safe:active:scale-98 ' +
+  'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
@@ -22,23 +22,34 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode
 }
 
-/** Prototype `.btn` (#ui-kit). Loading keeps the label for screen readers and blocks activation. */
+/**
+ * Prototype `.btn` (#ui-kit). While loading the button stays focusable (aria-disabled, not
+ * disabled) so keyboard focus is not lost, but clicks are ignored and it is announced as busy.
+ */
 export function Button({
   variant = 'primary',
   loading = false,
   block = false,
-  disabled,
   type = 'button',
   className = '',
+  onClick,
   children,
   ...rest
 }: ButtonProps) {
+  const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
+    if (loading) {
+      e.preventDefault()
+      return
+    }
+    onClick?.(e)
+  }
   return (
     <button
       type={type}
-      disabled={disabled === true || loading}
+      aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
       className={`${BASE_CONTROL} ${VARIANT[variant]} ${block ? 'w-full' : ''} ${className}`.trim()}
+      onClick={handleClick}
       {...rest}
     >
       {loading && (

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Button } from './Button'
 
 export interface ToastProps {
@@ -8,28 +8,33 @@ export interface ToastProps {
   duration?: number
 }
 
-/** Polite live-region message that dismisses itself (prototype `.toast`). */
+/**
+ * Prototype `.toast`. The live region stays mounted and only its text changes, so screen readers
+ * announce it reliably. The timer starts when the toast opens and is not reset by re-renders
+ * (the latest onDismiss is kept in a ref).
+ */
 export function Toast({ open, message, onDismiss, duration = 3000 }: ToastProps) {
+  const dismiss = useRef(onDismiss)
+  useEffect(() => {
+    dismiss.current = onDismiss
+  }, [onDismiss])
   useEffect(() => {
     if (!open) return
-    const t = setTimeout(onDismiss, duration)
+    const t = setTimeout(() => {
+      dismiss.current()
+    }, duration)
     return () => {
       clearTimeout(t)
     }
-  }, [open, duration, onDismiss])
-  if (!open) return null
+  }, [open, duration])
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="fixed inset-x-4 bottom-above-tabbar z-50 rounded-card bg-ink px-4 py-3 text-bg shadow-card motion-safe:animate-pulse"
-    >
-      {message}
+    <div role="status" className="fixed inset-x-4 bottom-above-tabbar z-50">
+      {open && <div className="rounded-card bg-ink px-4 py-3 text-bg shadow-card">{message}</div>}
     </div>
   )
 }
 
-/** Loading placeholder: blocks are hidden from screen readers; the container says what loads. */
+/** Prototype `.skeleton`: shimmer blocks hidden from screen readers; the container says what loads. */
 export function Skeleton({ lines = 3, label = 'Loading' }: { lines?: number; label?: string }) {
   return (
     <div aria-busy="true" aria-label={label} role="status" className="flex flex-col gap-2">
@@ -37,7 +42,7 @@ export function Skeleton({ lines = 3, label = 'Loading' }: { lines?: number; lab
         <div
           key={i}
           aria-hidden="true"
-          className="h-skeleton rounded-control bg-surface-2 motion-safe:animate-pulse"
+          className="h-skeleton rounded-control shimmer motion-safe:animate-shimmer"
         />
       ))}
     </div>

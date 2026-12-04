@@ -136,6 +136,28 @@ both were test-side, fixed as described.
 | PR template, `Closes #5`, CI green | ⏳ | At merge |
 | `/review-pr` | ⏳ | At review |
 
+## Review fixes (PR #76)
+
+Independent review: no blocking findings; seven should-fix, all fixed:
+
+| Finding | Fix | Proved by (mutation fails it) |
+|---|---|---|
+| Toast timer restarted on every parent re-render (inline `onDismiss` in deps) | latest callback kept in a ref; effect depends on `open`, `duration` only | new `AC-1: Toast dismisses itself once, even when the parent re-renders…` |
+| Toast region mounted together with its text (may not be announced) | `role="status"` region always mounted; only the message appears | new `AC-1: Toast uses a live region that stays mounted…` |
+| Toast pulsed forever (not in the prototype) | animation removed | — |
+| Dialog modal only for the keyboard | page behind gets `inert` while open, body scroll locked, backdrop tap closes; restored on close | new `V-2: … page behind is inert and does not scroll…` |
+| Focus lost if the opener is removed | falls back to `<main>` (made focusable) | new `V-2: if the opener is gone… focus goes to the main region` |
+| Class test skipped conditional / single classes; `max-w-md` not a token | extraction covers every quoted string (incl. inside `${…}`) and template text, ignores imports; `max-w-content` from new `--content-max: 400px` token (prototype `.phone` width), `--container-*` reset | `AC-1 unknown class` mutant |
+| Empty `error=""` unlinked the hint | `error \|\| hint` | new `AC-1: TextField with an empty error still links its hint` |
+
+Notes also addressed: active press scale `98%` like the prototype (`motion-safe:active:scale-98`);
+Skeleton uses the prototype's shimmer (`@utility shimmer` + `motion-safe:animate-shimmer`); a
+loading Button stays focusable (`aria-disabled`, clicks ignored) so keyboard focus is not lost.
+
+After the fixes: `npm run check` exit 0 (`Tests 26 passed (26)`), `npm run build` exit 0. Mutations
+(focus not returned → 3 failed; no fallback → 1; background not inert → 1; shimmer not motion-safe
+→ 1; toast timer reset → 1; empty error hides hint → 1; plus the earlier set) all caught.
+
 ## Deviations
-Three token-derived spacing utilities added to `src/styles/index.css` (no new raw values; see
-Built). Feedback components grouped in one file.
+Token-derived spacing utilities and `--content-max` token added (no new raw colour values; see
+Built and Review fixes). Feedback components grouped in one file.

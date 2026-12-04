@@ -88,8 +88,10 @@ describe('Button', () => {
     const disabled = screen.getByRole('button', { name: 'Save' })
     const loading = screen.getByRole('button', { name: /Send request/ })
     expect(disabled).toBeDisabled()
-    expect(loading).toBeDisabled()
+    expect(loading).toHaveAttribute('aria-disabled', 'true')
     expect(loading).toHaveAttribute('aria-busy', 'true')
+    loading.focus()
+    expect(loading).toHaveFocus() // stays focusable while loading, so keyboard focus is not lost
     await user.click(disabled)
     await user.click(loading)
     expect(onClick).not.toHaveBeenCalled()
@@ -116,6 +118,13 @@ describe('TextField and Select', () => {
     expect(phone).toHaveAccessibleDescription('Enter a 10-digit mobile number.')
     expect(classes(phone)).toContain('border-danger')
     expect(await axeViolations()).toEqual([])
+  })
+
+  it('AC-1: TextField with an empty error still links its hint', () => {
+    render(<TextField label="Email" hint="We only use it for booking updates" error="" />)
+    const email = screen.getByRole('textbox', { name: 'Email' })
+    expect(email).toHaveAccessibleDescription('We only use it for booking updates')
+    expect(email).not.toHaveAttribute('aria-invalid')
   })
 
   it('AC-1: TextField disabled cannot be typed into', async () => {
@@ -179,21 +188,78 @@ describe('Dialog and BottomSheet', () => {
       expect(trigger).toHaveFocus()
     })
   }
+
+  it('V-2: while a dialog is open the page behind is inert and does not scroll; both are restored on close', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<DialogHarness />)
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    expect(container).toHaveAttribute('inert')
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(screen.getByRole('dialog').closest('[inert]')).toBeNull()
+    await user.click(screen.getByTestId('dialog-backdrop'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(container).not.toHaveAttribute('inert')
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('V-2: if the opener is gone when the dialog closes, focus goes to the main region, not nowhere', async () => {
+    function RemovesOpener() {
+      const [open, setOpen] = useState(false)
+      const [shown, setShown] = useState(true)
+      return (
+        <main>
+          {shown && (
+            <Button
+              onClick={() => {
+                setOpen(true)
+              }}
+            >
+              Confirm
+            </Button>
+          )}
+          <Dialog
+            open={open}
+            title="Done"
+            onClose={() => {
+              setShown(false)
+              setOpen(false)
+            }}
+          >
+            <p>Confirmed.</p>
+          </Dialog>
+        </main>
+      )
+    }
+    const user = userEvent.setup()
+    render(<RemovesOpener />)
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('main')).toHaveFocus()
+  })
 })
 
 describe('Feedback components', () => {
-  it('AC-1: Toast announces politely and dismisses itself', () => {
+  it('AC-1: Toast uses a live region that stays mounted and only its text changes', () => {
+    const msg = 'Confirmed — the customer is notified.'
+    const { rerender } = render(<Toast open={false} message={msg} onDismiss={() => undefined} />)
+    const region = screen.getByRole('status')
+    expect(region).toBeEmptyDOMElement()
+    rerender(<Toast open message={msg} onDismiss={() => undefined} />)
+    expect(screen.getByRole('status')).toBe(region)
+    expect(region).toHaveTextContent(msg)
+  })
+
+  it('AC-1: Toast dismisses itself once, even when the parent re-renders with a new callback', () => {
     vi.useFakeTimers()
     try {
-      const onDismiss = vi.fn()
-      render(
-        <Toast open message="Confirmed — the customer is notified." onDismiss={onDismiss} duration={2000} />,
+      const calls: string[] = []
+      const { rerender } = render(
+        <Toast open message="Saved" onDismiss={() => calls.push('a')} duration={2000} />,
       )
-      const toast = screen.getByRole('status')
-      expect(toast).toHaveTextContent('Confirmed — the customer is notified.')
-      expect(toast).toHaveAttribute('aria-live', 'polite')
-      vi.advanceTimersByTime(2000)
-      expect(onDismiss).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(1500)
+      rerender(<Toast open message="Saved" onDismiss={() => calls.push('b')} duration={2000} />)
+      vi.advanceTimersByTime(500)
+      expect(calls).toEqual(['b'])
     } finally {
       vi.useRealTimers()
     }

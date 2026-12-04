@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { BASE_CONTROL } from './Button'
 
@@ -13,24 +13,46 @@ export interface DialogProps {
   variant?: 'dialog' | 'sheet'
 }
 
+/** Where focus goes when the element that opened the dialog has gone (e.g. its row was removed). */
+function fallbackFocus(): HTMLElement {
+  const main = document.querySelector<HTMLElement>('main, [role="main"]')
+  if (!main) return document.body
+  if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
+  return main
+}
+
 /**
- * Modal dialog. Focus moves inside on open, Tab / Shift+Tab wrap inside, Escape or Close closes,
- * and focus returns to whatever opened it (FND-004 V-2). `variant="sheet"` is the BottomSheet.
+ * Modal dialog (FND-004 V-2). While open: the rest of the page is `inert` (not reachable by
+ * keyboard, pointer or screen-reader cursor) and does not scroll; focus starts inside, Tab /
+ * Shift+Tab wrap inside; Escape, Close or a tap on the backdrop closes. On close focus returns to
+ * the opener, or to the page's main region if the opener is gone. `variant="sheet"` = BottomSheet.
  */
 export function Dialog({ open, title, onClose, children, variant = 'dialog' }: DialogProps) {
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
-  const opener = useRef<HTMLElement | null>(null)
+  // One detached host per dialog; the effect attaches it to <body> only while open.
+  const [host] = useState(() => document.createElement('div'))
 
   useEffect(() => {
     if (!open) return
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const first = panel.current?.querySelector<HTMLElement>(FOCUSABLE)
-    ;(first ?? panel.current)?.focus()
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    document.body.appendChild(host)
+    const siblings = [...document.body.children].filter((c) => c !== host && !c.hasAttribute('inert'))
+    siblings.forEach((c) => {
+      c.setAttribute('inert', '')
+    })
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    if (panel.current) (panel.current.querySelector<HTMLElement>(FOCUSABLE) ?? panel.current).focus()
     return () => {
-      opener.current?.focus()
+      siblings.forEach((c) => {
+        c.removeAttribute('inert')
+      })
+      document.body.style.overflow = overflow
+      host.remove()
+      ;(opener?.isConnected ? opener : fallbackFocus()).focus()
     }
-  }, [open])
+  }, [open, host])
 
   if (!open) return null
 
@@ -57,6 +79,10 @@ export function Dialog({ open, title, onClose, children, variant = 'dialog' }: D
   const sheet = variant === 'sheet'
   return createPortal(
     <div
+      data-testid="dialog-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
       className={`fixed inset-0 z-50 flex bg-ink/40 ${sheet ? 'items-end' : 'items-center justify-center p-4'}`}
     >
       <div
@@ -67,7 +93,7 @@ export function Dialog({ open, title, onClose, children, variant = 'dialog' }: D
         tabIndex={-1}
         onKeyDown={onKeyDown}
         className={`flex w-full flex-col gap-4 bg-surface p-5 text-ink shadow-card ${
-          sheet ? 'rounded-t-sheet' : 'max-w-md rounded-card'
+          sheet ? 'rounded-t-sheet' : 'max-w-content rounded-card'
         }`}
       >
         <div className="flex items-center justify-between gap-3">
@@ -86,7 +112,7 @@ export function Dialog({ open, title, onClose, children, variant = 'dialog' }: D
         {children}
       </div>
     </div>,
-    document.body,
+    host,
   )
 }
 

@@ -12,20 +12,22 @@ const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..
 const UI = path.join(WEB, 'src', 'ui')
 const UTILITY = /^!?[a-z0-9:/[\]().\-_%]+$/
 
-// Static parts of string and template literals that look like class lists.
-function classLists(source: string): string[] {
-  const out: string[] = []
-  for (const m of source.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)) {
-    // Only one of the three groups matched; the others are undefined at runtime.
-    const text = (m.slice(1).find((g: string | undefined) => g !== undefined) ?? '').replace(
-      /\$\{[^}]*\}/g,
-      ' ',
-    )
-    const tokens = text.split(/\s+/).filter(Boolean)
-    if (tokens.length >= 2 && tokens.every((t) => UTILITY.test(t)) && tokens.some((t) => t.includes('-')))
-      out.push(...tokens)
-  }
-  return out
+// Single-word utilities the kit uses (words without a dash are otherwise too ambiguous to check).
+const SINGLE = new Set(['flex', 'fixed', 'border', 'shimmer'])
+// Strings with a dash that are not classes.
+const NOT_CLASSES = new Set(['dialog-backdrop'])
+
+// Every quoted string (including those inside `${…}` of template literals) and the static text of
+// every template literal; each class-like token is collected.
+function classLists(file: string): string[] {
+  const source = file.replace(/^import .*$/gm, '') // module names are not classes
+  const texts: string[] = []
+  for (const m of source.matchAll(/'([^'\n]*)'|"([^"\n]*)"/g)) texts.push(m[1] || m[2] || '')
+  for (const m of source.matchAll(/`([^`]*)`/g)) texts.push(m[1].replace(/\$\{[^}]*\}/g, ' '))
+  return texts
+    .flatMap((t) => t.split(/\s+/))
+    .filter((t) => UTILITY.test(t) && !t.startsWith('-') && !NOT_CLASSES.has(t))
+    .filter((t) => t.includes('-') || SINGLE.has(t))
 }
 
 describe('component classes', () => {

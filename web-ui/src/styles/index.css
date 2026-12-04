@@ -63,6 +63,22 @@
 
   --shadow-*: initial;
   --shadow-card: var(--shadow);
+
+  --container-*: initial;
+  --container-content: var(--content-max);
+
+  --animate-shimmer: shimmer 1.2s infinite;
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+/* Prototype `.skeleton` background (animation via motion-safe:animate-shimmer only) */
+@utility shimmer {
+  background: linear-gradient(90deg, var(--surface-2), var(--line), var(--surface-2));
+  background-size: 200% 100%;
 }
 
 @layer base {

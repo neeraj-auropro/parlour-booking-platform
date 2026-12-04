@@ -7,7 +7,7 @@ export function FieldMessages({ id, hint, error }: { id: string; hint?: ReactNod
   if (!error && !hint) return null
   return (
     <span id={id} className={`text-small ${error ? 'text-danger' : 'text-muted'}`}>
-      {error ?? hint}
+      {error || hint}
     </span>
   )
 }
@@ -22,7 +22,7 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
 export function TextField({ label, hint, error, className = '', ...rest }: TextFieldProps) {
   const id = useId()
   const msgId = `${id}-msg`
-  const hasMsg = Boolean(error ?? hint)
+  const hasMsg = Boolean(error || hint) // an empty error must not hide the hint
   return (
     <div className={`flex flex-col gap-1 ${className}`.trim()}>
       <label htmlFor={id} className="text-small font-semibold">

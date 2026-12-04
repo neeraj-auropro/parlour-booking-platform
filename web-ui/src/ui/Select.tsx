@@ -17,7 +17,7 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
 export function Select({ label, options, hint, error, className = '', ...rest }: SelectProps) {
   const id = useId()
   const msgId = `${id}-msg`
-  const hasMsg = Boolean(error ?? hint)
+  const hasMsg = Boolean(error || hint) // an empty error must not hide the hint
   return (
     <div className={`flex flex-col gap-1 ${className}`.trim()}>
       <label htmlFor={id} className="text-small font-semibold">
