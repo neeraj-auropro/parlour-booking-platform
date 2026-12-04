@@ -1,9 +1,17 @@
 rules_version = '2';
 
-// FND-006 V-1: deny everything by default. Each story that needs access opens exactly what it needs,
-// with rules tests for signed-out, guest, customer, another customer and owner (FND-007 harness).
+// Deny by default (FND-006). Each story opens exactly what it needs, with rules tests for signed-out,
+// guest, another guest, customer, another customer and owner (FND-007 harness).
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ACC-001: a user reads only their own record (the owner reads her role). Nobody writes it from
+    // the app, so no one can make themselves owner.
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

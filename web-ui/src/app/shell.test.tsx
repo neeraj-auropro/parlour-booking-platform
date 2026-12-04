@@ -2,7 +2,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AuthBackendContext } from '../auth/backend'
 import { axeViolations } from '../test/axe'
+import { signedInOwner } from '../test/fakeAuth'
 import { AppErrorBoundary } from './AppErrorBoundary'
 import { CustomerLayout } from './CustomerLayout'
 import { ErrorScreen } from './ErrorScreen'
@@ -16,7 +18,12 @@ afterEach(() => {
 
 function renderAt(path: string, table: RouteObject[] = routes) {
   const router = createMemoryRouter(table, { initialEntries: [path] })
-  render(<RouterProvider router={router} />)
+  // owner pages sit behind the owner gate (ACC-001): render them as the signed-in owner
+  render(
+    <AuthBackendContext.Provider value={signedInOwner()}>
+      <RouterProvider router={router} />
+    </AuthBackendContext.Provider>,
+  )
   return router
 }
 

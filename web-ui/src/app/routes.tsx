@@ -29,7 +29,8 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorScreen />,
     // shown while the owner chunk downloads on a direct visit (no blank screen)
     hydrateFallbackElement: <Skeleton label="Loading" />,
-    lazy: async () => ({ Component: (await import('../owner/OwnerLayout')).OwnerLayout }),
+    // OwnerGate checks the owner role before the owner layout or any owner page renders (ACC-001)
+    lazy: async () => ({ Component: (await import('../owner/OwnerGate')).OwnerGate }),
     children: [
       { index: true, lazy: ownerPage('OwnerToday') },
       { path: 'requests', lazy: ownerPage('OwnerRequests') },

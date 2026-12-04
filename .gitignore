@@ -16,3 +16,5 @@ __pycache__/
 service-account*.json
 .wrangler/
 .dev.vars
+test-results/
+playwright-report/

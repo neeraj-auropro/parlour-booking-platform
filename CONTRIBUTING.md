@@ -62,7 +62,7 @@ dev-only tool; caching the emulator download in CI is a possible `chore/`.)
 app uses Firebase, so CI's `npm run build` (no `VITE_FIREBASE_*`) is fine. The story that deploys the
 app must also fail the **build** when `mode === 'production'` lacks a real project, so a broken
 config can never reach users.
-| `npm run test:e2e` | Playwright against emulators at mobile viewports | later stories |
+| `npm run test:e2e` | Playwright on the emulators (seeded) at phone sizes: Android Chrome 360 px and iPhone (WebKit); `EVIDENCE_DIR=<folder>` also saves screenshots for the PR. One-time: `npx playwright install chromium webkit`. Stop any running `npm run dev` first (Vite allows one dev server per project) | ACC-001 |
 | `worker/`: `npm run check` / `npm run dev` | The Cloudflare Worker: format, type check, tests (token checks + local Workers runtime); local dev server. Secrets only via `wrangler secret put` or git-ignored `.dev.vars` | FND-008 |
 
 ## 2a. Local checks (pre-commit hooks)
