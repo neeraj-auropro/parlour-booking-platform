@@ -1,0 +1,4 @@
+# Prettier checks every file in web-ui/ except these (node_modules is skipped by default).
+dist/
+coverage/
+package-lock.json

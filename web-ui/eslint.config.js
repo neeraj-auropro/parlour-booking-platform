@@ -20,7 +20,6 @@ export default defineConfig([
     ],
     languageOptions: {
       ecmaVersion: 2023,
-      globals: { ...globals.browser, ...globals.node },
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     rules: {
@@ -28,6 +27,9 @@ export default defineConfig([
       '@typescript-eslint/no-explicit-any': 'error',
     },
   },
+  // Browser globals for the app; Node globals only for code that runs in Node (matches tsconfig.*.json).
+  { files: ['src/**/*.{ts,tsx}'], languageOptions: { globals: globals.browser } },
+  { files: ['tests/**/*.ts', '*.config.ts'], languageOptions: { globals: globals.node } },
   {
     files: ['**/*.js'],
     extends: [js.configs.recommended],

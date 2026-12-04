@@ -16,7 +16,7 @@ Frontend (web-ui/) — copied from auropro-hyd/predictive-maint-platform (D-006)
   python tools/run.py fe-format-check   Prettier: fail if any file is unformatted
   python tools/run.py fe-typecheck      TypeScript type check (no emit)
   python tools/run.py fe-test           Vitest unit tests
-  python tools/run.py fe-coverage       Vitest with coverage (threshold in web-ui/vitest.config.ts)
+  python tools/run.py fe-coverage       Vitest with coverage (threshold in web-ui/vite.config.ts)
   python tools/run.py pre-commit-install   install the git commit + push hooks
 
 Every fe- task skips cleanly until web-ui/package.json exists, and FAILS (not skips) if
@@ -43,7 +43,8 @@ TASKS = {
     "sync-issues": [["gen-issues.py", "--sync-status"]],
 }
 NPX = ["npx", "--no-install"]
-PRETTIER_GLOBS = ["src/**/*.{ts,tsx,css}", "*.{ts,js,html}"]
+# Every file in web-ui/; exclusions live in web-ui/.prettierignore (same as `npm run format:check`).
+PRETTIER_GLOBS = ["."]
 FE_TASKS = {
     "fe-lint": NPX + ["eslint", ".", "--max-warnings=0"],
     "fe-format": NPX + ["prettier", "--write", *PRETTIER_GLOBS],
