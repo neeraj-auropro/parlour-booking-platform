@@ -1,5 +1,5 @@
 # Implementation review: FND-001 Scaffold the application
-**Status**: In progress
+**Status**: Done
 **Branch**: story/FND-001-repo-scaffold  ·  **Issue**: #2  ·  **PR**: —
 
 ## Plan
@@ -111,6 +111,10 @@ None — no screen in this story.
 Approved as proposed by Mala Neeraj Srinivas (neeraj-auropro) on 2026-11-27, in chat.
 Question 1 answer: keep `test:scaffold` out of CI in this story; output is pasted in this review,
 and FND-002 adds the CI step.
+
+Deviations approved by Mala Neeraj Srinivas (neeraj-auropro) on 2026-12-04, in chat ("Approve,
+mark Done"): the `.gitignore` `*.tsbuildinfo` line, V-1 using `ESLint#lintFiles` on a probe file
+in a throwaway copy instead of `lintText`, and V-2 checking the pins with `git ls-tree HEAD`.
 
 ## Built
 
@@ -231,10 +235,13 @@ deleted afterwards). Working tree confirmed clean after each.
 | Plan written and approved before coding | ✅ | `### Approval` 2026-11-27 by Mala Neeraj Srinivas; first code commit `59db207` came after |
 | Every AC/V test titled with its ID and failed first | ✅ | 7 tests, titles start `AC-1:`/`AC-2:`/`V-1:`/`V-2:`/`V-3:`; failing run with reasons in Proved |
 | `npm run check` and build pass; output pasted | ✅ | Proved section; re-confirmed in the clean clone |
-| No changes outside scope; deviations recorded and approved | ❌ | `git diff origin/dev...HEAD --stat`: 23 files, all in the plan **except** `.gitignore` (+`*.tsbuildinfo`). Also two test-method differences (V-1 `lintFiles` not `lintText`; V-2 `ls-tree HEAD`). Recorded under Built but **not yet approved** by the person. No `.only`/`.skip`/`@ts-ignore`/`eslint-disable`/`any` added (only match: the V-1 probe *string* `'export const x: any = 1'`, which is test data). `generate` → `git diff --exit-code` exit 0; `lint-plan` passed |
-| Implementation review complete with `**Status**: Done` | ⏳ | Set only when every row above is ✅ |
+| No changes outside scope; deviations recorded and approved | ✅ | `git diff origin/dev...HEAD --stat`: 23 files, all in the plan except `.gitignore` (+`*.tsbuildinfo`); that line and two test-method differences (V-1 `lintFiles` not `lintText`; V-2 `ls-tree HEAD`) are recorded under Built and approved 2026-12-04 (see Approval). No `.only`/`.skip`/`@ts-ignore`/`eslint-disable`/`any` added (only match: the V-1 probe *string* `'export const x: any = 1'`, which is test data). `generate` → `git diff --exit-code` exit 0; `lint-plan` passed |
+| Implementation review complete with `**Status**: Done` | ✅ | Every row above is ✅; Status set to Done 2026-12-04 |
 | PR uses template, `Closes #2`, CI green | ⏳ | Checked at `/raise-pr` (no PR yet) |
 | PR reviewed with `/review-pr` | ⏳ | Checked at `/review-pr` |
 
-**To fix before Done:** the person approves (or rejects) the `.gitignore` line and the two
-test-method differences; the approval is recorded in `### Approval`.
+The two ⏳ rows are checked at `/raise-pr` and `/review-pr`.
+
+## Deviations
+`.gitignore` line and two test-method differences — approved 2026-12-04 (see Approval). No
+clarification needed: none changes behaviour or scope.
