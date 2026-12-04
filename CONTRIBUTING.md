@@ -84,7 +84,18 @@ and ESLint on `web-ui/`. On push: `tsc` and Vitest on `web-ui/`. Run any of them
 
 - Every test that proves a requirement has a title starting with its ID: `AC-2: …`, `V-1: …`.
 - Each must be seen **failing before** the implementation.
-- Rules tests use the harness (FND-007) and cover signed out, guest, customer, another customer, owner.
+- Rules tests use the harness (FND-007, `web-ui/tests/rules/harness.ts`) and cover signed out, guest,
+  customer, another customer, owner — one line per identity:
+
+  ```ts
+  const h = await rulesHarness('bookings')                    // own demo- project, real firestore.rules
+  await h.seed((db) => db.doc('bookings/b1').set({ customerId: UID.customer }))
+  await h.expect((db) => db.doc('bookings/b1').get(), {
+    signedOut: 'denied', guest: 'denied', customer: 'allowed', otherCustomer: 'denied', owner: 'allowed',
+  })
+  ```
+  A mismatch fails with every wrong identity listed (`guest: expected denied, was allowed`). The owner
+  is `users/owner` with `role: 'owner'`; a guest signs in anonymously; customers use Google.
 - Coverage ≥ 80% on changed code.
 
 ## 4. Implementation review
