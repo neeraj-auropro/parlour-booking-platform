@@ -58,6 +58,17 @@ npm run build           # production build
 npm run test:scaffold   # slower scaffold checks (FND-001)
 ```
 
+Local Firebase (no account needed; needs Java 21 for the Firestore emulator):
+
+```powershell
+cd web-ui
+Copy-Item .env.example .env    # demo config: emulators only
+npm run emulators              # terminal 1: Auth + Firestore emulators
+npm run seed                   # terminal 2: sample services, hours, owner account
+npm run dev                    # terminal 2: the app, talking to the emulators
+npm run test:rules             # security-rules tests (starts and stops the emulators itself)
+```
+
 Frontend checks and git hooks (the app lives in `web-ui/`; see CONTRIBUTING §2a):
 
 ```powershell

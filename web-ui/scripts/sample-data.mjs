@@ -1,0 +1,60 @@
+// SAMPLE parlour data for the emulators (C-008): placeholders copied from the personas prototype's
+// SAMPLE object until the owner answers C-001…C-003. Fixed IDs keep `npm run seed` idempotent.
+
+export const settings = {
+  name: 'Parlour',
+  tagline: 'Beauty care, by appointment',
+  area: 'Sample Area, Hyderabad',
+  whatsapp: '+91 90000 00000',
+  timezone: 'Asia/Kolkata',
+  // 24-hour local times; null = closed (weekly off)
+  hours: {
+    mon: { open: '10:00', close: '20:00' },
+    tue: null,
+    wed: { open: '10:00', close: '20:00' },
+    thu: { open: '10:00', close: '20:00' },
+    fri: { open: '10:00', close: '20:00' },
+    sat: { open: '09:00', close: '21:00' },
+    sun: { open: '09:00', close: '14:00' },
+  },
+  breaks: [{ start: '13:30', end: '14:30' }],
+  rules: {
+    windowDays: 14,
+    minNoticeHours: 2,
+    slotStepMinutes: 30,
+    requestExpiryHours: 4,
+    cancelCutoffHours: 3,
+    capacity: 1,
+  },
+}
+
+export const categories = [
+  { id: 'threading', name: 'Threading', order: 1 },
+  { id: 'waxing', name: 'Waxing', order: 2 },
+  { id: 'facial', name: 'Facial', order: 3 },
+  { id: 'hair', name: 'Hair', order: 4 },
+  { id: 'bridal', name: 'Bridal', order: 5 },
+]
+
+export const services = [
+  { id: 's1', categoryId: 'threading', name: 'Eyebrow threading', minutes: 15, price: 60, order: 1 },
+  { id: 's2', categoryId: 'threading', name: 'Upper lip', minutes: 10, price: 40, order: 2 },
+  { id: 's3', categoryId: 'waxing', name: 'Full arms (honey wax)', minutes: 30, price: 350, order: 1 },
+  { id: 's4', categoryId: 'waxing', name: 'Full legs (honey wax)', minutes: 45, price: 550, order: 2 },
+  { id: 's5', categoryId: 'facial', name: 'Fruit facial', minutes: 60, price: 900, order: 1 },
+  { id: 's6', categoryId: 'facial', name: 'Gold facial', minutes: 75, price: 1500, order: 2 },
+  { id: 's7', categoryId: 'hair', name: 'Hair spa', minutes: 60, price: 1200, order: 1 },
+  { id: 's8', categoryId: 'hair', name: 'Haircut (trim)', minutes: 30, price: 400, order: 2 },
+].map((s) => ({ ...s, visible: true }))
+
+export const packages = [
+  {
+    id: 'p1',
+    name: 'Bridal glow (3 sessions)',
+    price: 12000,
+    items: 'Gold facial ×2, full waxing, threading, hair spa',
+  },
+  { id: 'p2', name: 'Festival ready', price: 2500, items: 'Fruit facial, threading, upper lip, hair spa' },
+].map((p) => ({ ...p, visible: true }))
+
+export const offers = [{ id: 'o1', title: 'Festive offer: 15% off facials', daysLeft: 7, visible: true }]
