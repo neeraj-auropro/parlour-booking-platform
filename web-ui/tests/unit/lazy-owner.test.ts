@@ -22,6 +22,10 @@ describe('lazy owner code', () => {
         {
           cwd: WEB,
           encoding: 'utf8',
+          // a production build, as users get it (Vitest sets NODE_ENV=test)
+          env: Object.fromEntries(
+            Object.entries(process.env).filter(([k]) => k !== 'NODE_ENV' && !k.startsWith('VITEST')),
+          ),
         },
       )
       expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0)
