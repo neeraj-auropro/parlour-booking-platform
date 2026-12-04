@@ -1,0 +1,105 @@
+/* Design tokens (FND-003) — the ONLY place colours and other raw design values live.
+   Source of truth: mocks/personas-prototype.html (:root). Change a value here and in the
+   prototype together; a test compares them. Brand colours are placeholders until the owner
+   answers C-002 (C-008). Components use these through Tailwind utilities (src/styles/index.css). */
+
+:root {
+  /* type */
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-base: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 20px;
+  --fs-2xl: 28px;
+
+  /* colour — light */
+  --bg: #fbf7f4;
+  --surface: #ffffff;
+  --surface-2: #f5ede9;
+  --line: #eadfe3;
+  --ink: #2b1e24;
+  --muted: #7a6670;
+  --primary: #9c3d5e;
+  --primary-ink: #ffffff;
+  --primary-soft: #f6e3ea;
+  --accent: #b8925a;
+  --success: #276b4d;
+  --success-soft: #e3f2ea;
+  --warning: #87580f;
+  --warning-soft: #fbf0dc;
+  --danger: #b42318;
+  --danger-soft: #fbe4e1;
+  --info: #3b5b8c;
+  --info-soft: #e6edf7;
+
+  /* shape, space, depth, motion */
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --shadow: 0 1px 2px rgba(43, 30, 36, 0.06), 0 8px 24px rgba(43, 30, 36, 0.06);
+  --tap: 48px;
+  --motion: 180ms;
+}
+
+/* colour — dark, when the phone is in dark mode and the user has not forced light */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #171114;
+    --surface: #221a1e;
+    --surface-2: #2b2126;
+    --line: #3a2d33;
+    --ink: #f6eef1;
+    --muted: #b9a6ae;
+    --primary: #e08aa8;
+    --primary-ink: #2b1e24;
+    --primary-soft: #3d2530;
+    --accent: #d9b77f;
+    --success: #7cc9a3;
+    --success-soft: #1f3329;
+    --warning: #e6b866;
+    --warning-soft: #3a2e17;
+    --danger: #f2877c;
+    --danger-soft: #3d1f1c;
+    --info: #9db8e3;
+    --info-soft: #1f2a3b;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* colour — dark, when the user forces it */
+:root[data-theme='dark'] {
+  --bg: #171114;
+  --surface: #221a1e;
+  --surface-2: #2b2126;
+  --line: #3a2d33;
+  --ink: #f6eef1;
+  --muted: #b9a6ae;
+  --primary: #e08aa8;
+  --primary-ink: #2b1e24;
+  --primary-soft: #3d2530;
+  --accent: #d9b77f;
+  --success: #7cc9a3;
+  --success-soft: #1f3329;
+  --warning: #e6b866;
+  --warning-soft: #3a2e17;
+  --danger: #f2877c;
+  --danger-soft: #3d1f1c;
+  --info: #9db8e3;
+  --info-soft: #1f2a3b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms;
+  }
+}
