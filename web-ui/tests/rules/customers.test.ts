@@ -63,4 +63,29 @@ describe('customers rules', () => {
     await h.denied('guest', own({ name: 'Sneha', phone: '9876543210', guest: true, updatedAt: new Date(0) }))
     await h.denied('guest', (db) => db.doc(`customers/${UID.guest}`).delete())
   })
+
+  it('AC-1: the guest flag must match how she is signed in (anonymous → true, account → false)', async () => {
+    const details = (guest: boolean) => ({ name: 'Priya', phone: '9876543210', guest, ...now() })
+    await h.denied('guest', (db) => db.doc(`customers/${UID.guest}`).set(details(false)))
+    await h.allowed('customer', (db) => db.doc(`customers/${UID.customer}`).set(details(false)))
+    await h.denied('customer', (db) => db.doc(`customers/${UID.customer}`).set(details(true)))
+  })
+
+  it('AC-1: updating her details keeps other fields (e.g. visit stats), which she cannot change or wipe', async () => {
+    await h.seed((db) =>
+      db.doc(`customers/${UID.otherGuest}`).set({ name: 'Old', phone: '9123456780', guest: true, visits: 3 }),
+    )
+    const path = `customers/${UID.otherGuest}`
+    await h.allowed('otherGuest', (db) =>
+      db.doc(path).set({ name: 'Anu', phone: '9123456780', guest: true, ...now() }, { merge: true }),
+    )
+    await h.denied('otherGuest', (db) =>
+      db.doc(path).set({ name: 'Anu', phone: '9123456780', guest: true, ...now() }),
+    )
+    await h.denied('otherGuest', (db) =>
+      db
+        .doc(path)
+        .set({ name: 'Anu', phone: '9123456780', guest: true, visits: 99, ...now() }, { merge: true }),
+    )
+  })
 })

@@ -8,7 +8,7 @@ import { axeViolations } from '../test/axe'
 import { fakeAuth } from '../test/fakeAuth'
 import { CustomerStoreContext, type CustomerStore } from './customerStore'
 
-function setup(store: CustomerStore = { saveGuest: vi.fn(() => Promise.resolve()) }) {
+function setup(store: CustomerStore = { saveDetails: vi.fn(() => Promise.resolve()) }) {
   const auth = fakeAuth()
   auth.emit(null) // a visitor with no account
   const router = createMemoryRouter(routes, { initialEntries: ['/book/details'] })
@@ -38,7 +38,11 @@ describe('guest details', () => {
     await fill('Sneha', '98765 43210')
     expect(await screen.findByRole('heading', { name: 'Review & request' })).toBeInTheDocument()
     expect(auth.signInGuest).toHaveBeenCalledTimes(1)
-    expect(store.saveGuest).toHaveBeenCalledWith(expect.any(String), 'Sneha', '9876543210')
+    expect(store.saveDetails).toHaveBeenCalledWith('guest-new', {
+      name: 'Sneha',
+      phone: '9876543210',
+      guest: true,
+    })
     expect(router.state.location.pathname).toBe('/book/confirm')
   })
 
@@ -48,7 +52,11 @@ describe('guest details', () => {
     await fill('Sneha', '9876543210')
     await screen.findByRole('heading', { name: 'Review & request' })
     expect(auth.signInGuest).not.toHaveBeenCalled()
-    expect(store.saveGuest).toHaveBeenCalledWith('guest-1', 'Sneha', '9876543210')
+    expect(store.saveDetails).toHaveBeenCalledWith('guest-1', {
+      name: 'Sneha',
+      phone: '9876543210',
+      guest: true,
+    })
   })
 
   for (const [phone, message] of [
@@ -63,7 +71,7 @@ describe('guest details', () => {
       expect(field).toHaveAttribute('aria-invalid', 'true')
       expect(field).toHaveAccessibleDescription(message)
       expect(auth.signInGuest).not.toHaveBeenCalled()
-      expect(store.saveGuest).not.toHaveBeenCalled()
+      expect(store.saveDetails).not.toHaveBeenCalled()
       expect(router.state.location.pathname).toBe('/book/details')
     })
   }
@@ -72,16 +80,59 @@ describe('guest details', () => {
     const { store } = setup()
     await fill('', '9876543210')
     expect(await screen.findByLabelText('Name')).toHaveAccessibleDescription('Enter your name.')
-    expect(store.saveGuest).not.toHaveBeenCalled()
+    expect(store.saveDetails).not.toHaveBeenCalled()
   })
 
   it('AC-1: if saving fails, a plain message shows and she stays on the step', async () => {
-    const store = { saveGuest: vi.fn(() => Promise.reject(new Error('offline'))) }
+    const store = { saveDetails: vi.fn(() => Promise.reject(new Error('offline'))) }
     const { router } = setup(store)
     await fill('Sneha', '9876543210')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't save your details. Check your connection and try again.",
     )
     expect(router.state.location.pathname).toBe('/book/details')
+  })
+  it('AC-1: a signed-in account is reused as it is — never replaced by an anonymous guest — and saved with guest: false', async () => {
+    const { auth, store } = setup()
+    auth.emit({ uid: 'priya-google', email: 'priya@example.com' })
+    await fill('Priya', '9876543210')
+    await screen.findByRole('heading', { name: 'Review & request' })
+    expect(auth.signInGuest).not.toHaveBeenCalled()
+    expect(store.saveDetails).toHaveBeenCalledWith('priya-google', {
+      name: 'Priya',
+      phone: '9876543210',
+      guest: false,
+    })
+  })
+
+  it('AC-2: a name longer than 60 characters is explained before anything is saved', async () => {
+    const { store } = setup()
+    const user = userEvent.setup()
+    const field = await screen.findByLabelText('Name')
+    expect(field).toHaveAttribute('maxlength', '60')
+    field.removeAttribute('maxlength') // e.g. pasted text on an old browser
+    await user.type(field, 'x'.repeat(61))
+    await user.type(screen.getByLabelText('Phone (WhatsApp)'), '9876543210')
+    await user.click(screen.getByRole('button', { name: 'Review booking' }))
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription(
+      'Keep your name to 60 characters or fewer.',
+    )
+    expect(store.saveDetails).not.toHaveBeenCalled()
+  })
+
+  it('AC-1: until the saved session is restored the button waits, so a fast tap cannot replace it', async () => {
+    const auth = fakeAuth() // never reports a user
+    const router = createMemoryRouter(routes, { initialEntries: ['/book/details'] })
+    render(
+      <AuthBackendContext.Provider value={auth}>
+        <CustomerStoreContext.Provider value={{ saveDetails: vi.fn(() => Promise.resolve()) }}>
+          <RouterProvider router={router} />
+        </CustomerStoreContext.Provider>
+      </AuthBackendContext.Provider>,
+    )
+    const button = await screen.findByRole('button', { name: /Review booking/ })
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    await userEvent.setup().click(button)
+    expect(auth.signInGuest).not.toHaveBeenCalled()
   })
 })

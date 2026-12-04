@@ -19,7 +19,8 @@ export default function BookDetails() {
   const store = useMemo(() => injectedStore ?? firebaseCustomerStore(), [injectedStore])
   const navigate = useNavigate()
 
-  const [user, setUser] = useState<AuthUser | null>(null)
+  // undefined until the saved session has been restored (so a fast tap cannot replace it)
+  const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [note, setNote] = useState('')
@@ -33,7 +34,11 @@ export default function BookDetails() {
     e.preventDefault()
     const checked = checkPhone(phone)
     const next = {
-      name: name.trim() ? undefined : 'Enter your name.',
+      name: !name.trim()
+        ? 'Enter your name.'
+        : name.trim().length > 60
+          ? 'Keep your name to 60 characters or fewer.'
+          : undefined,
       phone: checked.ok ? undefined : checked.message,
     }
     setErrors(next)
@@ -41,8 +46,14 @@ export default function BookDetails() {
     setBusy(true)
     setFailed(false)
     try {
+      // Reuse the current session (anonymous guest or a real account) — never replace a real account
+      // with an anonymous one. The guest flag reflects how she is signed in (rules enforce it).
       const who = user ?? (await auth.signInGuest())
-      await store.saveGuest(who.uid, name.trim(), checked.phone)
+      await store.saveDetails(who.uid, {
+        name: name.trim(),
+        phone: checked.phone,
+        guest: who.isAnonymous === true,
+      })
       void navigate('/book/confirm', { state: { note: note.trim() } })
     } catch {
       setFailed(true)
@@ -56,7 +67,7 @@ export default function BookDetails() {
       <div className="flex items-center gap-3">
         <Link
           to="/book/slots"
-          aria-label="Back"
+          aria-label="Back to pick a time"
           className="min-h-tap min-w-tap inline-flex items-center justify-center rounded-round border border-line bg-surface"
         >
           <span aria-hidden="true">‹</span>
@@ -67,6 +78,7 @@ export default function BookDetails() {
       <TextField
         label="Name"
         autoComplete="name"
+        maxLength={60}
         value={name}
         error={errors.name}
         onChange={(e) => {
@@ -97,7 +109,7 @@ export default function BookDetails() {
           Couldn&apos;t save your details. Check your connection and try again.
         </p>
       )}
-      <Button type="submit" loading={busy} block>
+      <Button type="submit" loading={busy || user === undefined} block>
         Review booking
       </Button>
     </form>

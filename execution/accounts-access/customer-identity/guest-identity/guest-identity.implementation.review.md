@@ -118,5 +118,20 @@ booking); the FND-006 deny-all test now lists only collections no story has open
 | PR template, `Closes #12`, CI green | ⏳ | at merge |
 | `/review-pr` | ⏳ | at review |
 
+## Review fixes (PR #82)
+
+Independent review: no blocking issues; four should-fix, all fixed:
+
+| Finding | Fix | Proved by |
+|---|---|---|
+| Any existing session was reused and saved as `guest: true` — a Google customer (ACC-004) or the owner on her phone would get a wrong record | the session is reused as it is (a real account is never replaced by an anonymous one) and `guest` = whether the session is anonymous; **rules enforce** `guest == (sign_in_provider == 'anonymous')` | unit `AC-1: a signed-in account is reused as it is…` (guest:false, no anonymous sign-in); rules `AC-1: the guest flag must match how she is signed in` |
+| `setDoc` without merge would wipe later fields (architecture lists visit stats on `customers`); `hasOnly` would block them | `setDoc(..., { merge: true })`; rules: create = exactly the four fields, update = only those four may change (`diff().affectedKeys()`), other fields kept | rules `AC-1: updating her details keeps other fields (e.g. visit stats), which she cannot change or wipe` |
+| Name > 60 characters was refused by the database with a misleading "connection" message | `maxLength={60}` and a check: "Keep your name to 60 characters or fewer." | unit `AC-2: a name longer than 60 characters…` |
+| A tap before the saved session was restored could replace a Google/owner session with a new anonymous one | the button waits (busy) until the first auth event | unit `AC-1: until the saved session is restored the button waits…` |
+| Notes | Back link labelled "Back to pick a time"; **bookings `list` stays closed on purpose** — ACC-007 / CX-010 / the owner's views add `allow list` with a customer filter (or owner); the booking note travels in navigation state and BKG-003 must store it | — |
+
+After the fixes: `npm run check` → `Tests 64 passed (64)`; `npm run test:rules` → `Tests 21 passed (21)`;
+`npm run test:e2e` → 10 passed.
+
 ## Deviations
 None beyond the notes in Built (Google sign-in button left to ACC-004).
