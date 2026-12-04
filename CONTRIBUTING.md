@@ -53,7 +53,15 @@ with the story that needs it, and CI runs a step only once what it needs exists:
 
 `firebase-tools` is run pinned through `npm exec --engine-strict=false --package=firebase-tools@15.38.1`
 rather than installed: its dependency `superstatic` does not yet declare Node 26, and our
-`engine-strict` would refuse it. Only that one command relaxes the engine check.
+`engine-strict` would refuse it. Only that one command relaxes the engine check. (Its own
+dependencies are therefore resolved fresh on each CI run, outside the lockfile — accepted for a
+dev-only tool; caching the emulator download in CI is a possible `chore/`.)
+
+**Production Firebase config (for the deploy story):** `firebaseSettings` refuses a missing or
+`demo-` project in production, but only when Firebase is first used at runtime. Today nothing in the
+app uses Firebase, so CI's `npm run build` (no `VITE_FIREBASE_*`) is fine. The story that deploys the
+app must also fail the **build** when `mode === 'production'` lacks a real project, so a broken
+config can never reach users.
 | `npm run test:e2e` | Playwright against emulators at mobile viewports | later stories |
 
 ## 2a. Local checks (pre-commit hooks)

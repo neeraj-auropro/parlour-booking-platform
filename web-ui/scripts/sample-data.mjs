@@ -24,8 +24,9 @@ export const settings = {
     slotStepMinutes: 30,
     requestExpiryHours: 4,
     cancelCutoffHours: 3,
-    capacity: 1,
   },
+  // customers served at the same time (C-001, default 1); top-level as in specs/architecture.md
+  capacity: 1,
 }
 
 export const categories = [

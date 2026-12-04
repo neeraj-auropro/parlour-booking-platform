@@ -124,6 +124,24 @@ FAIL tests/rules/seed.test.ts — The host and port of the firestore emulator mu
 | PR template, `Closes #7`, CI green | ⏳ | at merge |
 | `/review-pr` | ⏳ | at review |
 
+## Review fixes (PR #78)
+
+Independent review: no blocking issues; four should-fix:
+
+| Finding | Fix |
+|---|---|
+| `capacity` was nested in `settings.rules`; `specs/architecture.md` lists it as a top-level field of `settings/parlour` | moved to `settings.capacity` (follows the architecture; not a choice between two sources — the seed had drifted from the spec); test asserts it |
+| Changing `SEED_OWNER_EMAIL` left a second owner; removed sample docs lingered; a changed password failed with a misleading message | seed now resets the demo project's accounts in the Auth emulator (emulator-only endpoint), creates the owner fresh, removes sample docs no longer in `sample-data.mjs` and every old owner record; new test `AC-1: changing the owner email or password in .env leaves exactly one owner who can sign in`; first test also plants a stale service and checks it is removed and nothing duplicates. Mutation (old owners kept) → 2 tests fail |
+| Production config check happens at first runtime use, not at build | nothing uses Firebase yet, so CI's config-less build is correct today; documented in CONTRIBUTING as a requirement for the deploy story (fail the production build without a real project) |
+| `npm exec` firebase-tools deps outside the lockfile; emulator jar downloaded each CI run | accepted for a dev-only tool and documented; CI caching left as a possible `chore/` |
+
+Notes left as-is: AC-2 build test builds the Firebase module as a library (sound for what it checks;
+re-target at the real app build when a story wires Firebase in); emulator ports duplicated in
+`index.ts`; `packages.items` is free text (SET-005 will decide the package shape).
+
+After the fixes: `npm run check` exit 0 (`Tests 36 passed (36)`); `npm run test:rules` exit 0
+(`Tests 3 passed (3)`).
+
 ## Deviations
 firebase-tools runs via pinned `npm exec` (engine conflict with Node 26, see Plan); `singleProjectMode`
 not used.

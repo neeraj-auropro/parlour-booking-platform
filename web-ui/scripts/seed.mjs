@@ -3,7 +3,7 @@
 // Start the emulators first: npm run emulators
 import { existsSync } from 'node:fs'
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, setDoc, Timestamp } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDocs, setDoc, Timestamp } from 'firebase/firestore'
 import { categories, offers, packages, services, settings } from './sample-data.mjs'
 
 if (existsSync('.env')) process.loadEnvFile('.env') // values already in the environment win
@@ -25,30 +25,35 @@ if (!email || !password) {
   process.exit(1)
 }
 
-async function authCall(method, body) {
-  const res = await fetch(
-    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:${method}?key=demo-api-key`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...body, returnSecureToken: true }),
-    },
-  )
-  return { ok: res.ok, data: await res.json() }
+// Owner account: the seed RESETS the demo project's accounts in the Auth emulator (emulator-only
+// endpoints, `Bearer owner` is the emulator's admin token), then creates the owner fresh. So a
+// changed email or password in .env never leaves a stale second owner behind.
+async function emulatorAuth(method, path, body) {
+  const res = await fetch(`http://${authHost}${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', authorization: 'Bearer owner' },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  return { ok: res.ok, data: res.status === 204 ? {} : await res.json() }
 }
 
-// Owner account in the Auth emulator: create it, or find it if it already exists.
-let owner = await authCall('signUp', { email, password })
-if (!owner.ok && owner.data?.error?.message === 'EMAIL_EXISTS')
-  owner = await authCall('signInWithPassword', { email, password })
-if (!owner.ok) {
-  console.error(
-    'Could not create the owner in the Auth emulator. Is `npm run emulators` running?',
-    owner.data,
+let ownerUid
+try {
+  await emulatorAuth('DELETE', `/emulator/v1/projects/${projectId}/accounts`)
+  const created = await emulatorAuth(
+    'POST',
+    `/identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts`,
+    {
+      email,
+      password,
+    },
   )
+  if (!created.ok) throw new Error(JSON.stringify(created.data))
+  ownerUid = created.data.localId
+} catch (e) {
+  console.error('Could not reach the Auth emulator or create the owner. Is `npm run emulators` running?', e)
   process.exit(1)
 }
-const ownerUid = owner.data.localId
 
 const [host, port] = firestoreHost.split(':')
 const env = await initializeTestEnvironment({ projectId, firestore: { host, port: Number(port) } })
@@ -56,6 +61,18 @@ try {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore()
     const put = (path, data) => setDoc(doc(db, path), data)
+    // Remove sample documents that are no longer in sample-data.mjs, and every old owner record.
+    for (const [name, items] of [
+      ['categories', categories],
+      ['services', services],
+      ['packages', packages],
+      ['offers', offers],
+    ]) {
+      const keep = new Set(items.map((i) => i.id))
+      for (const d of (await getDocs(collection(db, name))).docs) if (!keep.has(d.id)) await deleteDoc(d.ref)
+    }
+    for (const d of (await getDocs(collection(db, 'users'))).docs)
+      if (d.data().role === 'owner') await deleteDoc(d.ref)
     await put('settings/parlour', settings)
     for (const { id, ...c } of categories) await put(`categories/${id}`, c)
     for (const { id, ...s } of services) await put(`services/${id}`, s)
