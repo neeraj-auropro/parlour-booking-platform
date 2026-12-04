@@ -45,6 +45,17 @@ python tools/run.py lint-plan
 python tools/run.py issues
 ```
 
+The app (needs the Node version in `web-ui/.nvmrc`; see CONTRIBUTING §2):
+
+```powershell
+cd web-ui
+npm ci                  # exact versions from package-lock.json
+npm run dev             # local dev server
+npm run check           # lint + format check + type check + unit tests
+npm run build           # production build
+npm run test:scaffold   # slower scaffold checks (FND-001)
+```
+
 Frontend checks and git hooks (the app lives in `web-ui/`; see CONTRIBUTING §2a):
 
 ```powershell

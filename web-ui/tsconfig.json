@@ -1,0 +1,6 @@
+{
+  // Solution file: browser code and Node code are type-checked as separate projects, so
+  // Node-only globals (process, fs, ...) cannot leak into the app (review of PR #67, S-2).
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+}
