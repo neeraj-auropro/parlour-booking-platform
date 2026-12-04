@@ -12,6 +12,10 @@ export function OwnerSignIn({ backend }: { backend: AuthBackend }) {
 
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!email.trim() || !password) {
+      setError('Enter your email and password.')
+      return
+    }
     setBusy(true)
     setError('')
     try {

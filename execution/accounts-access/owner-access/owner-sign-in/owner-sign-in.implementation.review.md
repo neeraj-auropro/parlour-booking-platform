@@ -132,6 +132,23 @@ signed-in owner).
 | PR template, `Closes #10`, CI green | ⏳ | at merge |
 | `/review-pr` | ⏳ | at review |
 
+## Review fixes (PR #81)
+
+Independent review: no code blockers (the "blocking" item was the PR policy's unticked review boxes,
+expected before review); three should-fix, all fixed, plus notes:
+
+| Finding | Fix | Proved by |
+|---|---|---|
+| With D-008 an anonymous guest session would be redirected from `/owner` forever, so the owner on her own phone could never reach sign-in | the gate treats an anonymous session as "no account" → sign-in screen; its role is never looked up. **Interpretation recorded:** AC-2's "any other account" means a real (non-anonymous) account; an anonymous guest session is not an account (D-008) | `AC-2: an anonymous guest session (D-008) is not an account — the owner still gets the sign-in screen` |
+| Role lookup failing (offline) silently sent the real owner to customer home | new `error` state: "Couldn't check your account." + *Try again* (re-reads the role); never treated as owner or non-owner | `V-1: if the role cannot be read, an error with Try again shows…` |
+| `auth/invalid-login-credentials` (older SDK code) fell through to the connection message | added to the credential codes (same plain message) | V-2 test list |
+| Empty submit made a network call | client check: "Enter your email and password.", no call | `V-2: submitting empty fields asks for them without calling sign-in` |
+| e2e `toHaveURL(/\/$/)` too loose | exact customer-home URL | e2e AC-2 |
+
+After the fixes: `npm run check` → `Tests 52 passed (52)`; `npm run test:e2e` → 6 passed (Android +
+iPhone). Not changed: e2e runs on the dev server (a production-build e2e path can come with
+deployment); no Playwright browser cache in CI (≈1–2 min, accepted).
+
 ## Deviations
 Playwright (and `npm run test:e2e`, CI e2e steps) introduced here because the UI checklist requires
 phone-size browser checks; the prototype's *Continue with Google* for the owner is not built (not in

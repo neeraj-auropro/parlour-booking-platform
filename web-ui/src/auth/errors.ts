@@ -3,6 +3,7 @@
 
 const CREDENTIAL_ERRORS = new Set([
   'auth/invalid-credential',
+  'auth/invalid-login-credentials',
   'auth/wrong-password',
   'auth/user-not-found',
   'auth/invalid-email',

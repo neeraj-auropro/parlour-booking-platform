@@ -72,6 +72,7 @@ describe('owner sign-in', () => {
 
   for (const code of [
     'auth/invalid-credential',
+    'auth/invalid-login-credentials',
     'auth/wrong-password',
     'auth/user-not-found',
     'auth/invalid-email',
@@ -106,5 +107,37 @@ describe('owner sign-in', () => {
       await userEvent.setup().clear(screen.getByLabelText('Email'))
       await userEvent.setup().clear(screen.getByLabelText('Password'))
     }
+  })
+  it('AC-2: an anonymous guest session (D-008) is not an account — the owner still gets the sign-in screen', async () => {
+    const backend = fakeBackend()
+    renderAt('/owner', backend)
+    backend.emit({ uid: 'anon-123', email: null, isAnonymous: true })
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(backend.role).not.toHaveBeenCalled()
+  })
+
+  it('V-1: if the role cannot be read, an error with Try again shows — never the dashboard, never a silent redirect', async () => {
+    const backend = fakeBackend()
+    let fail = true
+    backend.role = vi.fn((uid: string) =>
+      fail ? Promise.reject(new Error('offline')) : Promise.resolve(uid === 'owner' ? 'owner' : null),
+    )
+    renderAt('/owner', backend)
+    backend.emit({ uid: 'owner', email: 'owner@parlour.test' })
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't check your account.")
+    expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Home' })).not.toBeInTheDocument()
+    fail = false
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
+  })
+
+  it('V-2: submitting empty fields asks for them without calling sign-in', async () => {
+    const backend = fakeBackend()
+    renderAt('/owner', backend)
+    backend.emit(null)
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter your email and password.')
+    expect(backend.signIn).not.toHaveBeenCalled()
   })
 })

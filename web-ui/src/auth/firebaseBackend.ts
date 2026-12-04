@@ -12,7 +12,7 @@ export function firebaseBackend(): AuthBackend {
   return {
     watch: (cb) =>
       onAuthStateChanged(auth, (u) => {
-        cb(u ? { uid: u.uid, email: u.email } : null)
+        cb(u ? { uid: u.uid, email: u.email, isAnonymous: u.isAnonymous } : null)
       }),
     async signIn(email, password) {
       await signInWithEmailAndPassword(auth, email, password)

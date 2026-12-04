@@ -3,6 +3,8 @@ import { createContext } from 'react'
 export interface AuthUser {
   uid: string
   email: string | null
+  /** An anonymous guest session (D-008) — not an account. */
+  isAnonymous?: boolean
 }
 
 /** What the app needs from authentication (ACC-001). Firebase implements it; tests fake it. */
