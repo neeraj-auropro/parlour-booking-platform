@@ -1,11 +1,11 @@
 // @vitest-environment node
 // FND-003: design tokens. Reads the real files (tokens, Tailwind entry, prototype, source tree)
-// and the real production build, so a token that is missing, drifted, unreadable or bypassed fails.
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+// and compiles the real Tailwind entry, so a token that is missing, drifted, unreadable or
+// bypassed fails.
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { compile } from '@tailwindcss/node'
 import { describe, expect, it } from 'vitest'
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -26,6 +26,12 @@ function block(css: string, selector: string, from = 0): Vars {
 }
 
 const colours = (v: Vars) => Object.fromEntries(Object.entries(v).filter(([, val]) => HEX.test(val ?? '')))
+// Same value regardless of formatting: Prettier adds spaces and leading zeros.
+const norm = (v = '') =>
+  v
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/(^|[^\d])0\./g, '$1.')
 
 function themes() {
   const css = read('src/styles/tokens.css').replace(/'/g, '"') // Prettier may use either quote
@@ -33,7 +39,7 @@ function themes() {
   const media = css.indexOf('prefers-color-scheme: dark')
   const darkAuto = block(css, ':root:not([data-theme="light"])', media)
   const darkForced = block(css, ':root[data-theme="dark"]')
-  return { css, light, darkAuto, darkForced }
+  return { light, darkAuto, darkForced }
 }
 
 function luminance(hex: string) {
@@ -44,7 +50,7 @@ function luminance(hex: string) {
   })
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
-export function contrast(a: string, b: string) {
+function contrast(a: string, b: string) {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p)
   return (x + 0.05) / (y + 0.05)
 }
@@ -57,69 +63,80 @@ function files(dir: string): string[] {
 }
 
 describe('design tokens', () => {
-  it('AC-1: every colour token is defined for light and dark, and Tailwind exposes only token colours', () => {
+  it('AC-1: every token is defined for light and dark and matches the prototype', () => {
     const { light, darkAuto, darkForced } = themes()
     const names = Object.keys(colours(light)).sort()
     expect(names.length).toBeGreaterThanOrEqual(15)
-    expect(Object.keys(colours(darkAuto)).sort()).toEqual(names)
-    expect(Object.keys(colours(darkForced)).sort()).toEqual(names)
+    const themed = [...names, 'shadow'].sort()
+    expect(Object.keys(darkAuto).sort()).toEqual(themed)
     expect(darkForced).toEqual(darkAuto)
 
-    for (const n of [
-      'font-display',
-      'font-body',
-      'radius',
-      'radius-pill',
-      'space-4',
-      'shadow',
-      'motion',
-      'tap',
-    ])
-      expect(light[n], `--${n}`).toBeTruthy()
+    const proto = read('../mocks/personas-prototype.html')
+    const protoLight = block(proto, ':root {')
+    const protoDark = block(proto, ':root[data-theme="dark"]')
+    expect(Object.keys(protoLight).length).toBeGreaterThan(20)
+    for (const [n, v] of Object.entries(protoLight)) {
+      if (n.startsWith('font-')) continue // self-hosted families are named "… Variable"
+      expect(norm(light[n]), `--${n} vs prototype`).toBe(norm(v))
+    }
+    for (const [n, v] of Object.entries(protoDark))
+      expect(norm(darkAuto[n]), `dark --${n} vs prototype`).toBe(norm(v))
 
     const entry = read('src/styles/index.css')
-    expect(entry).toMatch(/@theme inline\s*{[^}]*--color-\*:\s*initial;/)
     for (const n of names) expect(entry, `--color-${n}`).toContain(`--color-${n}: var(--${n});`)
-
-    const proto = colours(block(read('../mocks/personas-prototype.html'), ':root {'))
-    expect(Object.keys(proto).length).toBeGreaterThan(0)
-    for (const [n, v] of Object.entries(proto))
-      expect((light[n] ?? '').toLowerCase(), `--${n} vs prototype`).toBe((v ?? '').toLowerCase())
   })
 
-  it('AC-1: the built CSS has no default Tailwind palette and switches colours in dark mode', () => {
-    const out = mkdtempSync(path.join(tmpdir(), 'fnd003-build-'))
-    try {
-      const vite = path.join(WEB, 'node_modules', 'vite', 'bin', 'vite.js')
-      const r = spawnSync(
-        process.execPath,
-        [vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'error'],
-        {
-          cwd: WEB,
-          encoding: 'utf8',
-        },
-      )
-      expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0)
-      const css = files(out)
-        .filter((f) => f.endsWith('.css'))
-        .map((f) => readFileSync(f, 'utf8'))
-        .join('\n')
-      expect(css).toMatch(/\.bg-bg\b/)
-      expect(css).toMatch(/\.text-ink\b/)
-      expect(css).toMatch(/prefers-color-scheme:\s*dark/)
-      expect(css).not.toMatch(/--color-(red|blue|gray|slate|zinc|neutral|rose|pink)-\d{2,3}/)
-    } finally {
-      rmSync(out, { recursive: true, force: true })
+  it('AC-1: Tailwind generates token utilities only — no default colours, spacing, sizes, radii, shadows or fonts', async () => {
+    const dir = path.join(WEB, 'src', 'styles')
+    const tw = await compile(read('src/styles/index.css'), { base: dir, onDependency: () => undefined })
+    const generated = (k: string) => {
+      const sel = '.' + k.replace(/[[\]#:()/.]/g, (m) => '\\' + m)
+      return tw.build([k]).includes(`${sel} {`)
     }
-  }, 60_000)
+    const forbidden = [
+      'bg-red-500',
+      'text-white',
+      'p-7',
+      'm-8',
+      'text-3xl',
+      'rounded-xl',
+      'shadow-lg',
+      'font-sans',
+    ]
+    const allowed = [
+      'bg-primary',
+      'text-ink',
+      'p-4',
+      'gap-2',
+      'min-h-tap',
+      'text-display',
+      'rounded-card',
+      'shadow-card',
+    ]
+    expect(forbidden.filter(generated)).toEqual([])
+    expect(allowed.filter((k) => !generated(k))).toEqual([])
+  })
 
-  it('V-1: no raw colour values outside the token file', () => {
+  it('V-1: no raw colours, named colours or non-token arbitrary values outside the token file', () => {
+    const rules: [string, RegExp][] = [
+      ['hex colour', /(^|[^\w&/])#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b/i],
+      ['colour function', /\b(rgba?|hsla?|oklch|oklab|lab|lch|hwb|color-mix)\(/i],
+      ['arbitrary value', /\b[\w-]+-\[(?!var\(--)[^\]]+\]/],
+      [
+        'named colour',
+        /\b(color|background(-color)?|fill|stroke|border(-color)?|outline(-color)?)\s*[:=]\s*['"{]?\s*['"]?(white|black|red|blue|green|gray|grey|pink|purple|orange|yellow|brown)\b/i,
+      ],
+    ]
+    const scan = [...files(path.join(WEB, 'src')), path.join(WEB, 'index.html')].filter(
+      (f) => /\.(ts|tsx|js|jsx|css|html|svg)$/.test(f) && !f.endsWith(path.join('styles', 'tokens.css')),
+    )
     const offenders: string[] = []
-    for (const f of files(path.join(WEB, 'src'))) {
-      if (!/\.(ts|tsx|css)$/.test(f) || f.endsWith(path.join('styles', 'tokens.css'))) continue
+    for (const f of scan) {
       const text = readFileSync(f, 'utf8')
-      const hit = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab|lab|lch)\(/i.exec(text)
-      if (hit) offenders.push(`${path.relative(WEB, f)}: ${hit[0]}`)
+      for (const [what, re] of rules) {
+        const hit = re.exec(text)
+        if (hit) offenders.push(`${path.relative(WEB, f)}: ${what} "${hit[0].trim()}"`)
+      }
     }
     expect(offenders).toEqual([])
   })
@@ -132,14 +149,19 @@ describe('design tokens', () => {
       ['ink', 'surface-2'],
       ['muted', 'bg'],
       ['muted', 'surface'],
+      ['muted', 'surface-2'],
       ['primary', 'bg'],
       ['primary', 'surface'],
       ['primary-ink', 'primary'],
       ['primary', 'primary-soft'],
       ['success', 'success-soft'],
+      ['success', 'surface'],
       ['warning', 'warning-soft'],
+      ['warning', 'surface'],
       ['danger', 'danger-soft'],
+      ['danger', 'surface'],
       ['info', 'info-soft'],
+      ['info', 'surface'],
     ]
     const failing: string[] = []
     for (const [theme, v] of [
@@ -153,5 +175,12 @@ describe('design tokens', () => {
       }
     }
     expect(failing).toEqual([])
+  })
+
+  it('V-2: the accent colour is decoration only and never used for text', () => {
+    const uses = files(path.join(WEB, 'src'))
+      .filter((f) => /\.(tsx?|css)$/.test(f))
+      .filter((f) => /\btext-accent\b|color:\s*var\(--accent\)/.test(readFileSync(f, 'utf8')))
+    expect(uses.map((f) => path.relative(WEB, f))).toEqual([])
   })
 })

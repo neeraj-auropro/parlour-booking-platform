@@ -1,8 +1,10 @@
-/* Styles entry (FND-003). Tailwind utilities generated from the design tokens only:
-   `--color-*: initial` removes Tailwind's default palette, so the only colours that exist are the
-   tokens, and every one is a var() that changes in dark mode. */
+/* Styles entry (FND-003). Tailwind utilities generated from the design tokens only.
+   Every default namespace (colours, spacing, type sizes, radii, shadows, fonts) is reset with
+   `initial`, so `bg-red-500`, `p-6`, `text-3xl`, `rounded-xl`, `shadow-lg` and `font-sans` do not
+   exist. The Tailwind names below are deliberately different from the token names in tokens.css
+   (e.g. `--radius-card` → `var(--radius)`), so no theme variable can ever point at itself. */
 @import 'tailwindcss';
-@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/fraunces/opsz.css';
 @import '@fontsource-variable/inter';
 @import './tokens.css';
 
@@ -27,14 +29,35 @@
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
 
-  --font-display: var(--font-display);
-  --font-body: var(--font-body);
+  --spacing: initial;
+  --spacing-*: initial;
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-5: var(--space-5);
+  --spacing-6: var(--space-6);
+  --spacing-tap: var(--tap);
 
-  --radius-sm: var(--radius-sm);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius-lg);
-  --radius-pill: var(--radius-pill);
+  --text-*: initial;
+  --text-caption: var(--fs-xs);
+  --text-small: var(--fs-sm);
+  --text-body: var(--fs-base);
+  --text-title: var(--fs-lg);
+  --text-heading: var(--fs-xl);
+  --text-display: var(--fs-2xl);
 
+  --font-*: initial;
+  --font-heading: var(--font-display);
+  --font-text: var(--font-body);
+
+  --radius-*: initial;
+  --radius-control: var(--radius-sm);
+  --radius-card: var(--radius);
+  --radius-sheet: var(--radius-lg);
+  --radius-round: var(--radius-pill);
+
+  --shadow-*: initial;
   --shadow-card: var(--shadow);
 }
 
@@ -44,7 +67,7 @@
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-body);
-    font-size: var(--text-base);
+    font-size: var(--fs-base);
     line-height: 1.5;
   }
 

@@ -134,5 +134,24 @@ In the browser (dev server, 375 px): light â€” rose heading on cream; dark 
 | PR template, `Closes #4`, CI green | â³ | At merge |
 | `/review-pr` | â³ | At review |
 
+## Review fixes (PR #75)
+
+Independent review: no blocking findings; five should-fix, all fixed:
+
+| Finding | Fix |
+|---|---|
+| Dark mode kept the light shadow (`color-mix` of `--ink`, pale glow in dark) | `--shadow` now equals the prototype's in light and has the prototype's black dark value in both dark blocks; AC-1 now compares **every** prototype token (light and dark, not just hex) after normalising formatting |
+| Tailwind's default spacing / type / radius / shadow / font scales were live (`p-6`, `text-3xl` were not tokens); token names clashed with Tailwind theme names | `@theme inline` resets `--spacing`, `--spacing-*`, `--text-*`, `--font-*`, `--radius-*`, `--shadow-*` and maps them to tokens under different names (`text-display`, `rounded-card`, `font-heading`, `min-h-tap`, …); type tokens renamed `--fs-*` so nothing points at itself; `App.tsx` uses `p-5`, `font-heading`, `text-display` |
+| The build-based palette test proved nothing (Tailwind emits only used variables) | Replaced by compiling the real `index.css` with `@tailwindcss/node` `compile()` and asking for specific classes: `bg-red-500`, `text-white`, `p-7`, `m-8`, `text-3xl`, `rounded-xl`, `shadow-lg`, `font-sans` generate **nothing**; token classes do |
+| V-1 missed named colours, arbitrary values, other file types | V-1 now scans `src/**/*.{ts,tsx,js,jsx,css,html,svg}` and `index.html` for hex, colour functions (incl. `color-mix`), Tailwind arbitrary values other than `[var(--token)]`, and named colours after colour properties |
+| Missing contrast pairs; accent unchecked | V-2 adds muted/surface-2 and success/warning/danger/info on surface (18 pairs × 2 themes, all ≥ 4.5); new test: `--accent` is decoration only (`text-accent` banned) |
+| Fraunces optical sizing | `@fontsource-variable/fraunces/opsz.css` (opsz + wght axes, as in the prototype) |
+
+Evidence after the fixes: `npm run check` exit 0 (`Tests 6 passed (6)`), `npm run build` exit 0.
+Mutations each fail the suite: `bg-[white]`, `style={{ color: 'white' }}`, `text-accent`, dark
+`--shadow` removed. (The first run of the new compile test flagged `p-6` as forbidden-but-present:
+my list was wrong — `p-6` is the `--space-6` token — and was changed to `p-7`.)
+
 ## Deviations
-Test location (`tests/unit/`) and two prototype colours darkened for AA (recorded above).
+Test location (`tests/unit/`) and two prototype colours darkened for AA (recorded above). Type
+tokens renamed `--fs-*` after review (the prototype has no type-size tokens, so no drift).
