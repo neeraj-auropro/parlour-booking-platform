@@ -79,4 +79,7 @@ mutations below.
 | `/review-pr` | ⏳ | at review |
 
 ## Deviations
-None.
+The first push was stopped by the pre-push hook: three UI tests (lazy routes that import the Firebase
+SDK) timed out on a cold run with Testing Library's 1 s default wait; they pass when warm. Not caused
+by this story, but it would make pushes and CI flaky, so `src/test/setup.ts` now sets
+`asyncUtilTimeout: 5000`. No behaviour change.
