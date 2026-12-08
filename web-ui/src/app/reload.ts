@@ -4,6 +4,14 @@ export function reloadPage(): void {
 }
 
 /**
+ * Replaces the current page with `url` (full load, no history entry) — used after sign-out so
+ * nothing from the session stays in memory and Back cannot return to it (ACC-002).
+ */
+export function replaceLocation(url: string): void {
+  window.location.replace(url)
+}
+
+/**
  * True when a lazy chunk could not be loaded — usually because a new version was deployed and the
  * old chunk file no longer exists. Retrying the same import can never succeed; a reload fetches
  * the new version.

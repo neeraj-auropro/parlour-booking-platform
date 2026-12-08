@@ -1,0 +1,68 @@
+// ACC-002 end to end on the emulators, at phone sizes. Each test makes its own owner account so
+// "sign out everywhere" never ends another test's session. Run: npm run test:e2e
+import { expect, test, type Page } from '@playwright/test'
+
+const AUTH = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
+const STORE = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'
+const PROJECT = process.env.VITE_FIREBASE_PROJECT_ID ?? 'demo-parlour'
+const ADMIN = { 'content-type': 'application/json', authorization: 'Bearer owner' } // emulator-only
+
+async function makeOwner(tag: string) {
+  const email = `owner-${tag}-${String(Date.now())}@parlour.test`
+  const password = crypto.randomUUID() // a fresh throwaway password per run (emulator only)
+  const res = await fetch(`http://${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts`, {
+    method: 'POST',
+    headers: ADMIN,
+    body: JSON.stringify({ email, password }),
+  })
+  expect(res.ok).toBe(true)
+  const { localId } = (await res.json()) as { localId: string }
+  const role = await fetch(
+    `http://${STORE}/v1/projects/${PROJECT}/databases/(default)/documents/users/${localId}`,
+    { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields: { role: { stringValue: 'owner' } } }) },
+  )
+  expect(role.ok).toBe(true)
+  return { email, password }
+}
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.goto('/owner')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+}
+
+test('AC-1: signing out ends the session and Back does not reopen admin pages', async ({ page }, info) => {
+  const owner = await makeOwner(`one-${info.project.name}`)
+  await signIn(page, owner.email, owner.password)
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  // The page is replaced by a fresh /owner load; wait for it before pressing Back.
+  await page.waitForURL((u) => u.pathname === '/owner', { waitUntil: 'load' })
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await page.goBack()
+  await page.waitForLoadState('load')
+  await expect(page.getByRole('navigation', { name: 'Owner' })).toHaveCount(0)
+  await page.goto('/owner/requests')
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+})
+
+test('AC-2: sign out everywhere ends every other session within one minute', async ({ browser }, info) => {
+  const owner = await makeOwner(`all-${info.project.name}`)
+  const phone = await browser.newPage()
+  const laptop = await (await browser.newContext()).newPage()
+  await signIn(phone, owner.email, owner.password)
+  await signIn(laptop, owner.email, owner.password)
+  await phone.getByRole('link', { name: 'Settings' }).click()
+  await phone.getByRole('button', { name: 'Sign out everywhere' }).click()
+  await phone.getByRole('button', { name: 'Yes, sign out everywhere' }).click()
+  await expect(laptop.getByText('You were signed out on all devices.')).toBeVisible({ timeout: 60_000 })
+  await expect(laptop.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await expect(phone.getByRole('heading', { name: 'Welcome back' })).toBeVisible({ timeout: 60_000 })
+  // Signing in again afterwards works (the new session is after the cut-off).
+  await laptop.getByLabel('Email').fill(owner.email)
+  await laptop.getByLabel('Password').fill(owner.password)
+  await laptop.getByRole('button', { name: 'Sign in' }).click()
+  await expect(laptop.getByRole('heading', { name: 'Today' })).toBeVisible()
+})

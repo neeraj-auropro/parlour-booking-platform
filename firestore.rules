@@ -11,17 +11,26 @@ service cloud.firestore {
     function isSelf(uid) {
       return signedIn() && request.auth.uid == uid;
     }
-    // The owner is whoever users/{uid} marks as owner (ACC-001 V-1) — never just a session.
+    // The owner is whoever users/{uid} marks as owner (ACC-001 V-1) — never just a session — and only
+    // in a session that signed in after her last "sign out everywhere" (ACC-002 AC-2).
+    function ownerSession(u) {
+      return u.get('role', '') == 'owner'
+        && (!('sessionsValidAfter' in u)
+            || request.auth.token.get('auth_time', 0) * 1000 > u.sessionsValidAfter.toMillis());
+    }
     function isOwner() {
-      return signedIn()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'owner';
+      return signedIn() && ownerSession(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
     }
 
     // ACC-001: a user reads only their own record (the owner reads her role). Nobody writes it from
     // the app, so no one can make themselves owner.
+    // ACC-002: the owner may move only her own session cut-off, only to the server's time.
     match /users/{uid} {
       allow read: if isSelf(uid);
-      allow write: if false;
+      allow update: if isSelf(uid) && isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sessionsValidAfter'])
+        && request.resource.data.sessionsValidAfter == request.time;
+      allow create, delete: if false;
     }
 
     // ACC-003: name + phone, private to that person and the owner (V-2). Only that person writes her

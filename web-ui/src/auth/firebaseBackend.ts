@@ -1,5 +1,14 @@
 import { onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { doc, getDoc } from 'firebase/firestore'
+import {
+  clearIndexedDbPersistence,
+  doc,
+  getDoc,
+  onSnapshot,
+  serverTimestamp,
+  terminate,
+  updateDoc,
+  type Timestamp,
+} from 'firebase/firestore'
 import { getFirebase } from '../firebase'
 import type { AuthBackend } from './backend'
 
@@ -26,6 +35,54 @@ export function firebaseBackend(): AuthBackend {
       const snap = await getDoc(doc(db, 'users', uid))
       const role: unknown = snap.data()?.role
       return typeof role === 'string' ? role : null
+    },
+    async signOutEverywhere() {
+      const uid = auth.currentUser?.uid
+      if (!uid) throw new Error('Not signed in')
+      await updateDoc(doc(db, 'users', uid), { sessionsValidAfter: serverTimestamp() })
+    },
+    watchSessionCutoff(uid, onRevoked) {
+      let fired = false
+      let authTime: number | undefined
+      let cutoff: number | undefined
+      const check = () => {
+        // Same test as the rules: the session is valid only if it signed in after the cut-off.
+        if (fired || authTime === undefined || cutoff === undefined) return
+        if (authTime * 1000 <= cutoff) {
+          fired = true
+          onRevoked()
+        }
+      }
+      void auth.currentUser?.getIdTokenResult().then((t) => {
+        authTime = Number(t.claims.auth_time)
+        check()
+      })
+      // Only server-confirmed values: on the phone that pressed the button, acting on its own pending
+      // write would shut Firestore down before the cut-off reached the server.
+      return onSnapshot(
+        doc(db, 'users', uid),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (snap.metadata.hasPendingWrites) return
+          cutoff = (snap.get('sessionsValidAfter') as Timestamp | null | undefined)?.toMillis()
+          check()
+        },
+        () => undefined, // listener ended (sign-out, shutdown) — nothing to do
+      )
+    },
+    async clearLocalData() {
+      await terminate(db)
+      try {
+        await clearIndexedDbPersistence(db)
+      } catch {
+        // No persisted cache to clear (memory cache) — nothing left behind.
+      }
+      for (const store of [localStorage, sessionStorage])
+        Object.keys(store)
+          .filter((k) => k.startsWith('parlour:'))
+          .forEach((k) => {
+            store.removeItem(k)
+          })
     },
   }
 }
