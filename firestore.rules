@@ -56,7 +56,8 @@ service cloud.firestore {
 
     // ACC-006: the parlour's public data — settings, menu, offers and closed dates — is readable by
     // everyone and changeable only by the owner. Enforced here, never by hiding buttons (V-2).
-    match /settings/{doc} {
+    // Only settings/parlour is public; any other settings doc (push tokens, secrets) stays denied.
+    match /settings/parlour {
       allow read: if true;
       allow write: if isOwner();
     }

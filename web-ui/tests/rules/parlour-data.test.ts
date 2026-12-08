@@ -46,8 +46,9 @@ afterAll(async () => {
 describe('parlour data rules', () => {
   it('AC-1: any non-owner request to write services, hours, offers or settings is refused', async () => {
     for (const p of PARLOUR_DOCS) {
-      const collection = p.split('/')[0]
-      await h.expect((db) => db.collection(collection).doc('brand-new').set({ name: 'x' }), ONLY_OWNER)
+      // settings has one doc only (settings/parlour); a new doc in it is refused for everyone.
+      const fresh = p.startsWith('settings/') ? p : `${p.split('/')[0]}/brand-new`
+      await h.expect((db) => db.doc(fresh).set({ name: 'x' }), ONLY_OWNER)
       await h.expect((db) => db.doc(p).update({ name: 'changed' }), ONLY_OWNER)
       await h.expect((db) => db.doc(p).delete(), ONLY_OWNER)
     }
@@ -64,8 +65,18 @@ describe('parlour data rules', () => {
   it('V-1: rules are proved in the emulator for signed-out, guest, customer and owner — and everyone can read', async () => {
     for (const p of PARLOUR_DOCS) {
       await h.expect((db) => db.doc(p).get(), EVERYONE)
-      await h.expect((db) => db.collection(p.split('/')[0]).get(), EVERYONE)
+      if (!p.startsWith('settings/')) await h.expect((db) => db.collection(p.split('/')[0]).get(), EVERYONE)
     }
+  })
+
+  it('only settings/parlour is public: other settings docs and listing settings are refused', async () => {
+    const NOBODY = Object.fromEntries(Object.keys(EVERYONE).map((k) => [k, 'denied'])) as Record<
+      Identity,
+      Outcome
+    >
+    await h.expect((db) => db.doc('settings/push').get(), NOBODY)
+    await h.expect((db) => db.doc('settings/push').set({ token: 'x' }), NOBODY)
+    await h.expect((db) => db.collection('settings').get(), NOBODY)
   })
 
   it('V-2: refusal is enforced by the rules, not the UI (direct writes with no app code are refused)', async () => {

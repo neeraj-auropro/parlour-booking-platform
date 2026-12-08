@@ -83,3 +83,14 @@ The first push was stopped by the pre-push hook: three UI tests (lazy routes tha
 SDK) timed out on a cold run with Testing Library's 1 s default wait; they pass when warm. Not caused
 by this story, but it would make pushes and CI flaky, so `src/test/setup.ts` now sets
 `asyncUtilTimeout: 5000`. No behaviour change.
+
+## Review fixes (PR #83)
+- **Settings narrowed** (independent review): `match /settings/{doc}` made every future settings doc
+  public. Now only `settings/parlour` is public-read / owner-write; any other settings doc and listing
+  `settings` are refused for everyone. Tests: new `only settings/parlour is public: …` and
+  `settings/private` in the default-deny list. Mutation: restoring `settings/{doc}` fails
+  `V-1: default rules deny every read and write`. Rules suite 27/27.
+- Notes carried forward: SET block-dates must keep any private reason out of `blocks`; BKG-001/SET-004
+  must filter on `visible`; SET stories add `hasOnly`/type checks on parlour docs.
+- `src/test/setup.ts` 5 s async timeout: unrelated to the rules, added to stop cold-import timeouts in
+  the pre-push hook; recorded here as a deviation.

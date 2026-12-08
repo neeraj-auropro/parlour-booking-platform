@@ -25,6 +25,7 @@ describe('default rules', () => {
       'notifications/u1',
       'reviews/r1',
       'notes/anything',
+      'settings/private',
     ]) {
       await h.expect((db) => db.doc(p).get(), DENIED)
       await h.expect((db) => db.doc(p).set({ x: 1 }), DENIED)
