@@ -1,0 +1,88 @@
+// ACC-006: services, prices, timings and settings can be changed only by the owner; everyone can
+// read them (the public menu). Writes go straight to Firestore — no app code, no hidden buttons.
+// Runs inside the emulators: npm run test:rules
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import * as sample from '../../scripts/sample-data.mjs'
+import { rulesHarness, type Harness, type Identity, type Outcome } from './harness'
+
+const PARLOUR_DOCS = [
+  'settings/parlour',
+  'categories/threading',
+  'services/s1',
+  'packages/p1',
+  'offers/o1',
+  'blocks/2026-12-25',
+]
+const ONLY_OWNER: Record<Identity, Outcome> = {
+  signedOut: 'denied',
+  guest: 'denied',
+  otherGuest: 'denied',
+  customer: 'denied',
+  otherCustomer: 'denied',
+  owner: 'allowed',
+}
+const EVERYONE: Record<Identity, Outcome> = {
+  signedOut: 'allowed',
+  guest: 'allowed',
+  otherGuest: 'allowed',
+  customer: 'allowed',
+  otherCustomer: 'allowed',
+  owner: 'allowed',
+}
+
+let h: Harness
+
+beforeAll(async () => {
+  h = await rulesHarness('acc006-parlour')
+  await h.seed(async (db) => {
+    for (const p of PARLOUR_DOCS) await db.doc(p).set({ name: 'seeded', order: 1 })
+  })
+})
+
+afterAll(async () => {
+  await h.cleanup()
+})
+
+describe('parlour data rules', () => {
+  it('AC-1: any non-owner request to write services, hours, offers or settings is refused', async () => {
+    for (const p of PARLOUR_DOCS) {
+      const collection = p.split('/')[0]
+      await h.expect((db) => db.collection(collection).doc('brand-new').set({ name: 'x' }), ONLY_OWNER)
+      await h.expect((db) => db.doc(p).update({ name: 'changed' }), ONLY_OWNER)
+      await h.expect((db) => db.doc(p).delete(), ONLY_OWNER)
+    }
+  })
+
+  it('AC-2: the owner writes the same data and it is accepted', async () => {
+    await h.allowed('owner', (db) => db.doc('services/s1').update({ price: 75 }))
+    await h.allowed('owner', (db) =>
+      db.doc('settings/parlour').set({ hours: { tue: null }, capacity: 1 }, { merge: true }),
+    )
+    await h.allowed('owner', (db) => db.collection('offers').doc('o2').set({ title: 'New offer' }))
+  })
+
+  it('V-1: rules are proved in the emulator for signed-out, guest, customer and owner — and everyone can read', async () => {
+    for (const p of PARLOUR_DOCS) {
+      await h.expect((db) => db.doc(p).get(), EVERYONE)
+      await h.expect((db) => db.collection(p.split('/')[0]).get(), EVERYONE)
+    }
+  })
+
+  it('V-2: refusal is enforced by the rules, not the UI (direct writes with no app code are refused)', async () => {
+    await h.denied('customer', (db) => db.doc('services/s1').update({ price: 1 }))
+    await h.denied('signedOut', (db) => db.doc('settings/parlour').set({ capacity: 99 }, { merge: true }))
+  })
+
+  it('public parlour data holds no personal fields', () => {
+    const publicDocs: object[] = [
+      sample.settings,
+      ...sample.categories,
+      ...sample.services,
+      ...sample.packages,
+      ...sample.offers,
+    ]
+    const keys = new Set(publicDocs.flatMap((d) => Object.keys(d)))
+    for (const personal of ['phone', 'email', 'customerId', 'customerName'])
+      expect(keys.has(personal), personal).toBe(false)
+  })
+})
