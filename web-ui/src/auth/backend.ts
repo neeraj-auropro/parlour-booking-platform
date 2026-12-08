@@ -18,6 +18,15 @@ export interface AuthBackend {
   signInGuest: () => Promise<AuthUser>
   /** The `role` field of users/{uid}, or null if there is none. */
   role: (uid: string) => Promise<string | null>
+  /** ACC-002: moves users/{uid}.sessionsValidAfter to the server time, ending every owner session. */
+  signOutEverywhere: () => Promise<void>
+  /**
+   * ACC-002: calls `onRevoked` once if this session signed in before users/{uid}.sessionsValidAfter
+   * (now or later, e.g. when another phone signs out everywhere). Returns an unsubscribe function.
+   */
+  watchSessionCutoff: (uid: string, onRevoked: () => void) => () => void
+  /** ACC-002 V-1: removes cached app data from this device (Firestore cache, `parlour:` storage keys). */
+  clearLocalData: () => Promise<void>
 }
 
 /** Lets tests (and later stories) supply the backend; null means "use Firebase". */

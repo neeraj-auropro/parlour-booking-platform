@@ -1,7 +1,11 @@
 import { vi } from 'vitest'
 import type { AuthBackend, AuthUser } from '../auth/backend'
 
-export type FakeAuth = AuthBackend & { emit: (u: AuthUser | null) => void }
+export type FakeAuth = AuthBackend & {
+  emit: (u: AuthUser | null) => void
+  /** Simulates another device pressing "Sign out everywhere". */
+  revokeSessions: () => void
+}
 
 /**
  * A controllable stand-in for Firebase Auth + the users/{uid} role lookup. Like onAuthStateChanged,
@@ -10,6 +14,7 @@ export type FakeAuth = AuthBackend & { emit: (u: AuthUser | null) => void }
 export function fakeAuth(roles: Record<string, string | null> = { owner: 'owner' }): FakeAuth {
   let listener: ((u: AuthUser | null) => void) | undefined
   let current: AuthUser | null | undefined
+  const revoked = new Set<() => void>()
   const emit = (u: AuthUser | null) => {
     current = u
     listener?.(u)
@@ -37,7 +42,20 @@ export function fakeAuth(roles: Record<string, string | null> = { owner: 'owner'
       return guest
     }),
     role: vi.fn((uid: string) => Promise.resolve(roles[uid] ?? null)),
+    signOutEverywhere: vi.fn(() => Promise.resolve()),
+    watchSessionCutoff: vi.fn((_uid: string, onRevoked: () => void) => {
+      revoked.add(onRevoked)
+      return () => {
+        revoked.delete(onRevoked)
+      }
+    }),
+    clearLocalData: vi.fn(() => Promise.resolve()),
     emit,
+    revokeSessions: () => {
+      ;[...revoked].forEach((cb) => {
+        cb()
+      })
+    },
   }
 }
 
