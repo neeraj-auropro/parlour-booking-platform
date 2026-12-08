@@ -12,7 +12,9 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
     // The owner is whoever users/{uid} marks as owner (ACC-001 V-1) — never just a session — and only
-    // in a session that signed in after her last "sign out everywhere" (ACC-002 AC-2).
+    // in a session that signed in after her last "sign out everywhere" (ACC-002 AC-2). auth_time is in
+    // whole seconds (rounded down), so a sign-in in the same second as the cut-off is refused - the
+    // safe direction; signing in again a moment later works.
     function ownerSession(u) {
       return u.get('role', '') == 'owner'
         && (!('sessionsValidAfter' in u)

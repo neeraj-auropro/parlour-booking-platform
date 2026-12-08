@@ -66,3 +66,31 @@ test('AC-2: sign out everywhere ends every other session within one minute', asy
   await laptop.getByRole('button', { name: 'Sign in' }).click()
   await expect(laptop.getByRole('heading', { name: 'Today' })).toBeVisible()
 })
+
+test('V-1: cached admin data is cleared from the device on sign-out', async ({ page }, info) => {
+  const owner = await makeOwner(`v1-${info.project.name}`)
+  await signIn(page, owner.email, owner.password)
+  await page.evaluate(() => {
+    localStorage.setItem('parlour:draft', 'x')
+    sessionStorage.setItem('parlour:draft', 'x')
+  })
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await page.waitForURL((u) => u.pathname === '/owner', { waitUntil: 'load' })
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  const left = await page.evaluate(async () => {
+    const keys = [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) =>
+      k.startsWith('parlour:'),
+    )
+    // The e2e TypeScript setup has no DOM types; describe the one browser API used here.
+    const idb = (globalThis as unknown as { indexedDB: { databases: () => Promise<{ name?: string }[]> } })
+      .indexedDB
+    const dbs = (await idb.databases()).map((d) => d.name ?? '')
+    return { keys, firestoreDbs: dbs.filter((n) => n.startsWith('firestore/')) }
+  })
+  expect(left).toEqual({ keys: [], firestoreDbs: [] })
+  await page.goBack()
+  await page.waitForLoadState('load')
+  await expect(page.getByText('This screen arrives with SET-001.')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Owner' })).toHaveCount(0)
+})

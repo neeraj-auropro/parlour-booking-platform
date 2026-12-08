@@ -60,4 +60,22 @@ describe('session cut-off rules', () => {
     await assertSucceeds(freshSignIn.collection('customers').get())
     await assertSucceeds(freshSignIn.doc('services/s1').update({ price: 2 }))
   })
+
+  it('AC-2: auth_time is whole seconds - a sign-in in the same second as the cut-off is refused, the next second works', async () => {
+    const cutoff = now()
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx
+        .firestore()
+        .doc('users/owner')
+        .set({ role: 'owner', sessionsValidAfter: Timestamp.fromMillis(cutoff * 1000) })
+    })
+    const { assertFails, assertSucceeds } = await import('@firebase/rules-unit-testing')
+    const at = (t: number) => env.authenticatedContext('owner', { auth_time: t }).firestore()
+    await assertFails(at(cutoff).collection('customers').get())
+    await assertSucceeds(
+      at(cutoff + 1)
+        .collection('customers')
+        .get(),
+    )
+  })
 })

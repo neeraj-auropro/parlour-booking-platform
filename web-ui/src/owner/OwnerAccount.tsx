@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react'
-import { replaceLocation } from '../app/reload'
+import { reloadPage, replaceLocation } from '../app/reload'
 import { AuthBackendContext } from '../auth/backend'
 import { Button, Dialog } from '../ui'
 
@@ -13,27 +13,39 @@ export function OwnerAccount() {
   const [busy, setBusy] = useState<'one' | 'all' | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
+  const [needsReload, setNeedsReload] = useState(false)
   if (!backend) return null
   const auth = backend
 
   async function signOut(everywhere: boolean) {
     setBusy(everywhere ? 'all' : 'one')
     setError('')
+    if (everywhere) {
+      try {
+        await auth.signOutEverywhere()
+      } catch {
+        // Nothing was written (or the queued write was dropped) and the data connection was shut
+        // down, so the page must reload before trying again.
+        setBusy(null)
+        setConfirming(false)
+        setNeedsReload(true)
+        setError(
+          "Couldn't reach the server, so no device was signed out. Check your connection and try again.",
+        )
+        return
+      }
+    }
     try {
-      if (everywhere) await auth.signOutEverywhere()
       await auth.signOut()
     } catch {
       setBusy(null)
       setConfirming(false)
-      setError(
-        everywhere
-          ? "Couldn't sign out on all devices. Check your connection and try again."
-          : "Couldn't sign out. Try again.",
-      )
+      setError("Couldn't sign out. Try again.")
       return
     }
     await auth.clearLocalData().catch(() => undefined)
-    replaceLocation('/owner')
+    // "Everywhere" uses the listener's target too, so the two sign-outs on this phone agree.
+    replaceLocation(everywhere ? '/owner?signedout=all' : '/owner')
   }
 
   return (
@@ -49,13 +61,25 @@ export function OwnerAccount() {
           {error}
         </p>
       )}
-      <Button variant="secondary" block loading={busy === 'one'} onClick={() => void signOut(false)}>
+      {needsReload && (
+        <Button variant="primary" block onClick={reloadPage}>
+          Reload and try again
+        </Button>
+      )}
+      <Button
+        variant="secondary"
+        block
+        loading={busy === 'one'}
+        disabled={needsReload}
+        onClick={() => void signOut(false)}
+      >
         Sign out
       </Button>
       <Button
         variant="danger"
         block
         loading={busy === 'all'}
+        disabled={needsReload}
         onClick={() => {
           setConfirming(true)
         }}
@@ -79,6 +103,7 @@ export function OwnerAccount() {
         <Button
           variant="secondary"
           block
+          disabled={busy !== null}
           onClick={() => {
             setConfirming(false)
           }}

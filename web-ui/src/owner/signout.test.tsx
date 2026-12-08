@@ -66,6 +66,29 @@ describe('owner sign-out', () => {
     expect(auth.signOutEverywhere).toHaveBeenCalledTimes(1)
     expect(auth.signOut).toHaveBeenCalled()
     expect(auth.clearLocalData).toHaveBeenCalled()
+    // Same target as the listener's, so the double sign-out on this phone cannot race to two URLs.
+    await waitFor(() => {
+      expect(reload.replaceLocation).toHaveBeenCalledWith('/owner?signedout=all')
+    })
+    expect(reload.replaceLocation).not.toHaveBeenCalledWith('/owner')
+  })
+
+  it('AC-2: offline, sign out everywhere shows an error, signs nobody out and offers a reload', async () => {
+    const replaced = vi.spyOn(reload, 'replaceLocation').mockImplementation(() => undefined)
+    const reloaded = vi.spyOn(reload, 'reloadPage').mockImplementation(() => undefined)
+    const auth = signedInOwner()
+    auth.signOutEverywhere = vi.fn(() => Promise.reject(new Error('timeout')))
+    renderAt('/owner/settings', auth)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Sign out everywhere' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, sign out everywhere' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't reach the server, so no device was signed out. Check your connection and try again.",
+    )
+    expect(auth.signOut).not.toHaveBeenCalled()
+    expect(replaced).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Reload and try again' }))
+    expect(reloaded).toHaveBeenCalled()
   })
 
   it('AC-2: when another device signs out everywhere, this phone signs out at once, clears data and says why', async () => {

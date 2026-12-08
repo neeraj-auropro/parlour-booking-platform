@@ -101,3 +101,16 @@ of `hasOnly`; no `== request.time`; sign-out without `clearLocalData`; navigate 
   (Linux). Not caused by this story.
 - The e2e creates its own owner per test (emulator admin REST) so "sign out everywhere" never ends another
   test's session.
+
+## Review fixes (PR #84)
+| Finding | Fix | Proof |
+|---|---|---|
+| Must: "Sign out everywhere" hangs offline (updateDoc never rejects) | Fails fast if `navigator.onLine` is false; otherwise races the write against 12 s, then `terminate()` drops the queued write so it cannot land later. UI says "Couldn't reach the server, so no device was signed out…" with **Reload and try again**; Cancel disabled while busy | unit "AC-2: offline, sign out everywhere shows an error, signs nobody out and offers a reload"; mutations (no reload button; carrying on to sign out) fail it |
+| Should: V-1 only proved with mocks | e2e "V-1: cached admin data is cleared from the device on sign-out": no `parlour:` keys, no `firestore/…` IndexedDB, Back shows no admin text | e2e pass on Android + iPhone, two runs |
+| Should: double sign-out race on the pressing phone | "Everywhere" now replaces to `/owner?signedout=all`, the same target as the listener | AC-2 unit asserts the URL; mutation to `/owner` fails it |
+| Should: whole-second boundary untested | rules test: `auth_time == cutoff` refused, `+1` allowed; comment in rules | mutation `>=` fails it |
+| Note: late token result after unsubscribe | unsubscribe sets `fired = true` | code |
+
+Re-run: `npm run check` 71 tests; `npm run test:rules` 30 tests; e2e new spec 6/6 twice. Notes not taken
+(recorded): `pageshow` guard (Back already proved by e2e on both engines), announcing the pre-rendered
+notice, suggesting a password change in the dialog (copy beyond this story).

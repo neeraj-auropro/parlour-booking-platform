@@ -39,7 +39,26 @@ export function firebaseBackend(): AuthBackend {
     async signOutEverywhere() {
       const uid = auth.currentUser?.uid
       if (!uid) throw new Error('Not signed in')
-      await updateDoc(doc(db, 'users', uid), { sessionsValidAfter: serverTimestamp() })
+      // updateDoc resolves only when the server confirms; offline it would wait forever. Give up after
+      // 12 s and shut Firestore down so the queued write cannot land later by surprise.
+      if (!navigator.onLine) throw new Error('offline')
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error('timeout'))
+        }, 12_000)
+      })
+      try {
+        await Promise.race([
+          updateDoc(doc(db, 'users', uid), { sessionsValidAfter: serverTimestamp() }),
+          timeout,
+        ])
+      } catch (e) {
+        await terminate(db).catch(() => undefined)
+        throw e
+      } finally {
+        clearTimeout(timer)
+      }
     },
     watchSessionCutoff(uid, onRevoked) {
       let fired = false
@@ -59,7 +78,7 @@ export function firebaseBackend(): AuthBackend {
       })
       // Only server-confirmed values: on the phone that pressed the button, acting on its own pending
       // write would shut Firestore down before the cut-off reached the server.
-      return onSnapshot(
+      const stop = onSnapshot(
         doc(db, 'users', uid),
         { includeMetadataChanges: true },
         (snap) => {
@@ -69,6 +88,10 @@ export function firebaseBackend(): AuthBackend {
         },
         () => undefined, // listener ended (sign-out, shutdown) — nothing to do
       )
+      return () => {
+        fired = true // a late token result must not fire after unsubscribe
+        stop()
+      }
     },
     async clearLocalData() {
       await terminate(db)
