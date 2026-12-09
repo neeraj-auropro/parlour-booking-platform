@@ -46,7 +46,7 @@ Approved under the standing approval of 2026-12-04 (D-007).
 ## Proved
 | ID | Test | Result |
 |---|---|---|
-| AC-1 | unit `src/owner/categories/categories.test.tsx` "AC-1: she adds, renames or reorders a category and the list shows the new order at once" (+ name validation); rules `tests/rules/categories.test.ts` (owner batch allowed; public read in order — supporting only); e2e `e2e/categories.spec.ts` "AC-1: … customers see the new order immediately" (owner adds and moves a category in the app; a signed-out query returns the new order) | pass |
+| AC-1 | unit `src/owner/categories/categories.test.tsx` "AC-1: she adds, renames or reorders a category and the list shows the new order at once" (+ name validation); rules `tests/rules/categories.test.ts` "AC-1: after the owner reorders, customers read the new order immediately" (the owner's batch, then a signed-out read of the same data); e2e `e2e/categories.spec.ts` "AC-1: … customers see the new order immediately" (owner adds and moves a category in the app; a signed-out query returns the new order) | pass |
 | AC-2 | unit + e2e "AC-2: a category with services showing cannot be deleted until they are moved or hidden" (seeded Threading has 2 services) | pass |
 | rules | "category documents must be a name of 1–40 characters and a whole-number order" | pass |
 
@@ -73,8 +73,9 @@ fractional order allowed.
 
 ## Review findings (PR #88) — status
 **Fixed now**
-- Must 1: the rules test named "AC-1 … customers read the new order" was circular (the harness resets data per
-  identity). Renamed to what it proves; AC-1 "customers see" rests on the e2e.
+- Must 1: the rules AC-1 test re-applied the change with rules off, so it did not prove the owner's write
+  reached readers. Rewritten: the owner's batch, then a signed-out read of the same data (`h.allowed` does
+  not reset between calls). Mutation: dropping half of the batch fails it.
 - Must 2 (recorded deviation): **AC-2 is enforced in the app only.** Story §7 asks for a rules test, but
   Firestore rules on Spark cannot count a category's services. Enforcing it in the database needs a
   `visibleServiceCount` field on each category, kept in the same batch by SET-002/SET-004 and checked with

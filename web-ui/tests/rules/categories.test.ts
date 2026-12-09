@@ -17,9 +17,9 @@ afterAll(async () => {
 })
 
 describe('category rules', () => {
-  it('the owner may reorder categories in one batch, and anyone (signed out) may read them in order', async () => {
-    // What this proves: the owner's batch is allowed and categories are publicly readable in `order`.
-    // "Customers see the new order" end to end is proved by e2e/categories.spec.ts AC-1.
+  it('AC-1: after the owner reorders, customers read the new order immediately', async () => {
+    // h.allowed runs on the current data (no reset between these two calls): the owner's batch, then a
+    // signed-out read of the same data.
     await h.allowed('owner', async (db) => {
       const batch = db.batch()
       batch.update(db.doc('categories/threading'), { order: 2 })
@@ -28,7 +28,7 @@ describe('category rules', () => {
     })
     await h.allowed('signedOut', async (db) => {
       const snap = await db.collection('categories').orderBy('order').get()
-      expect(snap.docs.map((d) => d.get('name') as string)).toEqual(['Threading', 'Waxing'])
+      expect(snap.docs.map((d) => d.get('name') as string)).toEqual(['Waxing', 'Threading'])
     })
   })
 
