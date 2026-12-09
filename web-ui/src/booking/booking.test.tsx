@@ -8,7 +8,12 @@ import { axeViolations } from '../test/axe'
 import { fakeAuth } from '../test/fakeAuth'
 import { CustomerStoreContext, type CustomerStore } from './customerStore'
 
-function setup(store: CustomerStore = { saveDetails: vi.fn(() => Promise.resolve()) }) {
+function setup(
+  store: CustomerStore = {
+    saveDetails: vi.fn(() => Promise.resolve()),
+    loadDetails: vi.fn(() => Promise.resolve(null)),
+  },
+) {
   const auth = fakeAuth()
   auth.emit(null) // a visitor with no account
   const router = createMemoryRouter(routes, { initialEntries: ['/book/details'] })
@@ -84,7 +89,10 @@ describe('guest details', () => {
   })
 
   it('AC-1: if saving fails, a plain message shows and she stays on the step', async () => {
-    const store = { saveDetails: vi.fn(() => Promise.reject(new Error('offline'))) }
+    const store = {
+      saveDetails: vi.fn(() => Promise.reject(new Error('offline'))),
+      loadDetails: vi.fn(() => Promise.resolve(null)),
+    }
     const { router } = setup(store)
     await fill('Sneha', '9876543210')
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -125,7 +133,12 @@ describe('guest details', () => {
     const router = createMemoryRouter(routes, { initialEntries: ['/book/details'] })
     render(
       <AuthBackendContext.Provider value={auth}>
-        <CustomerStoreContext.Provider value={{ saveDetails: vi.fn(() => Promise.resolve()) }}>
+        <CustomerStoreContext.Provider
+          value={{
+            saveDetails: vi.fn(() => Promise.resolve()),
+            loadDetails: vi.fn(() => Promise.resolve(null)),
+          }}
+        >
           <RouterProvider router={router} />
         </CustomerStoreContext.Provider>
       </AuthBackendContext.Provider>,

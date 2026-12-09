@@ -1,4 +1,15 @@
-import { onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut } from 'firebase/auth'
+import {
+  GoogleAuthProvider,
+  linkWithPopup,
+  onAuthStateChanged,
+  signInAnonymously,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  type UserCredential,
+} from 'firebase/auth'
+import type { FirebaseError } from 'firebase/app'
 import {
   clearIndexedDbPersistence,
   doc,
@@ -21,7 +32,7 @@ export function firebaseBackend(): AuthBackend {
   return {
     watch: (cb) =>
       onAuthStateChanged(auth, (u) => {
-        cb(u ? { uid: u.uid, email: u.email, isAnonymous: u.isAnonymous } : null)
+        cb(u ? { uid: u.uid, email: u.email, isAnonymous: u.isAnonymous, name: u.displayName } : null)
       }),
     async signIn(email, password) {
       await signInWithEmailAndPassword(auth, email, password)
@@ -30,6 +41,40 @@ export function firebaseBackend(): AuthBackend {
     async signInGuest() {
       const { user } = await signInAnonymously(auth)
       return { uid: user.uid, email: null, isAnonymous: true }
+    },
+    async signInWithGoogle() {
+      const provider = new GoogleAuthProvider()
+      const current = auth.currentUser
+      let cred: UserCredential
+      let linked = false
+      if (current?.isAnonymous) {
+        try {
+          cred = await linkWithPopup(current, provider)
+          linked = true
+        } catch (e) {
+          // That Google account already exists (e.g. she signed in on another phone): sign in to it.
+          // Her guest bookings on this phone are not moved — never linked by phone number (C-012).
+          const credential =
+            (e as FirebaseError).code === 'auth/credential-already-in-use'
+              ? GoogleAuthProvider.credentialFromError(e as FirebaseError)
+              : null
+          if (!credential) throw e
+          cred = await signInWithCredential(auth, credential)
+        }
+      } else {
+        cred = await signInWithPopup(auth, provider)
+      }
+      // A fresh token so the rules see the Google sign-in (guest: false) straight away.
+      if (linked) await cred.user.getIdToken(true)
+      const u = cred.user
+      // Linking does not copy the Google name onto the account; read it from the Google profile.
+      const name =
+        u.displayName ?? u.providerData.find((p) => p.providerId === 'google.com')?.displayName ?? null
+      return {
+        user: { uid: u.uid, email: u.email, isAnonymous: false, name },
+        displayName: name,
+        linked,
+      }
     },
     async role(uid) {
       const snap = await getDoc(doc(db, 'users', uid))

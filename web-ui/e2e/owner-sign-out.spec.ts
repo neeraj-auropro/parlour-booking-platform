@@ -68,6 +68,7 @@ test('AC-2: sign out everywhere ends every other session within one minute', asy
 })
 
 test('V-1: cached admin data is cleared from the device on sign-out', async ({ page }, info) => {
+  test.slow() // WebKit on Windows is slow to restore history entries
   const owner = await makeOwner(`v1-${info.project.name}`)
   await signIn(page, owner.email, owner.password)
   await page.evaluate(() => {

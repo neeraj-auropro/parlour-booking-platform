@@ -2,6 +2,8 @@ import { useContext, useEffect, useMemo, useState, type SubmitEvent } from 'reac
 import { Link, useNavigate } from 'react-router'
 import { AuthBackendContext, type AuthUser } from '../auth/backend'
 import { firebaseBackend } from '../auth/firebaseBackend'
+import { ConfirmNumber, SignInNotice } from '../account/google'
+import { useGoogleSignIn } from '../account/useGoogleSignIn'
 import { Button, TextField } from '../ui'
 import { CustomerStoreContext } from './customerStore'
 import { firebaseCustomerStore } from './firebaseCustomerStore'
@@ -10,7 +12,8 @@ import { checkPhone } from './phone'
 /**
  * Prototype `#book-details` (ACC-003): a visitor books with just a name and a mobile number. On
  * continue she is signed in anonymously (D-008) — or her current session is reused — and her details
- * are saved to customers/{uid}. The prototype's "Or sign in with Google" is ACC-004.
+ * are saved to customers/{uid}. "Or sign in with Google" (ACC-004) opens the pop-up in place, so
+ * closing it leaves this step and everything she entered as it was (V-1).
  */
 export default function BookDetails() {
   const injectedAuth = useContext(AuthBackendContext)
@@ -29,6 +32,15 @@ export default function BookDetails() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => auth.watch(setUser), [auth])
+  const google = useGoogleSignIn(auth, store)
+
+  async function continueWithGoogle() {
+    const result = await google.start()
+    if (!result) return
+    // Linking keeps the same user, so the auth listener may not fire: use the result directly.
+    setUser(result.user)
+    if (!name.trim() && result.displayName) setName(result.displayName.slice(0, 60))
+  }
 
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -109,6 +121,18 @@ export default function BookDetails() {
           Couldn&apos;t save your details. Check your connection and try again.
         </p>
       )}
+      <SignInNotice google={google} />
+      <ConfirmNumber
+        google={google}
+        onConfirmed={(confirmed) => {
+          if (!phone.trim()) setPhone(confirmed)
+        }}
+      />
+      {!user || user.isAnonymous ? (
+        <Button variant="secondary" block loading={google.busy} onClick={() => void continueWithGoogle()}>
+          Or sign in with Google
+        </Button>
+      ) : null}
       <Button type="submit" loading={busy || user === undefined} block>
         Review booking
       </Button>
