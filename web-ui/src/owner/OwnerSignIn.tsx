@@ -4,7 +4,7 @@ import type { AuthBackend } from '../auth/backend'
 import { Button, TextField } from '../ui'
 
 /** Prototype `#owner-sign-in` (email + password; ACC-001). */
-export function OwnerSignIn({ backend }: { backend: AuthBackend }) {
+export function OwnerSignIn({ backend, notice }: { backend: AuthBackend; notice?: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -36,6 +36,11 @@ export function OwnerSignIn({ backend }: { backend: AuthBackend }) {
       >
         <h1 className="font-heading text-heading">Welcome back</h1>
         <p className="text-small text-muted">Only the owner&apos;s account can open this area.</p>
+        {notice && (
+          <p role="status" className="rounded-control bg-info-soft p-3 text-info">
+            {notice}
+          </p>
+        )}
         <TextField
           label="Email"
           type="email"

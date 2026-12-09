@@ -1,4 +1,5 @@
 import { Placeholder } from '../app/Placeholder'
+import { OwnerAccount } from './OwnerAccount'
 
 // data-area marks owner-only code so the FND-005 V-1 build test can find it in every owner chunk.
 export const OwnerToday = () => (
@@ -17,7 +18,8 @@ export const OwnerCalendar = () => (
   </div>
 )
 export const OwnerSettings = () => (
-  <div data-area="owner-area">
+  <div data-area="owner-area" className="flex flex-col gap-4">
     <Placeholder title="Settings" story="SET-001" />
+    <OwnerAccount />
   </div>
 )
