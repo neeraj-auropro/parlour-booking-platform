@@ -94,8 +94,11 @@ service cloud.firestore {
     }
     // SET-002: a service is exactly { name 1–60, categoryId of an existing category, price whole rupees
     // 1–100000, minutes whole 1–720 and a multiple of the parlour's slot step, order int ≥ 0, visible }.
+    // The parlour's slot step; 15 minutes until the owner sets one (same default as the app, C-021).
     function slotStep() {
-      return get(/databases/$(database)/documents/settings/parlour).data.rules.slotStepMinutes;
+      let p = /databases/$(database)/documents/settings/parlour;
+      let s = exists(p) ? get(p).data.get('rules', {}).get('slotStepMinutes', 15) : 15;
+      return s is int && s > 0 ? s : 15;
     }
     function validService(d) {
       return d.keys().hasOnly(['name', 'categoryId', 'price', 'minutes', 'order', 'visible'])

@@ -54,4 +54,26 @@ describe('service rules', () => {
     await h.denied('owner', (db) => db.doc('services/x').set({ ...good, phone: '9876543210' }))
     await h.allowed('owner', (db) => db.doc('services/x').set({ ...good, minutes: 30 }))
   })
+
+  it('V-1: upper limits hold, and updates are checked like new services', async () => {
+    await h.seed((db) => db.doc('services/s1').set(good))
+    for (const bad of [{ price: 100001 }, { minutes: 735 }, { name: 'x'.repeat(61) }, { order: -1 }]) {
+      await h.denied('owner', (db) => db.doc('services/x').set({ ...good, ...bad }))
+    }
+    await h.allowed('owner', (db) => db.doc('services/s1').update({ price: 1600 }))
+    await h.denied('owner', (db) => db.doc('services/s1').update({ minutes: 20 }))
+    await h.denied('owner', (db) => db.doc('services/s1').update({ price: 0 }))
+  })
+
+  it('V-1: with no slot step set (fresh database, missing or zero), the default of 15 minutes applies — as in the app', async () => {
+    for (const settings of [null, { name: 'Parlour' }, { rules: { slotStepMinutes: 0 } }]) {
+      await h.seed(async (db) => {
+        if (settings) await db.doc('settings/parlour').set(settings)
+        else await db.doc('settings/parlour').delete()
+      })
+      await h.allowed('owner', (db) => db.doc('services/y').set({ ...good, minutes: 45 }))
+      await h.denied('owner', (db) => db.doc('services/z').set({ ...good, minutes: 20 }))
+    }
+    await h.seed((db) => db.doc('settings/parlour').set({ name: 'Parlour', rules: { slotStepMinutes: 15 } }))
+  })
 })

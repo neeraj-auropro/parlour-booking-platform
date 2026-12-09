@@ -139,8 +139,28 @@ describe('add a service', () => {
     store.add = vi.fn(() => Promise.reject(new Error('denied')))
     setup(store)
     await fill({ name: 'Gold facial', category: 'Facial', price: '1500', minutes: '75' })
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the service. Try again.")
-    expect(screen.getByLabelText('Name')).toHaveValue('Gold facial')
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save Gold facial. Try again.")
+  })
+
+  it('AC-1: with no connection the screen never hangs — the service shows at once and the form closes', async () => {
+    const store = memoryStore()
+    const realAdd = store.add
+    store.add = vi.fn((s: NewService) => {
+      void realAdd(s) // the local listener shows it at once…
+      return new Promise<void>(() => undefined) // …but the server never confirms (offline)
+    })
+    setup(store)
+    await fill({ name: 'Gold facial', category: 'Facial', price: '1500', minutes: '75' })
+    expect(await screen.findByText('Added Gold facial.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument()
+  })
+
+  it('AC-2: after a failed save, focus moves to the first field with a problem', async () => {
+    setup()
+    await fill({ name: 'Gold facial', category: 'Facial' })
+    await waitFor(() => {
+      expect(screen.getByLabelText('Price (₹)')).toHaveFocus()
+    })
   })
 
   it('Settings links to Services', async () => {

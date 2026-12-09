@@ -47,7 +47,8 @@ export function firebaseServiceStore(): ServiceStore {
           doc(db, 'settings', 'parlour'),
           (snap) => {
             const step: unknown = snap.get('rules.slotStepMinutes')
-            slotStep = typeof step === 'number' && step > 0 ? step : 15
+            // Same default as the rules (C-021): a whole number above 0, else 15 minutes.
+            slotStep = typeof step === 'number' && Number.isInteger(step) && step > 0 ? step : 15
             emit()
           },
           onError,

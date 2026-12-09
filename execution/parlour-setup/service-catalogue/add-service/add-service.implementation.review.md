@@ -67,3 +67,15 @@ defence in depth).
 - AC-1 "appears in the customer menu" proved at the data level (menu is BKG-001).
 - C-021: placeholder slot step changed 30 → 15 minutes and "Upper lip" 10 → 15 so sample data obeys V-1.
 - ACC-002 and ACC-006 rules tests updated to seed valid services/settings (services are now validated).
+
+## Review fixes (PR #89)
+| Finding | Fix | Proof |
+|---|---|---|
+| Must: app's fallback step (15) disagreed with the rules (no settings / no step / step 0 → every save refused) | rules `slotStep()` defaults to 15 when settings, the rules map or a valid whole step is missing; the app uses the same condition | rules "V-1: with no slot step set (fresh database, missing or zero), the default of 15 minutes applies"; mutation fails it |
+| Should: save hung offline | sent without waiting for the server (like SET-001); form closes, "Added …"; a refusal shows "Couldn't save NAME. Try again." | unit "AC-1: with no connection the screen never hangs…"; mutation fails it |
+| Should: focus stayed on Save after errors | focus moves to the first field with a problem | unit "AC-2: after a failed save, focus moves…"; mutation fails it |
+| Should: rules test gaps | upper limits (price 100001, 735 min, 61-char name, order −1) and updates checked like creates | rules "V-1: upper limits hold, and updates are checked like new services" |
+| Note: changing the slot step later would block editing/hiding older services | raised as **C-022** for SET-003/004/010 | — |
+| Note: order computed without a transaction | one owner, single client; same as SET-001 — recorded, not a transaction | — |
+
+Re-run: `npm run check` 115 tests; `npm run test:rules` 47 tests; services e2e 6/6.
