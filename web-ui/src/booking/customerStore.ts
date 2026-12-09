@@ -7,6 +7,8 @@ export interface CustomerStore {
    * visit stats written later) are kept. guest is true for an anonymous session (D-008).
    */
   saveDetails: (uid: string, details: { name: string; phone: string; guest: boolean }) => Promise<void>
+  /** Her own saved details, or null if there are none (ACC-004: the number to confirm). */
+  loadDetails: (uid: string) => Promise<{ name?: string; phone?: string; guest?: boolean } | null>
 }
 
 export const CustomerStoreContext = createContext<CustomerStore | null>(null)

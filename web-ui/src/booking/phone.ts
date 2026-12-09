@@ -14,3 +14,8 @@ export function checkPhone(input: string): PhoneCheck {
   if (!/^[6-9]/.test(digits)) return { ok: false, message: 'Mobile numbers start with 6, 7, 8 or 9.' }
   return { ok: true, phone: digits }
 }
+
+/** "9876543210" → "98765 43210" for display (ACC-004 confirm step). */
+export function formatPhone(phone: string): string {
+  return /^\d{10}$/.test(phone) ? `${phone.slice(0, 5)} ${phone.slice(5)}` : phone
+}

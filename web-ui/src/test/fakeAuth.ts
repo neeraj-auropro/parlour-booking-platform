@@ -41,6 +41,25 @@ export function fakeAuth(roles: Record<string, string | null> = { owner: 'owner'
       emit(guest)
       return guest
     }),
+    signInWithGoogle: vi.fn(async () => {
+      await Promise.resolve()
+      const linked = current?.isAnonymous === true
+      const user = {
+        uid: linked && current ? current.uid : 'priya-google',
+        email: 'priya@example.com',
+        name: 'Priya Sharma',
+      }
+      // Like Firebase: linking keeps the same user, so onAuthStateChanged does NOT fire.
+      if (linked) current = user
+      else emit(user)
+      return { user, displayName: 'Priya Sharma', linked }
+    }),
+    continueWithExistingGoogle: vi.fn(async () => {
+      await Promise.resolve()
+      const user = { uid: 'priya-google', email: 'priya@example.com', name: 'Priya Sharma' }
+      emit(user)
+      return { user, displayName: 'Priya Sharma', linked: false }
+    }),
     role: vi.fn((uid: string) => Promise.resolve(roles[uid] ?? null)),
     signOutEverywhere: vi.fn(() => Promise.resolve()),
     watchSessionCutoff: vi.fn((_uid: string, onRevoked: () => void) => {

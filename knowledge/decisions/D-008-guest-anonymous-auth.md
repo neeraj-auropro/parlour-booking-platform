@@ -19,3 +19,6 @@ Consequences: the FND-007 harness models `guest` and `otherGuest` as anonymous s
 (`sign_in_provider: 'anonymous'`). Anonymous sign-in must be enabled in the real Firebase project
 when it is created (C-009). An anonymous session is per browser: clearing site data loses access to
 guest bookings on that phone (the WhatsApp/booking-status link remains — CX-009).
+
+**Amended 2026-12-09 (C-012, the person's choice):** linking happens only on the same phone — Google sign-in
+upgrades the guest session there (same uid). Bookings are never linked by phone number alone.
