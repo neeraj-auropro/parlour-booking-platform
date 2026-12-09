@@ -79,6 +79,7 @@ describe('sign in with Google', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
     expect(await screen.findByText('Is 98765 43210 your WhatsApp number?')).toBeInTheDocument()
+    expect(screen.queryByText(/arrives with/)).not.toBeInTheDocument() // no developer placeholder
     await user.click(screen.getByRole('button', { name: 'Yes, it’s mine' }))
     expect(store.saveDetails).toHaveBeenCalledWith('guest-1', {
       name: 'Priya',
@@ -86,7 +87,7 @@ describe('sign in with Google', () => {
       guest: false,
     })
     expect(await screen.findByText('Your earlier bookings are in your account.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Me' })).toBeInTheDocument() // the screen knows she is signed in
+    expect(screen.getByRole('heading', { name: 'Profile' })).toBeInTheDocument() // the screen knows she is signed in
     // Same account: the guest session was upgraded, not replaced.
     expect(auth.signInWithGoogle).toHaveBeenCalledTimes(1)
   })
@@ -130,7 +131,7 @@ describe('sign in with Google', () => {
     await user.click(await screen.findByRole('button', { name: 'Sign in anyway' }))
     expect(auth.continueWithExistingGoogle).toHaveBeenCalledTimes(1)
     expect(await screen.findByText('Signed in as Priya Sharma')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Me' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Profile' })).toBeInTheDocument()
     expect(screen.queryByText(/your WhatsApp number\?/)).not.toBeInTheDocument()
     expect(store.saveDetails).not.toHaveBeenCalled()
   })

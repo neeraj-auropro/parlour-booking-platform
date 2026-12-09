@@ -19,3 +19,10 @@ export function checkPhone(input: string): PhoneCheck {
 export function formatPhone(phone: string): string {
   return /^\d{10}$/.test(phone) ? `${phone.slice(0, 5)} ${phone.slice(5)}` : phone
 }
+
+/** Name rule shared by booking and profile (the database allows 1–60 characters). */
+export function checkName(name: string): string | undefined {
+  if (!name.trim()) return 'Enter your name.'
+  if (name.trim().length > 60) return 'Keep your name to 60 characters or fewer.'
+  return undefined
+}

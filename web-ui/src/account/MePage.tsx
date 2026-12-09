@@ -6,12 +6,13 @@ import { CustomerStoreContext } from '../booking/customerStore'
 import { firebaseCustomerStore } from '../booking/firebaseCustomerStore'
 import { Button, Skeleton } from '../ui'
 import { ConfirmNumber, ExistingAccount, SignInNotice } from './google'
+import { Profile } from './Profile'
 import { useGoogleSignIn } from './useGoogleSignIn'
 
 /**
  * Me tab (prototype `#sign-in`, ACC-004). Not signed in with Google (no session, or only a guest
  * session) → "Rebook in two taps" with Continue with Google / Continue as guest. Signed in → who she
- * is; the full profile screen is ACC-005.
+ * is — her profile (ACC-005), after any number confirmation.
  */
 export default function MePage() {
   const injectedAuth = useContext(AuthBackendContext)
@@ -26,15 +27,20 @@ export default function MePage() {
 
   if (user === undefined) return <Skeleton label="Loading" />
 
+  // Signed in with Google (and nothing left to confirm) → her profile (ACC-005).
+  if (user && !user.isAnonymous && !google.busy && !google.confirm && !google.existing)
+    return (
+      <>
+        {(google.notice || google.error) && <SignInNotice google={google} />}
+        <Profile key={user.uid} user={user} auth={auth} store={store} />
+      </>
+    )
+
   const account = user && !user.isAnonymous
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="font-heading text-heading">{account ? 'Me' : 'Sign in'}</h1>
-      {account ? (
-        <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-card">
-          <p className="text-muted">Your profile arrives with ACC-005.</p>
-        </div>
-      ) : (
+      <h1 className="font-heading text-heading">{account ? 'Welcome' : 'Sign in'}</h1>
+      {!account && (
         <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5 text-center shadow-card">
           <h2 className="font-heading text-title">Rebook in two taps</h2>
           <p className="text-muted">

@@ -2,6 +2,7 @@
 // every state). Skipped unless EVIDENCE_DIR is set, e.g.:
 //   $env:EVIDENCE_DIR='../execution/.../screenshots'; npm run test:e2e
 import { expect, test } from '@playwright/test'
+import { googlePopup, someone } from './support'
 
 const DIR = process.env.EVIDENCE_DIR ?? ''
 const OWNER = { email: process.env.SEED_OWNER_EMAIL ?? '', password: process.env.SEED_OWNER_PASSWORD ?? '' }
@@ -93,11 +94,33 @@ for (const scheme of ['light', 'dark'] as const) {
     await popup.getByText('Add new account').click()
     await popup.getByLabel('Email').fill(`ev-${info.project.name}-${scheme}-${String(Date.now())}@gmail.test`)
     await popup.getByLabel('Display name').fill('Priya Sharma')
-    await popup.getByRole('button', { name: /Sign in with Google/ }).click()
+    // The window closes during the click; dispatch it rather than wait on a closing page (WebKit).
+    await popup.getByRole('button', { name: /Sign in with Google/ }).dispatchEvent('click')
     await expect(page.getByText('Is 98765 43210 your WhatsApp number?')).toBeVisible()
     await shot('3-confirm-number')
     await page.getByRole('button', { name: 'Yes, it’s mine' }).click()
     await expect(page.getByText('Your earlier bookings are in your account.')).toBeVisible()
     await shot('4-linked')
+  })
+  test(`ACC-005 profile screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ACC-005', 'EVIDENCE_STORY=ACC-005')
+    test.slow()
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/me')
+    await googlePopup(page, 'Continue with Google', someone(`ev5-${info.project.name}-${scheme}`))
+    await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
+    await shot('1-profile')
+    await page.getByLabel('Name').fill('')
+    await page.getByLabel('Phone (WhatsApp)').fill('12345')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('Enter your name.')).toBeVisible()
+    await shot('2-errors')
+    await page.getByLabel('Name').fill('Priya Reddy')
+    await page.getByLabel('Phone (WhatsApp)').fill('91234 56780')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('Saved.')).toBeVisible()
+    await shot('3-saved')
   })
 }

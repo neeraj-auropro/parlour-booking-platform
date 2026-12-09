@@ -7,7 +7,7 @@ import { useGoogleSignIn } from '../account/useGoogleSignIn'
 import { Button, TextField } from '../ui'
 import { CustomerStoreContext } from './customerStore'
 import { firebaseCustomerStore } from './firebaseCustomerStore'
-import { checkPhone } from './phone'
+import { checkName, checkPhone, formatPhone } from './phone'
 
 /**
  * Prototype `#book-details` (ACC-003): a visitor books with just a name and a mobile number. On
@@ -32,6 +32,25 @@ export default function BookDetails() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => auth.watch(setUser), [auth])
+  // A signed-in customer starts from her saved details — the same customers/{uid} the profile edits
+  // (ACC-005 AC-1). Only empty fields are filled.
+  const accountUid = user && !user.isAnonymous ? user.uid : null
+  useEffect(() => {
+    if (!accountUid) return
+    let live = true
+    void store
+      .loadDetails(accountUid)
+      .catch(() => null)
+      .then((saved) => {
+        if (!live || !saved) return
+        if (saved.name) setName((typed) => typed || (saved.name ?? ''))
+        // Not a guest number she has not confirmed (C-012).
+        if (saved.phone && saved.guest !== true) setPhone((typed) => typed || formatPhone(saved.phone ?? ''))
+      })
+    return () => {
+      live = false
+    }
+  }, [store, accountUid])
   // Linking keeps the same user, so the auth listener does not fire: use the result directly. The
   // name is filled only if the field is still empty when she comes back from the pop-up.
   const google = useGoogleSignIn(auth, store, (result) => {
@@ -44,11 +63,7 @@ export default function BookDetails() {
     e.preventDefault()
     const checked = checkPhone(phone)
     const next = {
-      name: !name.trim()
-        ? 'Enter your name.'
-        : name.trim().length > 60
-          ? 'Keep your name to 60 characters or fewer.'
-          : undefined,
+      name: checkName(name),
       phone: checked.ok ? undefined : checked.message,
     }
     setErrors(next)
