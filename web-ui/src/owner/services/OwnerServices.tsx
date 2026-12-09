@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
-import { Button, EmptyState, ErrorState, Select, Skeleton, TextField } from '../../ui'
+import { Button, EmptyState, ErrorState, Select, Skeleton, Switch, TextField } from '../../ui'
 import { firebaseServiceStore } from './firebaseServiceStore'
 import { ServiceStoreContext, type Menu } from './serviceStore'
 
@@ -127,9 +127,34 @@ export function OwnerServices() {
               ) : (
                 <ul aria-label={c.name} className="flex flex-col gap-2">
                   {items.map((s) => (
-                    <li key={s.id} className="rounded-card border border-line bg-surface px-4 py-3">
-                      <p className="font-semibold">{s.name}</p>
-                      <p className="text-small text-muted">{`${String(s.minutes)} min · ${rupees(s.price)}`}</p>
+                    <li
+                      key={s.id}
+                      className="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold">{s.name}</p>
+                        <p className="text-small text-muted">{`${String(s.minutes)} min · ${rupees(s.price)}`}</p>
+                        {!s.visible && (
+                          <p className="text-small font-semibold text-warning">Hidden from customers</p>
+                        )}
+                      </div>
+                      <Switch
+                        checked={s.visible}
+                        label={`${s.name} shown`}
+                        onChange={(visible) => {
+                          // Sent without waiting for the server (offline-safe); only a refusal is reported.
+                          setFailed('')
+                          setNotice(
+                            visible
+                              ? `${s.name} is shown to customers.`
+                              : `${s.name} is hidden from customers.`,
+                          )
+                          store.setVisible(s.id, visible).catch(() => {
+                            setNotice('')
+                            setFailed(`Couldn't change ${s.name}. Try again.`)
+                          })
+                        }}
+                      />
                     </li>
                   ))}
                 </ul>
