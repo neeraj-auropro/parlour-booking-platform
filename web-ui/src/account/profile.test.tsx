@@ -59,10 +59,12 @@ describe('customer profile', () => {
     expect(screen.getByTestId('profile-name')).toHaveTextContent('Priya Reddy')
     // …and the booking step shows the new details.
     await router.navigate('/book/details')
+    // The profile stays on screen until the lazy booking step has loaded: wait for that step first.
+    expect(await screen.findByRole('heading', { name: 'Your details' })).toBeInTheDocument()
     await waitFor(() => {
       expect(screen.getByLabelText('Name')).toHaveValue('Priya Reddy')
+      expect(screen.getByLabelText('Phone (WhatsApp)')).toHaveValue('91234 56780')
     })
-    expect(screen.getByLabelText('Phone (WhatsApp)')).toHaveValue('91234 56780')
   }, 20_000) // a long journey: edit, save, then the booking step
 
   it('AC-1: with nothing saved yet, her Google name is the starting point', async () => {
@@ -105,6 +107,21 @@ describe('customer profile', () => {
     store.loadDetails = vi.fn(() => Promise.resolve({ name: 'Priya', phone: '9876543210', guest: false }))
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByLabelText('Name')).toHaveValue('Priya')
+  })
+
+  it('V-1: a guest number she did not confirm is not offered as her account number', async () => {
+    setup('/me', { name: 'Priya', phone: '9876543210', guest: true })
+    expect(await screen.findByLabelText('Name')).toHaveValue('Priya')
+    expect(screen.getByLabelText('Phone (WhatsApp)')).toHaveValue('')
+  })
+
+  it('AC-1: “Saved.” goes away once she edits again', async () => {
+    setup('/me', { name: 'Priya', phone: '9876543210', guest: false })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Name'), 'x')
+    expect(screen.queryByText('Saved.')).not.toBeInTheDocument()
   })
 
   it('she can sign out from her profile; cached data is cleared', async () => {

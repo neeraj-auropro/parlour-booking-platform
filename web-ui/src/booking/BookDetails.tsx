@@ -44,7 +44,8 @@ export default function BookDetails() {
       .then((saved) => {
         if (!live || !saved) return
         if (saved.name) setName((typed) => typed || (saved.name ?? ''))
-        if (saved.phone) setPhone((typed) => typed || formatPhone(saved.phone ?? ''))
+        // Not a guest number she has not confirmed (C-012).
+        if (saved.phone && saved.guest !== true) setPhone((typed) => typed || formatPhone(saved.phone ?? ''))
       })
     return () => {
       live = false

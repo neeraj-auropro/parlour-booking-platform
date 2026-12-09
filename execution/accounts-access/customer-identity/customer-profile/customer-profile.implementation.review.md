@@ -87,3 +87,15 @@ user; users/{uid} writable by herself.
 - e2e: the emulator Google window's sign-in button is now clicked with `dispatchEvent` (the window closes
   mid-click on WebKit); AC-1 profile e2e marked `test.slow()`. Local WebKit/Windows still loses the
   emulator connection after some reloads (same as `owner-sign-in` AC-1); CI is the judge.
+
+## Review fixes (PR #87)
+| Finding | Fix | Proof |
+|---|---|---|
+| Should: a guest number she declined was pre-filled and one Save would claim it | Profile and Your details do not pre-fill a phone saved with `guest: true` | unit "V-1: a guest number she did not confirm is not offered as her account number"; mutation fails it |
+| Should: developer placeholder "Your profile arrives with ACC-005." still reachable above the confirm prompt | removed; while a confirmation is pending the Me tab shows "Welcome" and the prompt | ACC-004 unit asserts no placeholder |
+| Note: profile flashed before the confirm prompt | profile shown only once sign-in has finished (`!google.busy`) | code |
+| Note: "Saved." stayed after further edits | cleared on edit | unit "AC-1: “Saved.” goes away once she edits again" |
+| CI: AC-1 unit test raced the lazy booking step (old page still on screen) | waits for "Your details" first, then both fields | 3 repeated runs; prefill mutation fails it |
+
+Not changed (recorded): focus after save (status region announces; same as booking step); `user.name` in the
+load effect's dependencies (nothing changes it while she edits). C-017 and C-018 go to the person.

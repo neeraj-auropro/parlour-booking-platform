@@ -79,6 +79,7 @@ describe('sign in with Google', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
     expect(await screen.findByText('Is 98765 43210 your WhatsApp number?')).toBeInTheDocument()
+    expect(screen.queryByText(/arrives with/)).not.toBeInTheDocument() // no developer placeholder
     await user.click(screen.getByRole('button', { name: 'Yes, it’s mine' }))
     expect(store.saveDetails).toHaveBeenCalledWith('guest-1', {
       name: 'Priya',

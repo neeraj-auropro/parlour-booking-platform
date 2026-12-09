@@ -39,6 +39,7 @@ test("AC-1: she edits and saves her profile and the change shows everywhere her 
 test("V-1: a customer can never change her own role or another customer's profile", async ({
   page,
 }, info) => {
+  test.slow() // the emulator's Google window is slow on WebKit
   await page.goto('/me')
   await googlePopup(page, 'Continue with Google', someone(`v1-${info.project.name}`))
   await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()

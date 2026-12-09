@@ -31,7 +31,8 @@ export function Profile({ user, auth, store }: { user: AuthUser; auth: AuthBacke
         const start = saved?.name ?? user.name ?? ''
         setName(start)
         setShownName(start)
-        setPhone(saved?.phone ? formatPhone(saved.phone) : '')
+        // A number from guest details she has not confirmed is not offered as hers (C-012).
+        setPhone(saved?.phone && saved.guest !== true ? formatPhone(saved.phone) : '')
         setLoaded(true)
       },
       () => {
@@ -116,6 +117,7 @@ export function Profile({ user, auth, store }: { user: AuthUser; auth: AuthBacke
           error={errors.name}
           onChange={(e) => {
             setName(e.target.value)
+            setNotice('')
           }}
         />
         <TextField
@@ -127,6 +129,7 @@ export function Profile({ user, auth, store }: { user: AuthUser; auth: AuthBacke
           error={errors.phone}
           onChange={(e) => {
             setPhone(e.target.value)
+            setNotice('')
           }}
         />
         <p role="status" className={notice ? 'rounded-control bg-success-soft p-3 text-success' : 'sr-only'}>
