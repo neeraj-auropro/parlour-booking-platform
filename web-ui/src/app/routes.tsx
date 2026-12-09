@@ -6,7 +6,15 @@ import { NotFound } from './NotFound'
 import { Placeholder } from './Placeholder'
 
 const ownerPage =
-  (name: 'OwnerToday' | 'OwnerRequests' | 'OwnerCalendar' | 'OwnerSettings' | 'OwnerCategories') =>
+  (
+    name:
+      | 'OwnerToday'
+      | 'OwnerRequests'
+      | 'OwnerCalendar'
+      | 'OwnerSettings'
+      | 'OwnerCategories'
+      | 'OwnerServices',
+  ) =>
   async () => {
     const pages = await import('../owner/pages')
     return { Component: pages[name] }
@@ -47,6 +55,7 @@ export const routes: RouteObject[] = [
       { path: 'calendar', lazy: ownerPage('OwnerCalendar') },
       { path: 'settings', lazy: ownerPage('OwnerSettings') },
       { path: 'settings/categories', lazy: ownerPage('OwnerCategories') },
+      { path: 'settings/services', lazy: ownerPage('OwnerServices') },
       { path: '*', element: <NotFound /> },
     ],
   },

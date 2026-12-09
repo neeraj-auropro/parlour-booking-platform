@@ -21,7 +21,7 @@ export const settings = {
   rules: {
     windowDays: 14,
     minNoticeHours: 2,
-    slotStepMinutes: 30,
+    slotStepMinutes: 15, // placeholder (C-021): every sample duration is a multiple of it
     requestExpiryHours: 4,
     cancelCutoffHours: 3,
   },
@@ -39,7 +39,7 @@ export const categories = [
 
 export const services = [
   { id: 's1', categoryId: 'threading', name: 'Eyebrow threading', minutes: 15, price: 60, order: 1 },
-  { id: 's2', categoryId: 'threading', name: 'Upper lip', minutes: 10, price: 40, order: 2 },
+  { id: 's2', categoryId: 'threading', name: 'Upper lip', minutes: 15, price: 40, order: 2 },
   { id: 's3', categoryId: 'waxing', name: 'Full arms (honey wax)', minutes: 30, price: 350, order: 1 },
   { id: 's4', categoryId: 'waxing', name: 'Full legs (honey wax)', minutes: 45, price: 550, order: 2 },
   { id: 's5', categoryId: 'facial', name: 'Fruit facial', minutes: 60, price: 900, order: 1 },

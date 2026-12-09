@@ -49,7 +49,12 @@ describe('session cut-off rules', () => {
       await db
         .doc('users/owner')
         .set({ role: 'owner', sessionsValidAfter: Timestamp.fromMillis(cutoff * 1000) })
-      await db.doc('services/s1').set({ name: 'Threading' })
+      // A well-formed service (SET-002 validates services against the slot step and category).
+      await db.doc('settings/parlour').set({ rules: { slotStepMinutes: 15 } })
+      await db.doc('categories/threading').set({ name: 'Threading', order: 1 })
+      await db
+        .doc('services/s1')
+        .set({ name: 'Threading', categoryId: 'threading', price: 60, minutes: 15, order: 1, visible: true })
     })
     const oldPhone = env.authenticatedContext('owner', { auth_time: cutoff - 3600 }).firestore()
     const freshSignIn = env.authenticatedContext('owner', { auth_time: cutoff + 5 }).firestore()

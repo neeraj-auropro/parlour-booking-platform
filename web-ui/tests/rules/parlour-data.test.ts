@@ -32,10 +32,18 @@ const EVERYONE: Record<Identity, Outcome> = {
 
 let h: Harness
 
+// Well-formed documents per collection (categories SET-001, services SET-002 are validated).
+const VALID: Record<string, object> = {
+  settings: { name: 'seeded', rules: { slotStepMinutes: 15 } },
+  categories: { name: 'Seeded', order: 1 },
+  services: { name: 'Seeded', categoryId: 'threading', minutes: 15, price: 60, order: 1, visible: true },
+}
+const validFor = (path: string) => VALID[path.split('/')[0]] ?? { name: 'seeded', order: 1 }
+
 beforeAll(async () => {
   h = await rulesHarness('acc006-parlour')
   await h.seed(async (db) => {
-    for (const p of PARLOUR_DOCS) await db.doc(p).set({ name: 'seeded', order: 1 })
+    for (const p of PARLOUR_DOCS) await db.doc(p).set(validFor(p))
   })
 })
 
@@ -48,7 +56,7 @@ describe('parlour data rules', () => {
     for (const p of PARLOUR_DOCS) {
       // settings has one doc only (settings/parlour); a new doc in it is refused for everyone.
       const fresh = p.startsWith('settings/') ? p : `${p.split('/')[0]}/brand-new`
-      await h.expect((db) => db.doc(fresh).set({ name: 'x', order: 1 }), ONLY_OWNER)
+      await h.expect((db) => db.doc(fresh).set(validFor(p)), ONLY_OWNER)
       await h.expect((db) => db.doc(p).update({ name: 'changed' }), ONLY_OWNER)
       await h.expect((db) => db.doc(p).delete(), ONLY_OWNER)
     }

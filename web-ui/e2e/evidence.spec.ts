@@ -148,4 +148,22 @@ for (const scheme of ['light', 'dark'] as const) {
       await shot('5-laptop')
     }
   })
+  test(`SET-002 services screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'SET-002', 'EVIDENCE_STORY=SET-002')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/owner/settings/services')
+    await page.getByLabel('Email').fill(OWNER.email)
+    await page.getByLabel('Password').fill(OWNER.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('heading', { name: 'Services', level: 1 })).toBeVisible()
+    await shot('1-services')
+    await page.getByRole('button', { name: 'Add a service' }).click()
+    await page.getByLabel('Name').fill('Odd length')
+    await page.getByLabel('Duration (minutes)').fill('20')
+    await page.getByRole('button', { name: 'Save service' }).click()
+    await expect(page.getByText('Enter the price in rupees.')).toBeVisible()
+    await shot('2-errors')
+  })
 }
