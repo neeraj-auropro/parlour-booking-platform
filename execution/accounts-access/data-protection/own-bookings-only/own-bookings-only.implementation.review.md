@@ -1,6 +1,6 @@
 # Implementation review: ACC-007 Customers see only their own bookings
 **Status**: Done
-**Branch**: story/ACC-007-own-bookings-only  ·  **Issue**: #16  ·  **PR**: —
+**Branch**: story/ACC-007-own-bookings-only  ·  **Issue**: #16  ·  **PR**: #86
 
 ## Plan
 
@@ -74,3 +74,11 @@ slots writable by signed-in users; slots readable only when signed in; a sample 
 
 ## Deviations
 - None in scope. Note for BKG-003: the slots transaction must keep `hasOnly(['held'])` with numeric counts.
+
+## Review fixes (PR #86)
+- Independent review: approve, no must-fix. Should-fix 1 (slots shape contract for BKG-003) recorded as
+  **C-016** in the clarification index so BKG-003 sees it. Should-fix 2: the V-2 test proves "no client can
+  write slots" while writes are closed; the real shape check moves to BKG-003 with C-016.
+- **CI fix outside the story**: the fresh-clone CI job failed on ACC-002's unit test "AC-2: when another
+  device signs out everywhere…" — it asserted the listener before the effect ran on a cold run. Now waits
+  for it (`waitFor`); no product change.
