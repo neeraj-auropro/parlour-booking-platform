@@ -11,6 +11,7 @@ export interface SwitchProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
 export function Switch({ checked, label, onChange, className = '', ...rest }: SwitchProps) {
   return (
     <button
+      {...rest}
       type="button"
       role="switch"
       aria-checked={checked}
@@ -19,12 +20,11 @@ export function Switch({ checked, label, onChange, className = '', ...rest }: Sw
         onChange(!checked)
       }}
       className={`inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center rounded-round ${className}`.trim()}
-      {...rest}
     >
       <span
         aria-hidden="true"
         className={`flex w-tap items-center rounded-round p-1 transition-colors duration-[var(--motion)] ${
-          checked ? 'justify-end bg-success' : 'justify-start bg-line'
+          checked ? 'justify-end bg-success' : 'justify-start border border-muted bg-line'
         }`}
       >
         {/* Knob: page colour on green when on, text colour on grey when off — visible in both themes. */}

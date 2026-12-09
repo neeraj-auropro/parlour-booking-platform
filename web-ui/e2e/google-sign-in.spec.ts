@@ -91,8 +91,11 @@ test('AC-2: a Google account that already exists is not switched to silently —
   const popupOpened = page.waitForEvent('popup')
   await page.getByRole('button', { name: 'Continue with Google' }).click()
   const popup = await popupOpened
-  await popup.getByText(who.email).click() // the existing account in the emulator's chooser
-  await expect(page.getByText('This Google account is already set up.')).toBeVisible()
+  await popup.waitForLoadState()
+  // The existing account in the emulator's chooser. The window closes during the click, so dispatch it
+  // rather than wait on a closing page (flaky in CI otherwise).
+  await popup.getByText(who.email).dispatchEvent('click')
+  await expect(page.getByText('This Google account is already set up.')).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Stay as guest' }).click()
   expect((await storedUser(page))?.uid).toBe(guest?.uid) // still the same guest session
   await expect(page.getByRole('heading', { name: 'Rebook in two taps' })).toBeVisible()

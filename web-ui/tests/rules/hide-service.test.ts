@@ -40,4 +40,20 @@ describe('hide a service', () => {
     })
     await h.denied('owner', (db) => db.doc('services/s1').update({ visible: 'no' }))
   })
+
+  it('AC-1: showing or hiding always works — even if the slot step changed later or the category is gone (C-022)', async () => {
+    await h.seed(async (db) => {
+      await db.doc('settings/parlour').set({ rules: { slotStepMinutes: 30 } }) // step changed after s4 was added
+      await db
+        .doc('services/s4')
+        .set({ name: 'Full legs', categoryId: 'waxing', price: 550, minutes: 45, order: 2, visible: true }) // no such category
+    })
+    await h.allowed('owner', (db) => db.doc('services/s4').update({ visible: false }))
+    await h.allowed('owner', (db) => db.doc('services/s4').update({ visible: true }))
+    // Anything beyond the switch still has to be a valid service.
+    await h.denied('owner', (db) => db.doc('services/s4').update({ visible: false, price: 600 }))
+    await h.denied('customer', (db) => db.doc('services/s4').update({ visible: false }))
+    await h.denied('owner', (db) => db.doc('services/s4').update({ visible: 'no' }))
+    await h.seed((db) => db.doc('settings/parlour').set({ rules: { slotStepMinutes: 15 } }))
+  })
 })
