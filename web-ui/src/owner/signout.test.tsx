@@ -96,7 +96,10 @@ describe('owner sign-out', () => {
     const auth = signedInOwner()
     renderAt('/owner', auth)
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
-    expect(auth.watchSessionCutoff).toHaveBeenCalledWith('owner', expect.any(Function))
+    // The listener starts in an effect; on a slow (cold) run it can land just after the heading.
+    await waitFor(() => {
+      expect(auth.watchSessionCutoff).toHaveBeenCalledWith('owner', expect.any(Function))
+    })
     auth.revokeSessions()
     expect(await screen.findByText('You were signed out on all devices.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
