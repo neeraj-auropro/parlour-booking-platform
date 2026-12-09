@@ -8,6 +8,14 @@ import { CustomerStoreContext, type CustomerStore } from '../booking/customerSto
 import { axeViolations } from '../test/axe'
 import { fakeAuth, type FakeAuth } from '../test/fakeAuth'
 
+function setupExisting(path: string) {
+  const r = setup(path, { guest: true, saved: { name: 'Priya', phone: '9876543210', guest: true } })
+  r.auth.signInWithGoogle = vi.fn(() =>
+    Promise.reject(Object.assign(new Error('exists'), { code: 'auth/credential-already-in-use' })),
+  )
+  return r
+}
+
 function setup(
   path: string,
   opts: { guest?: boolean; saved?: Awaited<ReturnType<CustomerStore['loadDetails']>> } = {},
@@ -78,6 +86,7 @@ describe('sign in with Google', () => {
       guest: false,
     })
     expect(await screen.findByText('Your earlier bookings are in your account.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Me' })).toBeInTheDocument() // the screen knows she is signed in
     // Same account: the guest session was upgraded, not replaced.
     expect(auth.signInWithGoogle).toHaveBeenCalledTimes(1)
   })
@@ -101,6 +110,68 @@ describe('sign in with Google', () => {
     expect(auth.signInWithGoogle).toHaveBeenCalledTimes(1)
     expect(screen.queryByText(/your WhatsApp number\?/)).not.toBeInTheDocument()
     expect(store.saveDetails).not.toHaveBeenCalled()
+  })
+
+  it('AC-2: if her Google account already exists, she is warned that this phone’s guest bookings will not move, and can stay as a guest', async () => {
+    const { auth } = setupExisting('/me')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    expect(await screen.findByText(/This Google account is already set up/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Stay as guest' }))
+    expect(auth.continueWithExistingGoogle).not.toHaveBeenCalled()
+    expect(screen.queryByText(/This Google account is already set up/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Rebook in two taps' })).toBeInTheDocument()
+  })
+
+  it('AC-2: choosing Sign in anyway switches to her existing Google account without linking anything', async () => {
+    const { auth, store } = setupExisting('/me')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    await user.click(await screen.findByRole('button', { name: 'Sign in anyway' }))
+    expect(auth.continueWithExistingGoogle).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Signed in as Priya Sharma')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Me' })).toBeInTheDocument()
+    expect(screen.queryByText(/your WhatsApp number\?/)).not.toBeInTheDocument()
+    expect(store.saveDetails).not.toHaveBeenCalled()
+  })
+
+  it('AC-1: after linking on Your details she is saved as an account (guest: false) and the Google button goes away', async () => {
+    const { store } = setup('/book/details', { guest: true })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Or sign in with Google' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Or sign in with Google' })).not.toBeInTheDocument()
+    })
+    await user.type(screen.getByLabelText('Phone (WhatsApp)'), '98765 43210')
+    await user.click(screen.getByRole('button', { name: 'Review booking' }))
+    await waitFor(() => {
+      expect(store.saveDetails).toHaveBeenCalledWith('guest-1', {
+        name: 'Priya Sharma',
+        phone: '9876543210',
+        guest: false,
+      })
+    })
+  })
+
+  it('AC-2: the confirm-number question takes focus so a screen reader reads it, and has no accessibility violations', async () => {
+    setup('/me', { guest: true, saved: { name: 'Priya', phone: '9876543210', guest: true } })
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    const question = await screen.findByText('Is 98765 43210 your WhatsApp number?')
+    expect(question).toHaveFocus()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+  })
+
+  it('a Google email already used with a password gets its own message, not a connection error', async () => {
+    const { auth } = setup('/me')
+    auth.signInWithGoogle = vi.fn(() =>
+      Promise.reject(
+        Object.assign(new Error('x'), { code: 'auth/account-exists-with-different-credential' }),
+      ),
+    )
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This email already signs in with a password, so Google sign-in can’t be used for it.',
+    )
   })
 
   it('V-1: closing the Google pop-up returns to the same step without losing what she entered', async () => {

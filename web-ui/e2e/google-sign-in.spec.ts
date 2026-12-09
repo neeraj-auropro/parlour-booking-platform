@@ -102,9 +102,39 @@ test('AC-2: a guest who signs in on the same phone and confirms her number keeps
   expect(customer.fields.guest.booleanValue).toBe(false)
 })
 
+test('AC-2: a Google account that already exists is not switched to silently — she is warned and can stay a guest', async ({
+  browser,
+}, info) => {
+  const who = someone(`existing-${info.project.name}`)
+  // The account is first set up somewhere else (another phone).
+  const elsewhere = await (await browser.newContext()).newPage()
+  await elsewhere.goto('/me')
+  await googlePopup(elsewhere, 'Continue with Google', who)
+  await expect(elsewhere.getByText('Signed in as Priya Sharma')).toBeVisible()
+
+  // On this phone she books as a guest, then tries the same Google account.
+  const page = await (await browser.newContext()).newPage()
+  await page.goto('/book/details')
+  await page.getByLabel('Name').fill('Priya')
+  await page.getByLabel('Phone (WhatsApp)').fill('98765 43210')
+  await page.getByRole('button', { name: 'Review booking' }).click()
+  await expect(page.getByRole('heading', { name: 'Review & request' })).toBeVisible()
+  const guest = await storedUser(page)
+  await page.goto('/me')
+  const popupOpened = page.waitForEvent('popup')
+  await page.getByRole('button', { name: 'Continue with Google' }).click()
+  const popup = await popupOpened
+  await popup.getByText(who.email).click() // the existing account in the emulator's chooser
+  await expect(page.getByText('This Google account is already set up.')).toBeVisible()
+  await page.getByRole('button', { name: 'Stay as guest' }).click()
+  expect((await storedUser(page))?.uid).toBe(guest?.uid) // still the same guest session
+  await expect(page.getByRole('heading', { name: 'Rebook in two taps' })).toBeVisible()
+})
+
 test('V-1: closing the Google pop-up returns to the same step without losing what she entered', async ({
   page,
 }) => {
+  test.slow() // Firebase notices a closed pop-up only after a delay (several seconds on WebKit)
   await page.goto('/book/details')
   await page.getByLabel('Name').fill('Sneha')
   await page.getByLabel('Phone (WhatsApp)').fill('98765 43210')

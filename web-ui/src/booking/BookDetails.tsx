@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useState, type SubmitEvent } from 'reac
 import { Link, useNavigate } from 'react-router'
 import { AuthBackendContext, type AuthUser } from '../auth/backend'
 import { firebaseBackend } from '../auth/firebaseBackend'
-import { ConfirmNumber, SignInNotice } from '../account/google'
+import { ConfirmNumber, ExistingAccount, SignInNotice } from '../account/google'
 import { useGoogleSignIn } from '../account/useGoogleSignIn'
 import { Button, TextField } from '../ui'
 import { CustomerStoreContext } from './customerStore'
@@ -32,15 +32,13 @@ export default function BookDetails() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => auth.watch(setUser), [auth])
-  const google = useGoogleSignIn(auth, store)
-
-  async function continueWithGoogle() {
-    const result = await google.start()
-    if (!result) return
-    // Linking keeps the same user, so the auth listener may not fire: use the result directly.
+  // Linking keeps the same user, so the auth listener does not fire: use the result directly. The
+  // name is filled only if the field is still empty when she comes back from the pop-up.
+  const google = useGoogleSignIn(auth, store, (result) => {
     setUser(result.user)
-    if (!name.trim() && result.displayName) setName(result.displayName.slice(0, 60))
-  }
+    const googleName = result.displayName
+    if (googleName) setName((typed) => (typed.trim() ? typed : googleName.slice(0, 60)))
+  })
 
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -122,6 +120,7 @@ export default function BookDetails() {
         </p>
       )}
       <SignInNotice google={google} />
+      <ExistingAccount google={google} />
       <ConfirmNumber
         google={google}
         onConfirmed={(confirmed) => {
@@ -129,7 +128,7 @@ export default function BookDetails() {
         }}
       />
       {!user || user.isAnonymous ? (
-        <Button variant="secondary" block loading={google.busy} onClick={() => void continueWithGoogle()}>
+        <Button variant="secondary" block loading={google.busy} onClick={() => void google.start()}>
           Or sign in with Google
         </Button>
       ) : null}

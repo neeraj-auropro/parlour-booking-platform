@@ -97,3 +97,18 @@ sign-in; bookings readable by any signed-in user; `guest` flag unchecked in the 
 - **ACC-002 e2e V-1** marked `test.slow()`: on WebKit/Windows the Back step pushed it past 30 s (page state
   was correct).
 - Local only: `owner-sign-in` AC-1 on iPhone still fails on this Windows machine, as on `dev`; passes in CI.
+
+## Review fixes (PR #85)
+| Finding | Fix | Proof |
+|---|---|---|
+| Must: an existing Google account was switched to silently, leaving this phone's guest bookings out of view | `signInWithGoogle` no longer switches; on `auth/credential-already-in-use` she sees "This Google account is already set up. Bookings you made as a guest on this phone won’t show in it — the parlour still has them." with **Sign in anyway** / **Stay as guest** (`continueWithExistingGoogle`). Wording/behaviour raised as **C-014** | unit "AC-2: if her Google account already exists, she is warned…", "AC-2: choosing Sign in anyway…"; e2e "AC-2: a Google account that already exists is not switched to silently…" (real emulator, guest uid unchanged); mutation (switch silently) fails 2 tests |
+| Should: "listener does not fire on link" untested | fake now behaves like Firebase (no listener event on link); pages update from the sign-in result | unit "AC-1: after linking on Your details she is saved as an account (guest: false)…"; Me heading assertion; mutations removing either `setUser` fail |
+| Should: confirm step not announced | the question (and the existing-account warning) take focus; axe run on the confirm state | unit "AC-2: the confirm-number question takes focus…"; mutation fails |
+| Should: iOS installed app (pop-ups) unverified | raised as **C-015** (needs Hosting + `authDomain` and a real-device check; deploy is pending the person's Firebase project, C-009) | — |
+| Note: password-account email showed "check your connection" | own message for `auth/account-exists-with-different-credential` | unit; mutation fails |
+| Note: name typed during the pop-up | name fill uses the field's current value | code |
+| Note: "Not my number" | not a gate: on the same phone the bookings are already hers (same uid); "No" only skips saving the number as confirmed | recorded |
+| Note: §7 lists rules tests for AC-1/V-1 | no rule applies to them (UI only); recorded as a deviation | — |
+
+Re-run: `npm run check` 84 tests; e2e 25 passed (Google spec 10/10). Google V-1 e2e marked `test.slow()`
+(Firebase detects a closed pop-up after several seconds on WebKit; page state was correct).

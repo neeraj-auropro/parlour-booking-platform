@@ -7,7 +7,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
-  type UserCredential,
+  type User,
 } from 'firebase/auth'
 import type { FirebaseError } from 'firebase/app'
 import {
@@ -29,6 +29,14 @@ import type { AuthBackend } from './backend'
  */
 export function firebaseBackend(): AuthBackend {
   const { auth, db } = getFirebase()
+  // The Google credential from a link attempt whose account already exists (ACC-004).
+  let pendingGoogle: ReturnType<typeof GoogleAuthProvider.credentialFromError> = null
+  const toResult = (u: User, linked: boolean) => {
+    // Linking does not copy the Google name onto the account; read it from the Google profile.
+    const name =
+      u.displayName ?? u.providerData.find((p) => p.providerId === 'google.com')?.displayName ?? null
+    return { user: { uid: u.uid, email: u.email, isAnonymous: false, name }, displayName: name, linked }
+  }
   return {
     watch: (cb) =>
       onAuthStateChanged(auth, (u) => {
@@ -45,36 +53,27 @@ export function firebaseBackend(): AuthBackend {
     async signInWithGoogle() {
       const provider = new GoogleAuthProvider()
       const current = auth.currentUser
-      let cred: UserCredential
-      let linked = false
-      if (current?.isAnonymous) {
-        try {
-          cred = await linkWithPopup(current, provider)
-          linked = true
-        } catch (e) {
-          // That Google account already exists (e.g. she signed in on another phone): sign in to it.
-          // Her guest bookings on this phone are not moved — never linked by phone number (C-012).
-          const credential =
-            (e as FirebaseError).code === 'auth/credential-already-in-use'
-              ? GoogleAuthProvider.credentialFromError(e as FirebaseError)
-              : null
-          if (!credential) throw e
-          cred = await signInWithCredential(auth, credential)
-        }
-      } else {
-        cred = await signInWithPopup(auth, provider)
+      pendingGoogle = null
+      if (!current?.isAnonymous) return toResult((await signInWithPopup(auth, provider)).user, false)
+      try {
+        const cred = await linkWithPopup(current, provider)
+        // A fresh token so the rules see the Google sign-in (guest: false) straight away.
+        await cred.user.getIdToken(true)
+        return toResult(cred.user, true)
+      } catch (e) {
+        // That Google account already exists (e.g. set up on another phone). Switching would leave this
+        // phone's guest bookings behind, so nothing changes until she chooses (C-014).
+        if ((e as FirebaseError).code === 'auth/credential-already-in-use')
+          pendingGoogle = GoogleAuthProvider.credentialFromError(e as FirebaseError)
+        throw e
       }
-      // A fresh token so the rules see the Google sign-in (guest: false) straight away.
-      if (linked) await cred.user.getIdToken(true)
-      const u = cred.user
-      // Linking does not copy the Google name onto the account; read it from the Google profile.
-      const name =
-        u.displayName ?? u.providerData.find((p) => p.providerId === 'google.com')?.displayName ?? null
-      return {
-        user: { uid: u.uid, email: u.email, isAnonymous: false, name },
-        displayName: name,
-        linked,
-      }
+    },
+    async continueWithExistingGoogle() {
+      if (!pendingGoogle)
+        throw Object.assign(new Error('No Google sign-in to continue'), { code: 'auth/internal-error' })
+      const cred = await signInWithCredential(auth, pendingGoogle)
+      pendingGoogle = null
+      return toResult(cred.user, false)
     },
     async role(uid) {
       const snap = await getDoc(doc(db, 'users', uid))

@@ -28,10 +28,13 @@ export interface AuthBackend {
   signInGuest: () => Promise<AuthUser>
   /**
    * ACC-004: Google pop-up. A guest session on this phone is upgraded in place (same uid, so her guest
-   * bookings stay hers — C-012); if that Google account already exists she is signed in to it instead.
+   * bookings stay hers — C-012). If that Google account already exists it rejects with
+   * `auth/credential-already-in-use` and changes nothing: she decides (continueWithExistingGoogle).
    * Rejects with a Firebase `code` (e.g. auth/popup-closed-by-user).
    */
   signInWithGoogle: () => Promise<GoogleSignIn>
+  /** ACC-004: after `auth/credential-already-in-use`, she chose "Sign in anyway" — leaves the guest session. */
+  continueWithExistingGoogle: () => Promise<GoogleSignIn>
   /** The `role` field of users/{uid}, or null if there is none. */
   role: (uid: string) => Promise<string | null>
   /** ACC-002: moves users/{uid}.sessionsValidAfter to the server time, ending every owner session. */

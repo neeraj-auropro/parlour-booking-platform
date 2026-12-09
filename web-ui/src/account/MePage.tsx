@@ -5,7 +5,7 @@ import { firebaseBackend } from '../auth/firebaseBackend'
 import { CustomerStoreContext } from '../booking/customerStore'
 import { firebaseCustomerStore } from '../booking/firebaseCustomerStore'
 import { Button, Skeleton } from '../ui'
-import { ConfirmNumber, SignInNotice } from './google'
+import { ConfirmNumber, ExistingAccount, SignInNotice } from './google'
 import { useGoogleSignIn } from './useGoogleSignIn'
 
 /**
@@ -20,7 +20,9 @@ export default function MePage() {
   const store = useMemo(() => injectedStore ?? firebaseCustomerStore(), [injectedStore])
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
   useEffect(() => auth.watch(setUser), [auth])
-  const google = useGoogleSignIn(auth, store)
+  const google = useGoogleSignIn(auth, store, (r) => {
+    setUser(r.user)
+  })
 
   if (user === undefined) return <Skeleton label="Loading" />
 
@@ -42,9 +44,7 @@ export default function MePage() {
             block
             loading={google.busy}
             onClick={() => {
-              void google.start().then((r) => {
-                if (r) setUser(r.user)
-              })
+              void google.start()
             }}
           >
             Continue with Google
@@ -58,6 +58,7 @@ export default function MePage() {
         </div>
       )}
       <SignInNotice google={google} />
+      <ExistingAccount google={google} />
       <ConfirmNumber google={google} />
     </section>
   )
