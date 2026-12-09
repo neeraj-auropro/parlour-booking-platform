@@ -18,7 +18,8 @@ export function OwnerServices() {
   const [attempt, setAttempt] = useState(0)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Service | null>(null)
-  const [returnTo, setReturnTo] = useState('')
+  // Where focus goes once the list shows the change: a service id, '' for Add a service, null when done.
+  const pendingFocus = useRef<string | null>(null)
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [notice, setNotice] = useState('')
@@ -36,16 +37,19 @@ export function OwnerServices() {
     [store, attempt],
   )
 
-  // After saving or cancelling, focus goes back to the button she came from (Edit NAME, or Add a service).
+  // After saving or cancelling, focus goes back to the button she came from: that service's Edit, found
+  // by id (a rename or a duplicate name cannot mislead it), or Add a service. Re-tried as the live list
+  // updates, because the saved change can arrive in a later snapshot; done once it lands.
   useEffect(() => {
-    if (!returnFocus) return
-    const back = returnTo
-      ? [...document.querySelectorAll<HTMLElement>('button')].find(
-          (b) => b.getAttribute('aria-label') === returnTo,
-        )
-      : null
-    ;(back ?? addButton.current?.querySelector('button'))?.focus()
-  }, [returnFocus, returnTo])
+    const target = pendingFocus.current
+    if (target === null) return
+    const back = target
+      ? document.querySelector<HTMLElement>(`[data-edit-service="${CSS.escape(target)}"]`)
+      : addButton.current?.querySelector('button')
+    if (!back) return
+    back.focus()
+    pendingFocus.current = null
+  }, [returnFocus, menu])
 
   // After a failed save, take her to the first field with a problem (it may be off-screen on a phone).
   useEffect(() => {
@@ -90,27 +94,35 @@ export function OwnerServices() {
     }
     // Sent without waiting for the server: offline it is queued and the live list shows it at once.
     // Only a refusal is reported.
-    const write = editing
-      ? store.update(editing.id, {
-          ...details,
-          order: editing.categoryId === details.categoryId ? editing.order : nextOrder,
-          visible: editing.visible,
-        })
+    // Editing sends only what the form owns; `visible` (the switch) and `order` stay as they are now in the
+    // live list, so a change made while the form was open is never undone.
+    const live = editing ? services.find((s) => s.id === editing.id) : undefined
+    if (editing && !live) {
+      setNotice('')
+      setFailed(`${editing.name} no longer exists.`)
+      closeForm('')
+      return
+    }
+    const write = live
+      ? store.update(
+          live.id,
+          live.categoryId === details.categoryId ? details : { ...details, order: nextOrder },
+        )
       : store.add({ ...details, order: nextOrder, visible: true })
     write.catch(() => {
       setNotice('')
       setFailed(`Couldn't save ${name}. Try again.`)
     })
-    setNotice(editing ? `Saved ${name}.` : `Added ${name}.`)
-    closeForm(editing ? `Edit ${name}` : '')
+    setNotice(live ? `Saved ${name}.` : `Added ${name}.`)
+    closeForm(live ? live.id : '')
   }
 
-  function closeForm(focusLabel: string) {
+  function closeForm(focusTarget: string) {
     setForm(EMPTY)
     setErrors({})
     setAdding(false)
     setEditing(null)
-    setReturnTo(focusLabel)
+    pendingFocus.current = focusTarget
     setReturnFocus((n) => n + 1)
   }
 
@@ -170,6 +182,7 @@ export function OwnerServices() {
                       <Button
                         variant="ghost"
                         aria-label={`Edit ${s.name}`}
+                        data-edit-service={s.id}
                         onClick={() => {
                           startEdit(s)
                         }}
@@ -204,6 +217,7 @@ export function OwnerServices() {
       {adding || editing ? (
         <form
           ref={formRef}
+          key={editing?.id ?? 'new'}
           onSubmit={save}
           noValidate
           aria-label={editing ? `Edit ${editing.name}` : 'New service'}
@@ -257,7 +271,7 @@ export function OwnerServices() {
             variant="ghost"
             block
             onClick={() => {
-              closeForm(editing ? `Edit ${editing.name}` : '')
+              closeForm(editing ? editing.id : '')
             }}
           >
             Cancel

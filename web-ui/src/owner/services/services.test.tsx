@@ -36,8 +36,8 @@ function memoryStore(slotStep = 15) {
         listener = undefined
       }
     }),
-    update: vi.fn((id: string, changes: NewService) => {
-      menu.services = menu.services.map((s) => (s.id === id ? { ...changes, id } : s))
+    update: vi.fn((id: string, changes: Partial<NewService>) => {
+      menu.services = menu.services.map((s) => (s.id === id ? { ...s, ...changes } : s))
       listener?.({ ...menu })
       return Promise.resolve()
     }),
@@ -213,13 +213,12 @@ describe('add a service', () => {
     await user.clear(screen.getByLabelText('Price (₹)'))
     await user.type(screen.getByLabelText('Price (₹)'), '80')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    // Only the fields the form owns — never `visible` or `order` from when the form was opened.
     expect(store.update).toHaveBeenCalledWith('s1', {
       name: 'Eyebrow threading',
       categoryId: 'threading',
       price: 80,
       minutes: 15,
-      order: 1,
-      visible: true,
     })
     expect(store.add).not.toHaveBeenCalled()
     expect(await screen.findByText('Saved Eyebrow threading.')).toBeInTheDocument()
@@ -246,6 +245,39 @@ describe('add a service', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(screen.getByText('Durations go in steps of 30 minutes (30, 60, 90…).')).toBeInTheDocument()
     expect(store.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('AC-1: hiding a service while its edit form is open is not undone by saving', async () => {
+    const store = setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit Eyebrow threading' }))
+    expect(screen.getByLabelText('Name')).toHaveFocus()
+    await user.click(screen.getByRole('switch', { name: 'Eyebrow threading shown' }))
+    await user.clear(screen.getByLabelText('Price (₹)'))
+    await user.type(screen.getByLabelText('Price (₹)'), '80')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(store.update).toHaveBeenCalledWith('s1', expect.not.objectContaining({ visible: true }))
+    await waitFor(() => {
+      expect(screen.getByRole('switch', { name: 'Eyebrow threading shown' })).toHaveAttribute(
+        'aria-checked',
+        'false',
+      )
+    })
+  })
+
+  it('AC-1: renaming returns focus to that service, and switching to another edit moves focus into the form', async () => {
+    setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Add a service' }))
+    await user.click(screen.getByRole('button', { name: 'Edit Eyebrow threading' }))
+    expect(screen.getByLabelText('Name')).toHaveFocus()
+    expect(screen.getByLabelText('Name')).toHaveValue('Eyebrow threading')
+    await user.clear(screen.getByLabelText('Name'))
+    await user.type(screen.getByLabelText('Name'), 'Eyebrows')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Edit Eyebrows' })).toHaveFocus()
+    })
   })
 
   it('Settings links to Services', async () => {

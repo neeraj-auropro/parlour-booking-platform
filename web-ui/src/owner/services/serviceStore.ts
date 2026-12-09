@@ -27,7 +27,7 @@ export interface ServiceStore {
   watch: (cb: (menu: Menu) => void, onError: () => void) => () => void
   add: (service: NewService) => Promise<void>
   /** SET-003: replace a service's details (writes only services/{id}; bookings keep their own price). */
-  update: (id: string, service: NewService) => Promise<void>
+  update: (id: string, changes: Partial<NewService>) => Promise<void>
   /** SET-004: show or hide a service on the customer menu. */
   setVisible: (id: string, visible: boolean) => Promise<void>
 }

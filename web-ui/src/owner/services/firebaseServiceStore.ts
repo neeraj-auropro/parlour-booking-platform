@@ -63,8 +63,8 @@ export function firebaseServiceStore(): ServiceStore {
     async add(service) {
       await addDoc(collection(db, 'services'), service)
     },
-    async update(id, service) {
-      await updateDoc(doc(db, 'services', id), { ...service })
+    async update(id, changes) {
+      await updateDoc(doc(db, 'services', id), { ...changes })
     },
     async setVisible(id, visible) {
       await updateDoc(doc(db, 'services', id), { visible })

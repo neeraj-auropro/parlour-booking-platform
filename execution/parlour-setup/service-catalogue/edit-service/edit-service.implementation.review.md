@@ -1,6 +1,6 @@
 # Implementation review: SET-003 Edit a service
 **Status**: Done
-**Branch**: story/SET-003-edit-service  ·  **Issue**: #19  ·  **PR**: —
+**Branch**: story/SET-003-edit-service  ·  **Issue**: #19  ·  **PR**: #91
 
 ## Plan
 
@@ -51,3 +51,13 @@ UI) and "edit adds a new service" fail tests.
 - **C-024**: "new bookings use the new price, existing keep theirs" relies on BKG-003 storing a price snapshot
   on each booking (architecture: "price snapshot"); proved here at the data level.
 - Polish: the edit form opens below the list (focus moves into it, so the phone scrolls to it).
+
+## Review fixes (PR #91)
+| Finding | Fix | Proof |
+|---|---|---|
+| Must: saving an edit could undo a show/hide change (wrote `visible`/`order` from when the form opened) | edit sends only the form's fields (name, category, price, minutes; `order` only when the category changes), read against the live list | unit "AC-1: hiding a service while its edit form is open is not undone by saving"; AC-1 unit asserts the partial update |
+| Should: focus found by label could miss after a rename or duplicates | focus returns by service id (`data-edit-service`), retried as the live list updates, then cleared | unit "AC-1: renaming returns focus to that service…" |
+| Should: form did not take focus when switching Add → Edit or Edit A → Edit B | `key` on the form, so the Name field takes focus each time | same unit test |
+| Should: service deleted elsewhere while editing | save finds no live service → form closes, "NAME no longer exists." | code |
+| Should: V-1 had no e2e | e2e "V-1: changing a service never rewrites the price stored on bookings" (seeded booking keeps ₹1200 after two price edits) | e2e 12/12 (services, hide, edit) |
+| Note: story mentions "description" but services have none | raised as **C-025** | — |
