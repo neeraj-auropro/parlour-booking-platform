@@ -100,23 +100,24 @@ service cloud.firestore {
       let s = exists(p) ? get(p).data.get('rules', {}).get('slotStepMinutes', 15) : 15;
       return s is int && s > 0 ? s : 15;
     }
-    function validService(d) {
+    // checkStep: SET-003 checks the duration against the slot step only when it changes (C-022).
+    function validService(d, checkStep) {
       return d.keys().hasOnly(['name', 'categoryId', 'price', 'minutes', 'order', 'visible'])
         && d.keys().hasAll(['name', 'categoryId', 'price', 'minutes', 'order', 'visible'])
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 60
         && d.categoryId is string && exists(/databases/$(database)/documents/categories/$(d.categoryId))
         && d.price is int && d.price >= 1 && d.price <= 100000
-        && d.minutes is int && d.minutes >= 1 && d.minutes <= 720 && d.minutes % slotStep() == 0
+        && d.minutes is int && d.minutes >= 1 && d.minutes <= 720 && (!checkStep || d.minutes % slotStep() == 0)
         && d.order is int && d.order >= 0
         && d.visible is bool;
     }
     match /services/{id} {
       allow read: if true;
-      allow create: if isOwner() && validService(request.resource.data);
+      allow create: if isOwner() && validService(request.resource.data, true);
       // SET-004: the show/hide switch changes only `visible`, so it always works — even for a service that
       // no longer fits a changed slot step or whose category is gone (C-022). Other edits are checked in full.
       allow update: if isOwner()
-        && (validService(request.resource.data)
+        && (validService(request.resource.data, request.resource.data.get('minutes', 0) != resource.data.get('minutes', 0))
             || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visible'])
                 && request.resource.data.visible is bool));
       allow delete: if isOwner();

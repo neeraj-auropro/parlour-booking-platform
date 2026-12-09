@@ -36,6 +36,11 @@ function memoryStore(slotStep = 15) {
         listener = undefined
       }
     }),
+    update: vi.fn((id: string, changes: Partial<NewService>) => {
+      menu.services = menu.services.map((s) => (s.id === id ? { ...s, ...changes } : s))
+      listener?.({ ...menu })
+      return Promise.resolve()
+    }),
     setVisible: vi.fn((id: string, visible: boolean) => {
       menu.services = menu.services.map((s) => (s.id === id ? { ...s, visible } : s))
       listener?.({ ...menu })
@@ -196,6 +201,83 @@ describe('add a service', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't change Eyebrow threading. Try again.",
     )
+  })
+
+  it('AC-1: the owner changes a price; new bookings use it and existing bookings keep theirs', async () => {
+    const store = setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit Eyebrow threading' }))
+    expect(screen.getByLabelText('Name')).toHaveValue('Eyebrow threading')
+    expect(screen.getByLabelText('Category')).toHaveValue('threading')
+    expect(screen.getByLabelText('Duration (minutes)')).toHaveValue('15')
+    await user.clear(screen.getByLabelText('Price (₹)'))
+    await user.type(screen.getByLabelText('Price (₹)'), '80')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    // Only the fields the form owns — never `visible` or `order` from when the form was opened.
+    expect(store.update).toHaveBeenCalledWith('s1', {
+      name: 'Eyebrow threading',
+      categoryId: 'threading',
+      price: 80,
+      minutes: 15,
+    })
+    expect(store.add).not.toHaveBeenCalled()
+    expect(await screen.findByText('Saved Eyebrow threading.')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('list', { name: 'Threading' })).getByText('15 min · ₹80'),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Edit Eyebrow threading' })).toHaveFocus()
+    })
+  })
+
+  it('AC-1: an older service still saves after the slot step changed, as long as its duration is not changed (C-022)', async () => {
+    const store = setup(memoryStore(30)) // step is now 30; Eyebrow threading is 15 minutes
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit Eyebrow threading' }))
+    await user.clear(screen.getByLabelText('Price (₹)'))
+    await user.type(screen.getByLabelText('Price (₹)'), '70')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(store.update).toHaveBeenCalled()
+    // …but a changed duration must fit the new step.
+    await user.click(screen.getByRole('button', { name: 'Edit Eyebrow threading' }))
+    await user.clear(screen.getByLabelText('Duration (minutes)'))
+    await user.type(screen.getByLabelText('Duration (minutes)'), '45')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(screen.getByText('Durations go in steps of 30 minutes (30, 60, 90…).')).toBeInTheDocument()
+    expect(store.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('AC-1: hiding a service while its edit form is open is not undone by saving', async () => {
+    const store = setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit Eyebrow threading' }))
+    expect(screen.getByLabelText('Name')).toHaveFocus()
+    await user.click(screen.getByRole('switch', { name: 'Eyebrow threading shown' }))
+    await user.clear(screen.getByLabelText('Price (₹)'))
+    await user.type(screen.getByLabelText('Price (₹)'), '80')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(store.update).toHaveBeenCalledWith('s1', expect.not.objectContaining({ visible: true }))
+    await waitFor(() => {
+      expect(screen.getByRole('switch', { name: 'Eyebrow threading shown' })).toHaveAttribute(
+        'aria-checked',
+        'false',
+      )
+    })
+  })
+
+  it('AC-1: renaming returns focus to that service, and switching to another edit moves focus into the form', async () => {
+    setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Add a service' }))
+    await user.click(screen.getByRole('button', { name: 'Edit Eyebrow threading' }))
+    expect(screen.getByLabelText('Name')).toHaveFocus()
+    expect(screen.getByLabelText('Name')).toHaveValue('Eyebrow threading')
+    await user.clear(screen.getByLabelText('Name'))
+    await user.type(screen.getByLabelText('Name'), 'Eyebrows')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Edit Eyebrows' })).toHaveFocus()
+    })
   })
 
   it('Settings links to Services', async () => {

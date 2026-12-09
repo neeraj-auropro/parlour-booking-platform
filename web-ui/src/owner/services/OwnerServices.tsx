@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } fr
 import { Link } from 'react-router'
 import { Button, EmptyState, ErrorState, Select, Skeleton, Switch, TextField } from '../../ui'
 import { firebaseServiceStore } from './firebaseServiceStore'
-import { ServiceStoreContext, type Menu } from './serviceStore'
+import { ServiceStoreContext, type Menu, type Service } from './serviceStore'
 
 import { checkService, EMPTY, rupees, type Field } from './checkService'
 
@@ -17,6 +17,9 @@ export function OwnerServices() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<Service | null>(null)
+  // Where focus goes once the list shows the change: a service id, '' for Add a service, null when done.
+  const pendingFocus = useRef<string | null>(null)
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [notice, setNotice] = useState('')
@@ -34,9 +37,19 @@ export function OwnerServices() {
     [store, attempt],
   )
 
+  // After saving or cancelling, focus goes back to the button she came from: that service's Edit, found
+  // by id (a rename or a duplicate name cannot mislead it), or Add a service. Re-tried as the live list
+  // updates, because the saved change can arrive in a later snapshot; done once it lands.
   useEffect(() => {
-    if (returnFocus) addButton.current?.querySelector('button')?.focus()
-  }, [returnFocus])
+    const target = pendingFocus.current
+    if (target === null) return
+    const back = target
+      ? document.querySelector<HTMLElement>(`[data-edit-service="${CSS.escape(target)}"]`)
+      : addButton.current?.querySelector('button')
+    if (!back) return
+    back.focus()
+    pendingFocus.current = null
+  }, [returnFocus, menu])
 
   // After a failed save, take her to the first field with a problem (it may be off-screen on a phone).
   useEffect(() => {
@@ -63,7 +76,7 @@ export function OwnerServices() {
 
   function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
-    const found = checkService(form, slotStep)
+    const found = checkService(form, slotStep, editing?.minutes)
     setErrors(found)
     setFailed('')
     if (Object.keys(found).length) {
@@ -71,27 +84,55 @@ export function OwnerServices() {
       return
     }
     const inCategory = services.filter((s) => s.categoryId === form.categoryId)
-    const order = inCategory.reduce((max, s) => Math.max(max, s.order), 0) + 1
+    const nextOrder = inCategory.reduce((max, s) => Math.max(max, s.order), 0) + 1
     const name = form.name.trim()
+    const details = {
+      name,
+      categoryId: form.categoryId,
+      price: Number(form.price.trim()),
+      minutes: Number(form.minutes.trim()),
+    }
     // Sent without waiting for the server: offline it is queued and the live list shows it at once.
     // Only a refusal is reported.
-    store
-      .add({
-        name,
-        categoryId: form.categoryId,
-        price: Number(form.price.trim()),
-        minutes: Number(form.minutes.trim()),
-        order,
-        visible: true,
-      })
-      .catch(() => {
-        setNotice('')
-        setFailed(`Couldn't save ${name}. Try again.`)
-      })
+    // Editing sends only what the form owns; `visible` (the switch) and `order` stay as they are now in the
+    // live list, so a change made while the form was open is never undone.
+    const live = editing ? services.find((s) => s.id === editing.id) : undefined
+    if (editing && !live) {
+      setNotice('')
+      setFailed(`${editing.name} no longer exists.`)
+      closeForm('')
+      return
+    }
+    const write = live
+      ? store.update(
+          live.id,
+          live.categoryId === details.categoryId ? details : { ...details, order: nextOrder },
+        )
+      : store.add({ ...details, order: nextOrder, visible: true })
+    write.catch(() => {
+      setNotice('')
+      setFailed(`Couldn't save ${name}. Try again.`)
+    })
+    setNotice(live ? `Saved ${name}.` : `Added ${name}.`)
+    closeForm(live ? live.id : '')
+  }
+
+  function closeForm(focusTarget: string) {
     setForm(EMPTY)
+    setErrors({})
     setAdding(false)
-    setNotice(`Added ${name}.`)
+    setEditing(null)
+    pendingFocus.current = focusTarget
     setReturnFocus((n) => n + 1)
+  }
+
+  function startEdit(s: Service) {
+    setNotice('')
+    setFailed('')
+    setAdding(false)
+    setErrors({})
+    setEditing(s)
+    setForm({ name: s.name, categoryId: s.categoryId, price: String(s.price), minutes: String(s.minutes) })
   }
 
   return (
@@ -138,6 +179,16 @@ export function OwnerServices() {
                           <p className="text-small font-semibold text-warning">Hidden from customers</p>
                         )}
                       </div>
+                      <Button
+                        variant="ghost"
+                        aria-label={`Edit ${s.name}`}
+                        data-edit-service={s.id}
+                        onClick={() => {
+                          startEdit(s)
+                        }}
+                      >
+                        Edit
+                      </Button>
                       <Switch
                         checked={s.visible}
                         label={`${s.name} shown`}
@@ -163,12 +214,13 @@ export function OwnerServices() {
           )
         })
       )}
-      {adding ? (
+      {adding || editing ? (
         <form
           ref={formRef}
+          key={editing?.id ?? 'new'}
           onSubmit={save}
           noValidate
-          aria-label="New service"
+          aria-label={editing ? `Edit ${editing.name}` : 'New service'}
           className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4"
         >
           <TextField
@@ -213,15 +265,13 @@ export function OwnerServices() {
             }}
           />
           <Button type="submit" block>
-            Save service
+            {editing ? 'Save changes' : 'Save service'}
           </Button>
           <Button
             variant="ghost"
             block
             onClick={() => {
-              setAdding(false)
-              setErrors({})
-              setReturnFocus((n) => n + 1)
+              closeForm(editing ? editing.id : '')
             }}
           >
             Cancel

@@ -180,4 +180,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await toggle.click()
     await expect(page.getByText('Hidden from customers', { exact: true })).toHaveCount(0)
   })
+  test(`SET-003 edit service screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'SET-003', 'EVIDENCE_STORY=SET-003')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    await page.goto('/owner/settings/services')
+    await page.getByLabel('Email').fill(OWNER.email)
+    await page.getByLabel('Password').fill(OWNER.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Edit Gold facial' }).click()
+    await expect(page.getByLabel('Name')).toHaveValue('Gold facial')
+    await page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-1-edit.png`, fullPage: true })
+  })
 }

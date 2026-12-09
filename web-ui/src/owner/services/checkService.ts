@@ -9,8 +9,15 @@ function wholeAboveZero(text: string): number | null {
   return n > 0 ? n : null
 }
 
-/** SET-002 AC-2 / V-1: every missing or invalid field says what is wrong. */
-export function checkService(form: typeof EMPTY, slotStep: number): Partial<Record<Field, string>> {
+/**
+ * SET-002 AC-2 / V-1: every missing or invalid field says what is wrong. When editing (SET-003), an
+ * unchanged duration (`keepMinutes`) is not re-checked against the slot step (C-022).
+ */
+export function checkService(
+  form: typeof EMPTY,
+  slotStep: number,
+  keepMinutes?: number,
+): Partial<Record<Field, string>> {
   const errors: Partial<Record<Field, string>> = {}
   if (!form.name.trim()) errors.name = 'Enter a service name.'
   else if (form.name.trim().length > 60) errors.name = 'Keep it to 60 characters or fewer.'
@@ -24,7 +31,7 @@ export function checkService(form: typeof EMPTY, slotStep: number): Partial<Reco
     const m = wholeAboveZero(form.minutes)
     if (m === null) errors.minutes = 'The duration must be a whole number of minutes above 0.'
     else if (m > 720) errors.minutes = 'Keep the duration to 12 hours (720 minutes) or less.'
-    else if (m % slotStep !== 0)
+    else if (m !== keepMinutes && m % slotStep !== 0)
       errors.minutes = `Durations go in steps of ${String(slotStep)} minutes (${[1, 2, 3].map((k) => String(k * slotStep)).join(', ')}…).`
   }
   return errors
