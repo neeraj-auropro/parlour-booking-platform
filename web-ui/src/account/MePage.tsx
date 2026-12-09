@@ -6,6 +6,7 @@ import { CustomerStoreContext } from '../booking/customerStore'
 import { firebaseCustomerStore } from '../booking/firebaseCustomerStore'
 import { Button, Skeleton } from '../ui'
 import { ConfirmNumber, ExistingAccount, SignInNotice } from './google'
+import { Profile } from './Profile'
 import { useGoogleSignIn } from './useGoogleSignIn'
 
 /**
@@ -25,6 +26,15 @@ export default function MePage() {
   })
 
   if (user === undefined) return <Skeleton label="Loading" />
+
+  // Signed in with Google (and nothing left to confirm) → her profile (ACC-005).
+  if (user && !user.isAnonymous && !google.confirm && !google.existing)
+    return (
+      <>
+        {(google.notice || google.error) && <SignInNotice google={google} />}
+        <Profile key={user.uid} user={user} auth={auth} store={store} />
+      </>
+    )
 
   const account = user && !user.isAnonymous
   return (

@@ -1,41 +1,8 @@
 // ACC-004 end to end on the emulators, at phone sizes. The Auth emulator shows its own stand-in for
 // the Google pop-up, so no real Google account is involved. Run: npm run test:e2e
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-const STORE = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'
-const PROJECT = process.env.VITE_FIREBASE_PROJECT_ID ?? 'demo-parlour'
-const DOCS = `http://${STORE}/v1/projects/${PROJECT}/databases/(default)/documents`
-const ADMIN = { 'content-type': 'application/json', authorization: 'Bearer owner' } // emulator-only
-
-/** Clicks the Google button and completes the emulator's pop-up as a new Google account. */
-async function googlePopup(page: Page, button: string, who: { email: string; name: string }) {
-  const popupOpened = page.waitForEvent('popup')
-  await page.getByRole('button', { name: button }).click()
-  const popup = await popupOpened
-  await popup.waitForLoadState()
-  await popup.getByText('Add new account').click()
-  await popup.getByLabel('Email').fill(who.email)
-  await popup.getByLabel('Display name').fill(who.name)
-  await popup.getByRole('button', { name: /Sign in with Google/ }).click()
-}
-
-/** The signed-in user as the Firebase SDK stored it on this phone (IndexedDB). */
-type Stored = { uid: string; isAnonymous: boolean; token: string } | null
-// Runs in the browser; written as a string because the e2e TypeScript setup has no DOM types.
-const READ_STORED_USER = `new Promise((resolve, reject) => {
-  const open = indexedDB.open('firebaseLocalStorageDb')
-  open.onerror = () => reject(new Error('no auth store'))
-  open.onsuccess = () => {
-    const req = open.result.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll()
-    req.onsuccess = () => {
-      const u = req.result.map((r) => r.value).find((v) => v && v.uid)
-      resolve(u ? { uid: u.uid, isAnonymous: u.isAnonymous, token: u.stsTokenManager.accessToken } : null)
-    }
-  }
-})`
-const storedUser = (page: Page) => page.evaluate<Stored>(READ_STORED_USER)
-
-const someone = (tag: string) => ({ email: `${tag}-${String(Date.now())}@gmail.test`, name: 'Priya Sharma' })
+import { ADMIN, DOCS, googlePopup, someone, storedUser } from './support'
 
 test('AC-1: Continue with Google signs her in and her name is filled in from her profile', async ({
   page,
