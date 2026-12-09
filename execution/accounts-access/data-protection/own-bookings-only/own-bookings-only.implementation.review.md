@@ -1,5 +1,5 @@
 # Implementation review: ACC-007 Customers see only their own bookings
-**Status**: In progress
+**Status**: Done
 **Branch**: story/ACC-007-own-bookings-only  ·  **Issue**: #16  ·  **PR**: —
 
 ## Plan
@@ -44,3 +44,33 @@ Booking history screen (CX-010); writing slots in a transaction (BKG-003); booki
 
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007).
+
+## Built
+- `firestore.rules`: bookings `list` only for a query asking for her own (`customerId == uid`) or the owner;
+  `slots/{date}` read by everyone, written by no client.
+- Sample availability `slots/2026-12-20` (`held` counts only) in `scripts/sample-data.mjs`, seeded by
+  `npm run seed`; `default-deny` list no longer includes `slots`.
+
+## Proved
+| ID | Test (`web-ui/tests/rules/own-bookings.test.ts`) | Result |
+|---|---|---|
+| AC-1 | "AC-1: a customer reading bookings gets only her own (customer, guest; owner gets all)" | pass |
+| AC-2 | "AC-2: anyone can read slot availability, which holds busy counts only" (all six identities) | pass |
+| V-1 | "V-1: a bookings query without her customer filter is refused, not answered with an empty list" (no filter, by status, by phone, someone else's uid, signed out) | pass |
+| V-2 | "V-2: availability holds no personal fields, and no client can write to it" (all identities; sample shape) | pass |
+
+Before the rules change AC-1, AC-2 and V-2 failed. V-1 passed already (list was closed for everyone); it
+guards the opening — mutation `allow list: if signedIn()` fails it.
+
+**Mutations** (each failed a test, then reverted): list for any signed-in user; list without the owner;
+slots writable by signed-in users; slots readable only when signed in; a sample slot with a name.
+
+## Verified
+| Item | Evidence |
+|---|---|
+| data: rules + tests for every identity | `npm run test:rules` 10 files / 37 tests |
+| data: transactions, server time | no writes in this story (slots writes are BKG-003) |
+| process: checks | `npm run check` 84 tests; build in CI |
+
+## Deviations
+- None in scope. Note for BKG-003: the slots transaction must keep `hasOnly(['held'])` with numeric counts.
