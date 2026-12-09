@@ -19,6 +19,7 @@ export const OwnerCalendar = () => (
   </div>
 )
 export { OwnerCategories } from './categories/OwnerCategories'
+export { OwnerServices } from './services/OwnerServices'
 
 /** Settings hub: one row per area (SET stories add theirs), then the account (ACC-002). */
 export const OwnerSettings = () => (
@@ -32,6 +33,16 @@ export const OwnerSettings = () => (
         <span>
           <span className="block font-semibold">Categories</span>
           <span className="block text-small text-muted">Groups and their order on the menu</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
+      <Link
+        to="/owner/settings/services"
+        className="flex min-h-tap items-center justify-between rounded-card border border-line bg-surface px-4 py-3"
+      >
+        <span>
+          <span className="block font-semibold">Services</span>
+          <span className="block text-small text-muted">Names, prices and how long each takes</span>
         </span>
         <span aria-hidden="true">›</span>
       </Link>

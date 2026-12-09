@@ -1,0 +1,31 @@
+import { createContext } from 'react'
+import type { Category } from '../categories/categoryStore'
+
+export interface Service {
+  id: string
+  categoryId: string
+  name: string
+  minutes: number
+  price: number
+  order: number
+  visible: boolean
+}
+
+export type NewService = Omit<Service, 'id'>
+
+/** What the Services screen shows: categories in menu order, their services, and the slot step. */
+export interface Menu {
+  categories: Category[]
+  services: Service[]
+  /** settings/parlour.rules.slotStepMinutes — durations must be a multiple of it (SET-002 V-1). */
+  slotStep: number
+}
+
+/** The owner's services (SET-002). Firebase implements it; tests use an in-memory store. */
+export interface ServiceStore {
+  /** Live menu; calls onError if it cannot be read. Returns an unsubscribe. */
+  watch: (cb: (menu: Menu) => void, onError: () => void) => () => void
+  add: (service: NewService) => Promise<void>
+}
+
+export const ServiceStoreContext = createContext<ServiceStore | null>(null)
