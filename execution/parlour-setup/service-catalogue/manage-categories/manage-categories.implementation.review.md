@@ -1,5 +1,5 @@
 # Implementation review: SET-001 Manage categories
-**Status**: In review — fixes pending (see below)
+**Status**: Done
 **Branch**: story/SET-001-manage-categories  ·  **Issue**: #17  ·  **PR**: #88
 
 ## Plan
@@ -82,13 +82,14 @@ fractional order allowed.
   `get()` in the delete rule — proposed for SET-002 (C-019 follow-up). Owner-only data, so the risk is the
   owner deleting from the Firebase console, not customers.
 
-**Pending before merge (next session)**
-- Should 3: two categories with the same `order` cannot be reordered → renumber the whole list (index+1) in
-  one batch on every move.
-- Should 4: offline, writes never resolve → buttons stay busy and no error shows → don't block on server
-  confirmation (or time out with a message).
-- Should 5: "still has N services" message appears at the top, off-screen on a phone → show it in the card.
-- Should 6: keyboard focus lost after move/rename; no announcement of the new position → keep focus, focus
-  the rename field, live region "Bridal moved to position 2".
-- Should 7: Rename/Delete usable during a move → guard while busy.
-- Notes: e2e no-op `DOCS.replace`; dialog title flicker "Delete ?"; heading size differs from Settings.
+**Fixed (2026-12-09, after the first review)**
+| Finding | Fix | Proof |
+|---|---|---|
+| 3: equal `order` values could not be reordered | every move renumbers the whole list (`reorder(ids)` → order = position, one batch) | unit "AC-1: categories that share an order value can still be moved…" |
+| 4: offline, writes never resolve → screen stuck busy, no error | writes are sent without waiting for the server (queued offline, shown at once by the live list); only a refusal shows "Couldn't save the change…" | unit "AC-1: with no connection the screen never hangs waiting…"; mutation (waiting for the server) fails it |
+| 5: "still has N services" shown at the top, off-screen | message shown inside that category's card | AC-2 unit checks the alert is in the card; mutation fails it |
+| 6: focus lost after move/rename; no announcement | focus returns to the moved category's button (the other arrow at the top/bottom), to the name field when renaming and to Rename afterwards; status "Bridal moved to position 2." | unit "AC-1: after a move, focus stays…", "AC-1: renaming puts focus…"; mutations fail them |
+| 7: actions during a move | no busy lock needed any more (writes don't block); Delete guarded while its service count is checked | code |
+| notes | dialog title no longer flickers to "Delete ?"; e2e no-op string replace removed | — |
+
+Re-run: `npm run check` 103 tests; categories e2e 4/4 (Android + iPhone).

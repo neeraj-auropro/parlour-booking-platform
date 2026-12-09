@@ -15,7 +15,7 @@ async function openCategories(page: Page) {
 
 /** What a customer (no sign-in) reads, in menu order. */
 async function publicOrder(): Promise<string[]> {
-  const res = await fetch(`${DOCS.replace(/\/documents$/, '/documents')}:runQuery`, {
+  const res = await fetch(`${DOCS}:runQuery`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({

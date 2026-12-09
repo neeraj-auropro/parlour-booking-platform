@@ -12,7 +12,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
-import type { Category, CategoryStore } from './categoryStore'
+import type { CategoryStore } from './categoryStore'
 
 export function firebaseCategoryStore(): CategoryStore {
   const { db } = getFirebase()
@@ -38,10 +38,12 @@ export function firebaseCategoryStore(): CategoryStore {
     async rename(id, name) {
       await updateDoc(doc(db, 'categories', id), { name })
     },
-    async swap(a: Category, b: Category) {
+    async reorder(ids) {
+      // Renumbering the whole list also repairs equal or missing order values.
       const batch = writeBatch(db)
-      batch.update(doc(db, 'categories', a.id), { order: b.order })
-      batch.update(doc(db, 'categories', b.id), { order: a.order })
+      ids.forEach((id, i) => {
+        batch.update(doc(db, 'categories', id), { order: i + 1 })
+      })
       await batch.commit()
     },
     async visibleServiceCount(id) {
