@@ -81,9 +81,16 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isOwner();
     }
+    // SET-001: a category is { name: 1–40 characters, order: whole number ≥ 0 } — nothing else.
+    function validCategory(d) {
+      return d.keys().hasOnly(['name', 'order'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 40
+        && d.order is int && d.order >= 0;
+    }
     match /categories/{id} {
       allow read: if true;
-      allow write: if isOwner();
+      allow create, update: if isOwner() && validCategory(request.resource.data);
+      allow delete: if isOwner();
     }
     match /services/{id} {
       allow read: if true;

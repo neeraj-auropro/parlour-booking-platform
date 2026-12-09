@@ -123,4 +123,29 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByText('Saved.')).toBeVisible()
     await shot('3-saved')
   })
+  test(`SET-001 categories screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'SET-001', 'EVIDENCE_STORY=SET-001')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/owner/settings')
+    await page.getByLabel('Email').fill(OWNER.email)
+    await page.getByLabel('Password').fill(OWNER.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('link', { name: /Categories/ })).toBeVisible()
+    await shot('1-settings')
+    await page.getByRole('link', { name: /Categories/ }).click()
+    await expect(page.getByRole('heading', { name: 'Categories', level: 1 })).toBeVisible()
+    await shot('2-categories')
+    await page.getByRole('button', { name: 'Delete Threading' }).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await shot('3-cannot-delete')
+    if (info.project.name === 'android' && scheme === 'light') {
+      // C-013: the owner also uses tablets and laptops.
+      await page.setViewportSize({ width: 820, height: 1180 })
+      await shot('4-tablet')
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await shot('5-laptop')
+    }
+  })
 }

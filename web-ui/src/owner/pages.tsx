@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { Placeholder } from '../app/Placeholder'
 import { OwnerAccount } from './OwnerAccount'
 
@@ -17,9 +18,24 @@ export const OwnerCalendar = () => (
     <Placeholder title="Calendar" story="ADM-002" />
   </div>
 )
+export { OwnerCategories } from './categories/OwnerCategories'
+
+/** Settings hub: one row per area (SET stories add theirs), then the account (ACC-002). */
 export const OwnerSettings = () => (
   <div data-area="owner-area" className="flex flex-col gap-4">
-    <Placeholder title="Settings" story="SET-001" />
+    <h1 className="font-heading text-display">Settings</h1>
+    <nav aria-label="Settings" className="flex flex-col gap-3">
+      <Link
+        to="/owner/settings/categories"
+        className="flex min-h-tap items-center justify-between rounded-card border border-line bg-surface px-4 py-3"
+      >
+        <span>
+          <span className="block font-semibold">Categories</span>
+          <span className="block text-small text-muted">Groups and their order on the menu</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
+    </nav>
     <OwnerAccount />
   </div>
 )

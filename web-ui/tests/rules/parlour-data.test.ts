@@ -48,7 +48,7 @@ describe('parlour data rules', () => {
     for (const p of PARLOUR_DOCS) {
       // settings has one doc only (settings/parlour); a new doc in it is refused for everyone.
       const fresh = p.startsWith('settings/') ? p : `${p.split('/')[0]}/brand-new`
-      await h.expect((db) => db.doc(fresh).set({ name: 'x' }), ONLY_OWNER)
+      await h.expect((db) => db.doc(fresh).set({ name: 'x', order: 1 }), ONLY_OWNER)
       await h.expect((db) => db.doc(p).update({ name: 'changed' }), ONLY_OWNER)
       await h.expect((db) => db.doc(p).delete(), ONLY_OWNER)
     }
