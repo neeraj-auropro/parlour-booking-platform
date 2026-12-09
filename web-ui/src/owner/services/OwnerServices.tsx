@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } fr
 import { Link } from 'react-router'
 import { Button, EmptyState, ErrorState, Select, Skeleton, Switch, TextField } from '../../ui'
 import { firebaseServiceStore } from './firebaseServiceStore'
-import { ServiceStoreContext, type Menu } from './serviceStore'
+import { ServiceStoreContext, type Menu, type Service } from './serviceStore'
 
 import { checkService, EMPTY, rupees, type Field } from './checkService'
 
@@ -17,6 +17,8 @@ export function OwnerServices() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<Service | null>(null)
+  const [returnTo, setReturnTo] = useState('')
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [notice, setNotice] = useState('')
@@ -34,9 +36,16 @@ export function OwnerServices() {
     [store, attempt],
   )
 
+  // After saving or cancelling, focus goes back to the button she came from (Edit NAME, or Add a service).
   useEffect(() => {
-    if (returnFocus) addButton.current?.querySelector('button')?.focus()
-  }, [returnFocus])
+    if (!returnFocus) return
+    const back = returnTo
+      ? [...document.querySelectorAll<HTMLElement>('button')].find(
+          (b) => b.getAttribute('aria-label') === returnTo,
+        )
+      : null
+    ;(back ?? addButton.current?.querySelector('button'))?.focus()
+  }, [returnFocus, returnTo])
 
   // After a failed save, take her to the first field with a problem (it may be off-screen on a phone).
   useEffect(() => {
@@ -63,7 +72,7 @@ export function OwnerServices() {
 
   function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
-    const found = checkService(form, slotStep)
+    const found = checkService(form, slotStep, editing?.minutes)
     setErrors(found)
     setFailed('')
     if (Object.keys(found).length) {
@@ -71,27 +80,47 @@ export function OwnerServices() {
       return
     }
     const inCategory = services.filter((s) => s.categoryId === form.categoryId)
-    const order = inCategory.reduce((max, s) => Math.max(max, s.order), 0) + 1
+    const nextOrder = inCategory.reduce((max, s) => Math.max(max, s.order), 0) + 1
     const name = form.name.trim()
+    const details = {
+      name,
+      categoryId: form.categoryId,
+      price: Number(form.price.trim()),
+      minutes: Number(form.minutes.trim()),
+    }
     // Sent without waiting for the server: offline it is queued and the live list shows it at once.
     // Only a refusal is reported.
-    store
-      .add({
-        name,
-        categoryId: form.categoryId,
-        price: Number(form.price.trim()),
-        minutes: Number(form.minutes.trim()),
-        order,
-        visible: true,
-      })
-      .catch(() => {
-        setNotice('')
-        setFailed(`Couldn't save ${name}. Try again.`)
-      })
+    const write = editing
+      ? store.update(editing.id, {
+          ...details,
+          order: editing.categoryId === details.categoryId ? editing.order : nextOrder,
+          visible: editing.visible,
+        })
+      : store.add({ ...details, order: nextOrder, visible: true })
+    write.catch(() => {
+      setNotice('')
+      setFailed(`Couldn't save ${name}. Try again.`)
+    })
+    setNotice(editing ? `Saved ${name}.` : `Added ${name}.`)
+    closeForm(editing ? `Edit ${name}` : '')
+  }
+
+  function closeForm(focusLabel: string) {
     setForm(EMPTY)
+    setErrors({})
     setAdding(false)
-    setNotice(`Added ${name}.`)
+    setEditing(null)
+    setReturnTo(focusLabel)
     setReturnFocus((n) => n + 1)
+  }
+
+  function startEdit(s: Service) {
+    setNotice('')
+    setFailed('')
+    setAdding(false)
+    setErrors({})
+    setEditing(s)
+    setForm({ name: s.name, categoryId: s.categoryId, price: String(s.price), minutes: String(s.minutes) })
   }
 
   return (
@@ -138,6 +167,15 @@ export function OwnerServices() {
                           <p className="text-small font-semibold text-warning">Hidden from customers</p>
                         )}
                       </div>
+                      <Button
+                        variant="ghost"
+                        aria-label={`Edit ${s.name}`}
+                        onClick={() => {
+                          startEdit(s)
+                        }}
+                      >
+                        Edit
+                      </Button>
                       <Switch
                         checked={s.visible}
                         label={`${s.name} shown`}
@@ -163,12 +201,12 @@ export function OwnerServices() {
           )
         })
       )}
-      {adding ? (
+      {adding || editing ? (
         <form
           ref={formRef}
           onSubmit={save}
           noValidate
-          aria-label="New service"
+          aria-label={editing ? `Edit ${editing.name}` : 'New service'}
           className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4"
         >
           <TextField
@@ -213,15 +251,13 @@ export function OwnerServices() {
             }}
           />
           <Button type="submit" block>
-            Save service
+            {editing ? 'Save changes' : 'Save service'}
           </Button>
           <Button
             variant="ghost"
             block
             onClick={() => {
-              setAdding(false)
-              setErrors({})
-              setReturnFocus((n) => n + 1)
+              closeForm(editing ? `Edit ${editing.name}` : '')
             }}
           >
             Cancel
