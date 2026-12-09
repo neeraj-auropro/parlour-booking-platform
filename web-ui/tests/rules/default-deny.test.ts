@@ -20,7 +20,6 @@ describe('default rules', () => {
     // Collections no story has opened yet. users (ACC-001), customers and bookings (ACC-003) and the
     // parlour data (ACC-006) have their own rules tests now.
     for (const p of [
-      'slots/2026-12-05',
       'customerNotes/c1',
       'notifications/u1',
       'reviews/r1',

@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs'
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { collection, deleteDoc, doc, getDocs, setDoc, Timestamp } from 'firebase/firestore'
-import { categories, offers, packages, services, settings } from './sample-data.mjs'
+import { categories, offers, packages, services, settings, slots } from './sample-data.mjs'
 
 // values already in the environment win; without a .env the committed demo values are used
 process.loadEnvFile(existsSync('.env') ? '.env' : '.env.example')
@@ -80,6 +80,7 @@ try {
     for (const { id, ...p } of packages) await put(`packages/${id}`, p)
     for (const { id, daysLeft, ...o } of offers)
       await put(`offers/${id}`, { ...o, endsAt: Timestamp.fromMillis(Date.now() + daysLeft * 86_400_000) })
+    for (const { id, ...day } of slots) await put(`slots/${id}`, day)
     await put(`users/${ownerUid}`, { role: 'owner', email })
   })
 } finally {

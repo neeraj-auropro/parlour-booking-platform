@@ -61,7 +61,16 @@ service cloud.firestore {
     // Creating and changing bookings arrives with BKG-003 and later stories.
     match /bookings/{id} {
       allow get: if signedIn() && (resource.data.customerId == request.auth.uid || isOwner());
-      allow list: if false;
+      // ACC-007: a customer (Google or guest) may list bookings only with a query that asks for her
+      // own (where customerId == her uid); any other query is refused, never answered empty (V-1).
+      allow list: if signedIn() && (resource.data.customerId == request.auth.uid || isOwner());
+      allow write: if false;
+    }
+
+    // ACC-007: availability is public and holds busy counts only (held: { "10:00": 1 }). No client
+    // writes it; the booking transaction (BKG-003) must keep this shape — no names or numbers (V-2).
+    match /slots/{date} {
+      allow read: if true;
       allow write: if false;
     }
 
