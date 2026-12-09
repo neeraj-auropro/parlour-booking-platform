@@ -166,4 +166,18 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByText('Enter the price in rupees.')).toBeVisible()
     await shot('2-errors')
   })
+  test(`SET-004 hide service screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'SET-004', 'EVIDENCE_STORY=SET-004')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    await page.goto('/owner/settings/services')
+    await page.getByLabel('Email').fill(OWNER.email)
+    await page.getByLabel('Password').fill(OWNER.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    const toggle = page.getByRole('switch', { name: 'Upper lip shown' })
+    await toggle.click()
+    await expect(page.getByText('Hidden from customers', { exact: true })).toBeVisible()
+    await page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-1-hidden.png`, fullPage: true })
+    await toggle.click()
+    await expect(page.getByText('Hidden from customers', { exact: true })).toHaveCount(0)
+  })
 }

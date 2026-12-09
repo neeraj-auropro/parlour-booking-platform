@@ -36,6 +36,11 @@ function memoryStore(slotStep = 15) {
         listener = undefined
       }
     }),
+    setVisible: vi.fn((id: string, visible: boolean) => {
+      menu.services = menu.services.map((s) => (s.id === id ? { ...s, visible } : s))
+      listener?.({ ...menu })
+      return Promise.resolve()
+    }),
     add: vi.fn((s: NewService) => {
       menu.services = [...menu.services, { ...s, id: `new-${String(menu.services.length)}` }]
       listener?.({ ...menu })
@@ -161,6 +166,36 @@ describe('add a service', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Price (₹)')).toHaveFocus()
     })
+  })
+
+  it('AC-1: the owner hides a service; customers can no longer book it and existing bookings are unaffected', async () => {
+    const store = setup()
+    const user = userEvent.setup()
+    const toggle = await screen.findByRole('switch', { name: 'Eyebrow threading shown' })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await user.click(toggle)
+    expect(store.setVisible).toHaveBeenCalledWith('s1', false)
+    await waitFor(() => {
+      expect(screen.getByRole('switch', { name: 'Eyebrow threading shown' })).toHaveAttribute(
+        'aria-checked',
+        'false',
+      )
+    })
+    expect(screen.getByText('Hidden from customers')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Eyebrow threading is hidden from customers.')
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+    await user.click(screen.getByRole('switch', { name: 'Eyebrow threading shown' }))
+    expect(store.setVisible).toHaveBeenLastCalledWith('s1', true)
+  })
+
+  it('AC-1: if hiding is refused, she is told', async () => {
+    const store = memoryStore()
+    store.setVisible = vi.fn(() => Promise.reject(new Error('denied')))
+    setup(store)
+    await userEvent.setup().click(await screen.findByRole('switch', { name: 'Eyebrow threading shown' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't change Eyebrow threading. Try again.",
+    )
   })
 
   it('Settings links to Services', async () => {

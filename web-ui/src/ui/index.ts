@@ -1,5 +1,6 @@
 export { Button, type ButtonProps, type ButtonVariant } from './Button'
 export { TextField, type TextFieldProps } from './TextField'
 export { Select, type SelectOption, type SelectProps } from './Select'
+export { Switch, type SwitchProps } from './Switch'
 export { BottomSheet, Dialog, type DialogProps } from './Dialog'
 export { EmptyState, ErrorState, Skeleton, Toast, type ToastProps } from './Feedback'

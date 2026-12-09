@@ -112,7 +112,13 @@ service cloud.firestore {
     }
     match /services/{id} {
       allow read: if true;
-      allow create, update: if isOwner() && validService(request.resource.data);
+      allow create: if isOwner() && validService(request.resource.data);
+      // SET-004: the show/hide switch changes only `visible`, so it always works — even for a service that
+      // no longer fits a changed slot step or whose category is gone (C-022). Other edits are checked in full.
+      allow update: if isOwner()
+        && (validService(request.resource.data)
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visible'])
+                && request.resource.data.visible is bool));
       allow delete: if isOwner();
     }
     match /packages/{id} {

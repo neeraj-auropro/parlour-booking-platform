@@ -26,6 +26,8 @@ export interface ServiceStore {
   /** Live menu; calls onError if it cannot be read. Returns an unsubscribe. */
   watch: (cb: (menu: Menu) => void, onError: () => void) => () => void
   add: (service: NewService) => Promise<void>
+  /** SET-004: show or hide a service on the customer menu. */
+  setVisible: (id: string, visible: boolean) => Promise<void>
 }
 
 export const ServiceStoreContext = createContext<ServiceStore | null>(null)

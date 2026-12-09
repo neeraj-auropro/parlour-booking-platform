@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore'
+import { addDoc, collection, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
 import type { Category } from '../categories/categoryStore'
 import type { Menu, Service, ServiceStore } from './serviceStore'
@@ -62,6 +62,9 @@ export function firebaseServiceStore(): ServiceStore {
     },
     async add(service) {
       await addDoc(collection(db, 'services'), service)
+    },
+    async setVisible(id, visible) {
+      await updateDoc(doc(db, 'services', id), { visible })
     },
   }
 }
