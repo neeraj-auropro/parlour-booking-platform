@@ -13,6 +13,8 @@ function readRules(raw: unknown): BookingRules {
     windowDays: whole(r.windowDays, 1, 365, DEFAULT_RULES.windowDays),
     minNoticeHours: whole(r.minNoticeHours, 0, 72, DEFAULT_RULES.minNoticeHours),
     slotStepMinutes: SLOT_STEPS.some((s) => s === step) ? (step as number) : DEFAULT_RULES.slotStepMinutes,
+    requestExpiryHours: whole(r.requestExpiryHours, 1, 72, DEFAULT_RULES.requestExpiryHours),
+    cancelCutoffHours: whole(r.cancelCutoffHours, 0, 72, DEFAULT_RULES.cancelCutoffHours),
   }
 }
 
@@ -59,11 +61,19 @@ export function firebaseRulesStore(): RulesStore {
       }
     },
     async save(rules) {
-      // Only these three fields of `rules` are replaced; creates settings/parlour if missing.
+      // Only these five fields of `rules` are replaced; creates settings/parlour if missing.
       await setDoc(
         parlour,
         { rules },
-        { mergeFields: ['rules.windowDays', 'rules.minNoticeHours', 'rules.slotStepMinutes'] },
+        {
+          mergeFields: [
+            'rules.windowDays',
+            'rules.minNoticeHours',
+            'rules.slotStepMinutes',
+            'rules.requestExpiryHours',
+            'rules.cancelCutoffHours',
+          ],
+        },
       )
     },
   }

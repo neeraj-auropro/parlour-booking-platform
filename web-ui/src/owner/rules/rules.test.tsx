@@ -19,7 +19,15 @@ const svc = (id: string, name: string, minutes: number): Service => ({
   order: 1,
 })
 
-function memoryStore(rules: BookingRules = { windowDays: 14, minNoticeHours: 2, slotStepMinutes: 15 }) {
+function memoryStore(
+  rules: BookingRules = {
+    windowDays: 14,
+    minNoticeHours: 2,
+    slotStepMinutes: 15,
+    requestExpiryHours: 4,
+    cancelCutoffHours: 3,
+  },
+) {
   let data: RulesData = {
     rules,
     services: [svc('s1', 'Upper lip', 15), svc('s2', 'Fruit facial', 60), svc('s3', 'Full legs', 45)],
@@ -73,7 +81,13 @@ describe('booking window', () => {
     await user.type(screen.getByLabelText('Days ahead'), '30')
     await user.click(screen.getByRole('button', { name: 'Save book up to' }))
     // The three window settings are written together, so a broken saved value is repaired, never stuck.
-    expect(store.save).toHaveBeenLastCalledWith({ windowDays: 30, minNoticeHours: 2, slotStepMinutes: 15 })
+    expect(store.save).toHaveBeenLastCalledWith({
+      windowDays: 30,
+      minNoticeHours: 2,
+      slotStepMinutes: 15,
+      requestExpiryHours: 4,
+      cancelCutoffHours: 3,
+    })
     await waitFor(() => {
       expect(within(card('Book up to')).getByText('30 days ahead')).toBeInTheDocument()
     })
@@ -84,7 +98,13 @@ describe('booking window', () => {
     await user.clear(screen.getByLabelText('Hours of notice'))
     await user.type(screen.getByLabelText('Hours of notice'), '0')
     await user.click(screen.getByRole('button', { name: 'Save minimum notice' }))
-    expect(store.save).toHaveBeenLastCalledWith({ windowDays: 30, minNoticeHours: 0, slotStepMinutes: 15 })
+    expect(store.save).toHaveBeenLastCalledWith({
+      windowDays: 30,
+      minNoticeHours: 0,
+      slotStepMinutes: 15,
+      requestExpiryHours: 4,
+      cancelCutoffHours: 3,
+    })
     await waitFor(() => {
       expect(within(card('Minimum notice')).getByText('No notice needed')).toBeInTheDocument()
     })
@@ -126,7 +146,13 @@ describe('booking window', () => {
     await user.click(screen.getByRole('button', { name: 'Change start times every' }))
     await user.selectOptions(screen.getByLabelText('Minutes between start times'), '30')
     await user.click(screen.getByRole('button', { name: 'Save start times every' }))
-    expect(store.save).toHaveBeenLastCalledWith({ windowDays: 14, minNoticeHours: 2, slotStepMinutes: 30 })
+    expect(store.save).toHaveBeenLastCalledWith({
+      windowDays: 14,
+      minNoticeHours: 2,
+      slotStepMinutes: 30,
+      requestExpiryHours: 4,
+      cancelCutoffHours: 3,
+    })
     await waitFor(() => {
       expect(card('Start times every')).toHaveTextContent(
         "These don't fit 30-minute steps: Upper lip (15 min), Full legs (45 min). Change their durations in Services.",
@@ -136,6 +162,64 @@ describe('booking window', () => {
       'href',
       '/owner/settings/services',
     )
+  })
+
+  it('AC-1: an expiry of 3 hours and a cancellation cutoff of 4 hours → new requests and cancellations follow them, and customers see the rules before booking', async () => {
+    const store = setup()
+    expect(await screen.findByRole('heading', { name: 'Booking rules', level: 1 })).toBeInTheDocument()
+    expect(within(card('Answer requests within')).getByText('4 hours, then auto-decline')).toBeInTheDocument()
+    expect(within(card('Customers can cancel until')).getByText('3 hours before')).toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Change answer requests within' }))
+    expect(screen.getByLabelText('Hours to answer')).toHaveFocus()
+    await user.clear(screen.getByLabelText('Hours to answer'))
+    await user.type(screen.getByLabelText('Hours to answer'), '3')
+    await user.click(screen.getByRole('button', { name: 'Save answer requests within' }))
+    expect(store.save).toHaveBeenLastCalledWith(expect.objectContaining({ requestExpiryHours: 3 }))
+    expect(screen.getByRole('status')).toHaveTextContent('Requests not answered within 3 hours are declined.')
+    await user.click(screen.getByRole('button', { name: 'Change customers can cancel until' }))
+    await user.clear(screen.getByLabelText('Hours before'))
+    await user.type(screen.getByLabelText('Hours before'), '4')
+    await user.click(screen.getByRole('button', { name: 'Save customers can cancel until' }))
+    expect(store.save).toHaveBeenLastCalledWith({
+      windowDays: 14,
+      minNoticeHours: 2,
+      slotStepMinutes: 15,
+      requestExpiryHours: 3,
+      cancelCutoffHours: 4,
+    })
+    await waitFor(() => {
+      expect(within(card('Customers can cancel until')).getByText('4 hours before')).toBeInTheDocument()
+    })
+    expect(within(card('Answer requests within')).getByText('3 hours, then auto-decline')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Customers can cancel up to 4 hours before.')
+  })
+
+  it('AC-1: expiry is 1–72 hours and the cut-off 0–72 hours', async () => {
+    const store = setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Change answer requests within' }))
+    await user.clear(screen.getByLabelText('Hours to answer'))
+    await user.type(screen.getByLabelText('Hours to answer'), '0')
+    await user.click(screen.getByRole('button', { name: 'Save answer requests within' }))
+    expect(screen.getByLabelText('Hours to answer')).toHaveAccessibleDescription(
+      'Enter a whole number of hours from 1 to 72.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Change customers can cancel until' }))
+    await user.clear(screen.getByLabelText('Hours before'))
+    await user.type(screen.getByLabelText('Hours before'), '73')
+    await user.click(screen.getByRole('button', { name: 'Save customers can cancel until' }))
+    expect(screen.getByLabelText('Hours before')).toHaveAccessibleDescription(
+      'Enter a whole number of hours from 0 to 72.',
+    )
+    expect(store.save).not.toHaveBeenCalled()
+    await user.clear(screen.getByLabelText('Hours before'))
+    await user.type(screen.getByLabelText('Hours before'), '0')
+    await user.click(screen.getByRole('button', { name: 'Save customers can cancel until' }))
+    await waitFor(() => {
+      expect(within(card('Customers can cancel until')).getByText('Any time before')).toBeInTheDocument()
+    })
   })
 
   it('a refused save is reported; a load failure can be retried', async () => {

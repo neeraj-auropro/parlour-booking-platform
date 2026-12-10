@@ -1,14 +1,20 @@
 import { createContext } from 'react'
-import type { BookingWindow } from '../../booking/slots'
+import type { RequestRules } from '../../booking/requestRules'
 import type { Service } from '../services/serviceStore'
 
-/** settings/parlour.rules for SET-010: the booking window, minimum notice and slot step. */
-export interface BookingRules extends BookingWindow {
+/** settings/parlour.rules: booking window, notice, slot step (SET-010); request expiry, cut-off (SET-011). */
+export interface BookingRules extends RequestRules {
   slotStepMinutes: number
 }
 
 /** Placeholders until the person decides (C-008, C-021); the same defaults as the rules and the app. */
-export const DEFAULT_RULES: BookingRules = { windowDays: 14, minNoticeHours: 2, slotStepMinutes: 15 }
+export const DEFAULT_RULES: BookingRules = {
+  windowDays: 14,
+  minNoticeHours: 2,
+  slotStepMinutes: 15,
+  requestExpiryHours: 4,
+  cancelCutoffHours: 3,
+}
 export const SLOT_STEPS = [5, 10, 15, 20, 30, 60] as const
 
 export interface RulesData {
@@ -21,7 +27,7 @@ export interface RulesData {
 export interface RulesStore {
   /** Live rules (missing or broken values read as the defaults); calls onError if they cannot be read. */
   watch: (cb: (data: RulesData) => void, onError: () => void) => () => void
-  /** Writes the window, notice and step together (repairs a broken saved value; other rules untouched). */
+  /** Writes all five rules together (repairs a broken saved value; other rules untouched). */
   save: (rules: BookingRules) => Promise<void>
 }
 
