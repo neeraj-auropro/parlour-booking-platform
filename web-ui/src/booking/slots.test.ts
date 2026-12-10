@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { parlourDate, slotInstant, startTimes, type WeekHours } from './slots'
+import { parlourDate, slotInstant, startTimes, withinBookingWindow, type WeekHours } from './slots'
 
 const hours: WeekHours = {
   mon: null,
@@ -82,5 +82,47 @@ describe('breaks (SET-007)', () => {
     // A long service spanning a back-to-front or zero-length break is still offered (SET-007 review).
     expect(startTimes('2026-12-15', hours, 30, 120, [{ start: '15:00', end: '14:00' }])).toContain('13:30')
     expect(startTimes('2026-12-15', hours, 30, 60, [{ start: '14:00', end: '14:00' }])).toContain('13:30')
+  })
+})
+
+describe('booking window (SET-010)', () => {
+  const rules = { windowDays: 30, minNoticeHours: 2 }
+  const now = new Date('2026-12-15T04:30:00Z') // 10:00 in the parlour (India)
+
+  it('AC-1: a window of 30 days and notice of 2 hours → nothing earlier than 2 hours from now or later than 30 days ahead is offered', () => {
+    expect(withinBookingWindow('2026-12-15', ['10:30', '11:45', '12:00', '12:30'], now, rules)).toEqual([
+      '12:00',
+      '12:30',
+    ])
+    // 30 days ahead is 10:00 on 14 January.
+    expect(withinBookingWindow('2027-01-14', ['09:30', '10:00', '10:15'], now, rules)).toEqual([
+      '09:30',
+      '10:00',
+    ])
+    expect(withinBookingWindow('2027-01-15', ['10:00'], now, rules)).toEqual([])
+    expect(withinBookingWindow('2026-12-14', ['18:00'], now, rules)).toEqual([]) // yesterday
+    expect(withinBookingWindow('2026-12-20', ['10:00', '19:00'], now, rules)).toEqual(['10:00', '19:00'])
+  })
+
+  it('AC-1: no notice means any time from now; the window is measured from now, whatever the phone timezone', () => {
+    expect(
+      withinBookingWindow('2026-12-15', ['09:45', '10:00'], now, { ...rules, minNoticeHours: 0 }),
+    ).toEqual(['10:00'])
+    const late = new Date('2026-12-15T18:00:00Z') // 23:30 in India, still 15 December there
+    expect(withinBookingWindow('2026-12-16', ['01:00', '01:30'], late, rules)).toEqual(['01:30'])
+  })
+
+  it('AC-1: nonsense rules offer nothing rather than everything', () => {
+    // A zero-day window offers nothing, even a time exactly now with no notice.
+    expect(withinBookingWindow('2026-12-15', ['10:00'], now, { windowDays: 0, minNoticeHours: 0 })).toEqual(
+      [],
+    )
+    expect(withinBookingWindow('2026-12-20', ['10:00'], now, { windowDays: 0, minNoticeHours: 2 })).toEqual(
+      [],
+    )
+    expect(withinBookingWindow('2026-12-20', ['10:00'], now, { windowDays: 30, minNoticeHours: -1 })).toEqual(
+      [],
+    )
+    expect(withinBookingWindow('2026-12-20', ['10:00'], new Date(Number.NaN), rules)).toEqual([])
   })
 })

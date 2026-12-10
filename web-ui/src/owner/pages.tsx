@@ -22,6 +22,7 @@ export { OwnerCategories } from './categories/OwnerCategories'
 export { OwnerServices } from './services/OwnerServices'
 export { OwnerHours } from './hours/OwnerHours'
 export { OwnerPackages } from './packages/OwnerPackages'
+export { OwnerRules } from './rules/OwnerRules'
 
 /** Settings hub: one row per area (SET stories add theirs), then the account (ACC-002). */
 export const OwnerSettings = () => (
@@ -65,6 +66,16 @@ export const OwnerSettings = () => (
         <span>
           <span className="block font-semibold">Hours &amp; days off</span>
           <span className="block text-small text-muted">When the parlour is open each day</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
+      <Link
+        to="/owner/settings/rules"
+        className="flex min-h-tap items-center justify-between rounded-card border border-line bg-surface px-4 py-3"
+      >
+        <span>
+          <span className="block font-semibold">Booking rules</span>
+          <span className="block text-small text-muted">How far ahead and how soon customers can book</span>
         </span>
         <span aria-hidden="true">›</span>
       </Link>

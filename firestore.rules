@@ -112,9 +112,37 @@ service cloud.firestore {
         || (resource != null && 'breaks' in resource.data && request.resource.data.breaks == resource.data.breaks)
         || validBreaks(request.resource.data.breaks);
     }
+    // SET-010: booking rules — window 1–365 days, notice 0–72 hours, slot step 5/10/15/20/30/60 minutes. The
+    // SET-011 keys only need to be whole numbers >= 0 until SET-011 sets their limits. Absent keys use defaults.
+    // Only keys that change are checked, so a broken value saved elsewhere never blocks saving another rule.
+    function wholeIn(r, k, lo, hi) {
+      return !(k in r) || (r[k] is int && r[k] >= lo && r[k] <= hi);
+    }
+    function ruleKept(r, k) {
+      return resource != null && 'rules' in resource.data && resource.data.rules is map
+        && resource.data.rules.get(k, null) == r.get(k, null);
+    }
+    function validRules(r) {
+      return r is map
+        && r.keys().hasOnly(['windowDays', 'minNoticeHours', 'slotStepMinutes', 'requestExpiryHours', 'cancelCutoffHours'])
+        && (ruleKept(r, 'windowDays') || wholeIn(r, 'windowDays', 1, 365))
+        && (ruleKept(r, 'minNoticeHours') || wholeIn(r, 'minNoticeHours', 0, 72))
+        && (ruleKept(r, 'slotStepMinutes') || !('slotStepMinutes' in r) || r.slotStepMinutes in slotSteps())
+        && (ruleKept(r, 'requestExpiryHours') || wholeIn(r, 'requestExpiryHours', 0, 1000000))
+        && (ruleKept(r, 'cancelCutoffHours') || wholeIn(r, 'cancelCutoffHours', 0, 1000000));
+    }
+    function rulesOk() {
+      return !('rules' in request.resource.data)
+        || (resource != null && 'rules' in resource.data && request.resource.data.rules == resource.data.rules)
+        || validRules(request.resource.data.rules);
+    }
+    // The slot steps the owner can choose (SET-010); anything else counts as the default 15 everywhere.
+    function slotSteps() {
+      return [5, 10, 15, 20, 30, 60];
+    }
     match /settings/parlour {
       allow read: if true;
-      allow create, update: if isOwner() && hoursOk() && breaksOk();
+      allow create, update: if isOwner() && hoursOk() && breaksOk() && rulesOk();
       allow delete: if isOwner();
     }
     // SET-001: a category is { name: 1–40 characters, order: whole number ≥ 0 } — nothing else.
@@ -134,7 +162,7 @@ service cloud.firestore {
     function slotStep() {
       let p = /databases/$(database)/documents/settings/parlour;
       let s = exists(p) ? get(p).data.get('rules', {}).get('slotStepMinutes', 15) : 15;
-      return s is int && s > 0 ? s : 15;
+      return s is int && s in slotSteps() ? s : 15;
     }
     // checkStep: SET-003 checks the duration against the slot step only when it changes (C-022).
     function validService(d, checkStep) {
