@@ -48,14 +48,10 @@ export const services = [
   { id: 's8', categoryId: 'hair', name: 'Haircut (trim)', minutes: 30, price: 400, order: 2 },
 ].map((s) => ({ ...s, visible: true }))
 
+// SET-005: a package bundles existing services (by id) at a price below their full price. Placeholders (C-008).
 export const packages = [
-  {
-    id: 'p1',
-    name: 'Bridal glow (3 sessions)',
-    price: 12000,
-    items: 'Gold facial ×2, full waxing, threading, hair spa',
-  },
-  { id: 'p2', name: 'Festival ready', price: 2500, items: 'Fruit facial, threading, upper lip, hair spa' },
+  { id: 'p1', name: 'Bridal glow', price: 3200, serviceIds: ['s6', 's3', 's4', 's1', 's7'], order: 1 },
+  { id: 'p2', name: 'Festival ready', price: 1900, serviceIds: ['s5', 's1', 's2', 's7'], order: 2 },
 ].map((p) => ({ ...p, visible: true }))
 
 export const offers = [{ id: 'o1', title: 'Festive offer: 15% off facials', daysLeft: 7, visible: true }]
