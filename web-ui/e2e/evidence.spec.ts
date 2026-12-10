@@ -282,4 +282,22 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Save start times every' }).click()
     await expect(page.getByText(/don't fit/)).toHaveCount(0)
   })
+
+  test(`SET-011 request rules screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'SET-011', 'EVIDENCE_STORY=SET-011')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/owner/settings/rules')
+    await page.getByLabel('Email').fill(OWNER.email)
+    await page.getByLabel('Password').fill(OWNER.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByText('4 hours, then auto-decline', { exact: true })).toBeVisible()
+    await shot('1-rules')
+    await page.getByRole('button', { name: 'Change customers can cancel until' }).click()
+    await page.getByLabel('Hours before').fill('73')
+    await page.getByRole('button', { name: 'Save customers can cancel until' }).click()
+    await expect(page.getByText('Enter a whole number of hours from 0 to 72.')).toBeVisible()
+    await shot('2-edit-error')
+  })
 }

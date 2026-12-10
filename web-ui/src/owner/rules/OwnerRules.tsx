@@ -41,12 +41,31 @@ const CARDS: {
     label: 'Minutes between start times',
     done: (n) => `Start times every ${plural(n, 'minute')}.`,
   },
+  {
+    key: 'requestExpiryHours',
+    title: 'Answer requests within',
+    shows: (n) => `${plural(n, 'hour')}, then auto-decline`,
+    label: 'Hours to answer',
+    check: { min: 1, max: 72, error: 'Enter a whole number of hours from 1 to 72.' },
+    done: (n) => `Requests not answered within ${plural(n, 'hour')} are declined.`,
+  },
+  {
+    key: 'cancelCutoffHours',
+    title: 'Customers can cancel until',
+    shows: (n) => (n === 0 ? 'Any time before' : `${plural(n, 'hour')} before`),
+    label: 'Hours before',
+    check: { min: 0, max: 72, error: 'Enter a whole number of hours from 0 to 72.' },
+    done: (n) =>
+      n === 0
+        ? 'Customers can cancel any time before.'
+        : `Customers can cancel up to ${plural(n, 'hour')} before.`,
+  },
 ]
 
 /**
  * Owner → Settings → Booking rules (SET-010; prototype `#owner-rules`): how far ahead and how soon customers
- * can book, and how far apart start times are. Request expiry and cancellation (SET-011) and capacity
- * (SET-009) add their cards here later.
+ * can book, how far apart start times are (SET-010), how long a request waits and how late customers can
+ * cancel (SET-011). Capacity (SET-009) adds its card here later.
  */
 export function OwnerRules() {
   const injected = useContext(RulesStoreContext)
@@ -105,7 +124,7 @@ export function OwnerRules() {
       setError(card.check.error)
       return
     }
-    // The three rules are written together from what is on screen (repairs a broken saved value); sent
+    // All the rules are written together from what is on screen (repairs a broken saved value); sent
     // without waiting for the server (offline-safe); only a refusal is reported.
     setFailed('')
     store.save({ ...rules, [card.key]: n }).catch(() => {
