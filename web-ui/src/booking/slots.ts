@@ -1,10 +1,12 @@
 // Booking start times (SET-006). All dates and times are the parlour's — Asia/Kolkata — never the phone's
-// (V-1). BKG-002 (pick a time) must take its slots from `startTimes` (C-026); breaks (SET-007) and blocked
-// dates (SET-008) are applied on top of it by those stories.
+// (V-1). BKG-002 (pick a time) must take its slots from `startTimes` (C-026), passing the daily breaks
+// (SET-007); blocked dates (SET-008) are applied on top of it by that story.
 
 export type Day = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 export type DayHours = { open: string; close: string } | null
 export type WeekHours = Record<Day, DayHours>
+/** A daily break (SET-007), the same on every open day: no booking may overlap [start, end). */
+export type Break = { start: string; end: string }
 
 export const DAYS: { key: Day; name: string }[] = [
   { key: 'mon', name: 'Monday' },
@@ -49,18 +51,31 @@ export function dayOf(date: string): Day {
   return (['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const)[index]
 }
 
+const valid = (t: unknown): t is string => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
+
 /**
  * Start times ("HH:MM") on a parlour date for a service of `minutes`, every `step` minutes from opening,
- * ending by closing time. None on a closed day.
+ * ending by closing time, never overlapping a break (a service may end exactly when a break starts and
+ * start exactly when it ends). None on a closed day. Malformed breaks are ignored.
  */
-export function startTimes(date: string, hours: WeekHours, step: number, minutes: number): string[] {
+export function startTimes(
+  date: string,
+  hours: WeekHours,
+  step: number,
+  minutes: number,
+  breaks: readonly Break[] = [],
+): string[] {
   const today = hours[dayOf(date)]
-  const valid = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
   if (!today || !valid(today.open) || !valid(today.close)) return []
   if (!Number.isInteger(step) || step <= 0 || !Number.isInteger(minutes) || minutes <= 0) return []
   const open = toMinutes(today.open)
   const close = toMinutes(today.close)
+  const blocked = breaks
+    .filter((b) => valid(b.start) && valid(b.end) && b.start < b.end)
+    .map((b) => ({ start: toMinutes(b.start), end: toMinutes(b.end) }))
   const times: string[] = []
-  for (let t = open; t + minutes <= close; t += step) times.push(toHHMM(t))
+  for (let t = open; t + minutes <= close; t += step) {
+    if (!blocked.some((b) => t < b.end && t + minutes > b.start)) times.push(toHHMM(t))
+  }
   return times
 }

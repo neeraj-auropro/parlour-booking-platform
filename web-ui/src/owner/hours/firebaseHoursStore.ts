@@ -1,6 +1,6 @@
 import { doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
-import { DAYS, type DayHours, type WeekHours } from '../../booking/slots'
+import { DAYS, type Break, type DayHours, type WeekHours } from '../../booking/slots'
 import type { HoursStore } from './hoursStore'
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -15,6 +15,21 @@ function readDay(value: unknown): DayHours {
     open < close
     ? { open, close }
     : null
+}
+
+function readBreaks(value: unknown): Break[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((b: unknown) => {
+    if (!b || typeof b !== 'object') return []
+    const { start, end } = b as { start?: unknown; end?: unknown }
+    return typeof start === 'string' &&
+      typeof end === 'string' &&
+      HHMM.test(start) &&
+      HHMM.test(end) &&
+      start < end
+      ? [{ start, end }]
+      : []
+  })
 }
 
 export function firebaseHoursStore(): HoursStore {
@@ -33,6 +48,18 @@ export function firebaseHoursStore(): HoursStore {
     async saveWeek(week) {
       // Replaces the `hours` field only (other settings untouched); creates settings/parlour if missing.
       await setDoc(parlour, { hours: week }, { mergeFields: ['hours'] })
+    },
+    watchBreaks: (cb, onError) =>
+      onSnapshot(
+        parlour,
+        (snap) => {
+          cb(readBreaks(snap.get('breaks')))
+        },
+        onError,
+      ),
+    async saveBreaks(breaks) {
+      // Replaces the `breaks` field only; creates settings/parlour if missing.
+      await setDoc(parlour, { breaks }, { mergeFields: ['breaks'] })
     },
   }
 }

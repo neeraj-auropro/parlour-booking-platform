@@ -50,3 +50,37 @@ describe('slots', () => {
     })
   }
 })
+
+describe('breaks (SET-007)', () => {
+  const lunch = [{ start: '14:00', end: '15:00' }]
+
+  it('AC-1: a break from 14:00 to 15:00 → no booking can overlap that hour', () => {
+    const tuesday = startTimes('2026-12-15', hours, 15, 30, lunch)
+    // A 30-minute service may end exactly at 14:00 and start exactly at 15:00, nothing in between.
+    expect(tuesday).toContain('13:30')
+    expect(tuesday).not.toContain('13:45')
+    expect(tuesday.filter((t) => t >= '13:45' && t < '15:00')).toEqual([])
+    expect(tuesday).toContain('15:00')
+    // Every offered booking [t, t + 30) stays clear of [14:00, 15:00).
+    const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
+    expect(tuesday.every((t) => min(t) + 30 <= 14 * 60 || min(t) >= 15 * 60)).toBe(true)
+    // Without a break the same day has those times.
+    expect(startTimes('2026-12-15', hours, 15, 30)).toContain('14:15')
+  })
+
+  it('V-1: a 60-minute service starting 13:30 is not offered, because it would overlap the break', () => {
+    const tuesday = startTimes('2026-12-15', hours, 30, 60, lunch)
+    expect(tuesday).not.toContain('13:30')
+    expect(tuesday).toContain('13:00') // ends exactly at 14:00
+    expect(tuesday).not.toContain('14:30')
+    expect(tuesday).toContain('15:00')
+  })
+
+  it('AC-1: malformed breaks are ignored rather than blocking the day', () => {
+    expect(startTimes('2026-12-15', hours, 30, 60, [{ start: '15:00', end: '14:00' }])).toContain('14:00')
+    expect(startTimes('2026-12-15', hours, 30, 60, [{ start: '2pm', end: '15:00' }])).toContain('14:00')
+    // A long service spanning a back-to-front or zero-length break is still offered (SET-007 review).
+    expect(startTimes('2026-12-15', hours, 30, 120, [{ start: '15:00', end: '14:00' }])).toContain('13:30')
+    expect(startTimes('2026-12-15', hours, 30, 60, [{ start: '14:00', end: '14:00' }])).toContain('13:30')
+  })
+})
