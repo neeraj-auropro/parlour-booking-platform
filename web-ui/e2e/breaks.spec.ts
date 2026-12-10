@@ -34,29 +34,42 @@ async function setBreak(page: import('@playwright/test').Page, start: string, en
   await page.getByRole('button', { name: 'Save break' }).click()
 }
 
-test('AC-1: a break from 14:00 to 15:00 → no booking can overlap that hour; V-1: a 60-minute service starting 13:30 is not offered', async ({
-  page,
-}) => {
-  test.slow()
+async function signIn(page: import('@playwright/test').Page) {
   await page.goto('/owner/settings/hours')
   await page.getByLabel('Email').fill(OWNER.email)
   await page.getByLabel('Password').fill(OWNER.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'Hours & days off', level: 1 })).toBeVisible()
+}
 
+// Both tests change the same break, so they run one after the other.
+test.describe.configure({ mode: 'serial' })
+
+test('AC-1: a break from 14:00 to 15:00 → no booking can overlap that hour', async ({ page }) => {
+  test.slow()
+  await signIn(page)
   await setBreak(page, '14:00', '15:00')
   await expect(page.getByRole('region', { name: 'Daily break' }).getByText('14:00–15:00')).toBeVisible()
   await expect.poll(publicBreaks).toEqual([{ start: '14:00', end: '15:00' }])
-
   // What a customer's slots would be, from the data they read (C-026: BKG-002 uses startTimes).
-  const breaks = await publicBreaks()
-  const hourLong = startTimes('2026-12-15', ALL_OPEN, 30, 60, breaks)
-  expect(hourLong).not.toContain('13:30') // V-1
-  expect(hourLong.filter((t) => t > '13:00' && t < '15:00')).toEqual([]) // AC-1
-  expect(hourLong).toContain('13:00')
-  expect(hourLong).toContain('15:00')
+  const times = startTimes('2026-12-15', ALL_OPEN, 15, 30, await publicBreaks())
+  expect(times.filter((t) => t > '13:30' && t < '15:00')).toEqual([])
+  expect(times).toContain('13:30') // ends exactly at 14:00
+  expect(times).toContain('15:00')
+  await setBreak(page, '13:30', '14:30') // back to the seeded break
+  await expect.poll(publicBreaks).toEqual([{ start: '13:30', end: '14:30' }])
+})
 
-  // Back to the seeded break for the other phone size.
-  await setBreak(page, '13:30', '14:30')
+test('V-1: a 60-minute service starting 13:30 is not offered, because it would overlap the break', async ({
+  page,
+}) => {
+  test.slow()
+  await signIn(page)
+  await setBreak(page, '14:00', '15:00')
+  await expect.poll(publicBreaks).toEqual([{ start: '14:00', end: '15:00' }])
+  const hourLong = startTimes('2026-12-15', ALL_OPEN, 30, 60, await publicBreaks())
+  expect(hourLong).not.toContain('13:30')
+  expect(hourLong).toContain('13:00')
+  await setBreak(page, '13:30', '14:30') // back to the seeded break
   await expect.poll(publicBreaks).toEqual([{ start: '13:30', end: '14:30' }])
 })

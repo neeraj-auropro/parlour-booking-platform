@@ -79,5 +79,8 @@ describe('breaks (SET-007)', () => {
   it('AC-1: malformed breaks are ignored rather than blocking the day', () => {
     expect(startTimes('2026-12-15', hours, 30, 60, [{ start: '15:00', end: '14:00' }])).toContain('14:00')
     expect(startTimes('2026-12-15', hours, 30, 60, [{ start: '2pm', end: '15:00' }])).toContain('14:00')
+    // A long service spanning a back-to-front or zero-length break is still offered (SET-007 review).
+    expect(startTimes('2026-12-15', hours, 30, 120, [{ start: '15:00', end: '14:00' }])).toContain('13:30')
+    expect(startTimes('2026-12-15', hours, 30, 60, [{ start: '14:00', end: '14:00' }])).toContain('13:30')
   })
 })

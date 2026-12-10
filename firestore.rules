@@ -99,16 +99,13 @@ service cloud.firestore {
         || (resource != null && 'hours' in resource.data && request.resource.data.hours == resource.data.hours)
         || validHours(request.resource.data.hours);
     }
-    // SET-007: daily breaks — a list of at most 3 { start, end } "HH:MM" with start before end.
+    // SET-007: the daily break — a list of at most one { start, end } "HH:MM" with start before end.
     function validBreak(b) {
       return b is map && b.keys().hasOnly(['start', 'end']) && b.keys().hasAll(['start', 'end'])
         && validTime(b.start) && validTime(b.end) && b.start < b.end;
     }
     function validBreaks(b) {
-      return b is list && b.size() <= 3
-        && (b.size() < 1 || validBreak(b[0]))
-        && (b.size() < 2 || validBreak(b[1]))
-        && (b.size() < 3 || validBreak(b[2]));
+      return b is list && b.size() <= 1 && (b.size() < 1 || validBreak(b[0]));
     }
     function breaksOk() {
       return !('breaks' in request.resource.data)

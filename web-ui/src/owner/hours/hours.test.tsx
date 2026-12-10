@@ -210,6 +210,19 @@ describe('weekly hours', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the break. Try again.")
   })
 
+  it("a day's refusal stays on screen when the break is saved", async () => {
+    const store = memoryStore()
+    store.saveWeek = vi.fn(() => Promise.reject(new Error('denied')))
+    setup(store)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit Friday' }))
+    await user.click(screen.getByRole('button', { name: 'Save Friday' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save Friday. Try again.")
+    await user.click(screen.getByRole('button', { name: 'Edit break' }))
+    await user.click(screen.getByRole('button', { name: 'Save break' }))
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save Friday. Try again.")
+  })
+
   it('Settings links to Hours & days off', async () => {
     const router = createMemoryRouter(routes, { initialEntries: ['/owner/settings'] })
     render(

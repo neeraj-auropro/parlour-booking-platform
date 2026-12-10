@@ -29,6 +29,8 @@ export function OwnerHours() {
   const breakFocus = useRef(false)
   const [notice, setNotice] = useState('')
   const [failed, setFailed] = useState('')
+  // The break has its own alert, so saving one editor never wipes the other's unread refusal.
+  const [breakFailed, setBreakFailed] = useState('')
 
   useEffect(
     () =>
@@ -126,10 +128,10 @@ export function OwnerHours() {
     }
     const next = on ? [{ start, end }] : []
     // Sent without waiting for the server (offline-safe); only a refusal is reported.
-    setFailed('')
+    setBreakFailed('')
     store.saveBreaks(next).catch(() => {
       setNotice('')
-      setFailed("Couldn't save the break. Try again.")
+      setBreakFailed("Couldn't save the break. Try again.")
     })
     setNotice(on ? `Break: ${start}–${end}.` : 'No break.')
     closeBreak()
@@ -166,6 +168,11 @@ export function OwnerHours() {
       {failed && (
         <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
           {failed}
+        </p>
+      )}
+      {breakFailed && (
+        <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
+          {breakFailed}
         </p>
       )}
       <ul aria-label="Week" className="flex flex-col gap-3">

@@ -38,7 +38,7 @@ describe('daily breaks rules', () => {
     }
   })
 
-  it('V-1: a break that would let a 13:30 hour-long booking through cannot be saved malformed', async () => {
+  it('AC-1: only one well-formed break { start, end } with start before end can be saved', async () => {
     const bad: unknown[] = [
       [brk('15:00', '14:00')],
       [brk('14:00', '14:00')],
@@ -48,18 +48,11 @@ describe('daily breaks rules', () => {
       [{ start: '14:00', end: '15:00', note: 'x' }],
       ['14:00-15:00'],
       { start: '14:00', end: '15:00' },
-      [brk('09:00', '09:30'), brk('11:00', '11:15'), brk('14:00', '15:00'), brk('17:00', '17:15')],
-      [brk('14:00', '15:00'), brk('15:00', '14:00')],
-      [brk('11:00', '11:15'), brk('14:00', '15:00'), 'x'],
+      [brk('11:00', '11:15'), brk('14:00', '15:00')], // one daily break only
     ]
     for (const breaks of bad) {
       await h.denied('owner', (db) => db.doc('settings/parlour').update({ breaks }))
     }
-    await h.allowed('owner', (db) =>
-      db
-        .doc('settings/parlour')
-        .update({ breaks: [brk('11:00', '11:15'), brk('14:00', '15:00'), brk('17:00', '17:15')] }),
-    )
     await h.allowed('owner', (db) => db.doc('settings/parlour').update({ breaks: [] }))
     // A fresh database: setting breaks alone creates the document.
     await h.seed((db) => db.doc('settings/parlour').delete())

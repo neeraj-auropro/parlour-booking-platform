@@ -71,7 +71,7 @@ export function startTimes(
   const open = toMinutes(today.open)
   const close = toMinutes(today.close)
   const blocked = breaks
-    .filter((b) => valid(b.start) && valid(b.end)) // one ending before it starts overlaps nothing
+    .filter((b) => valid(b.start) && valid(b.end) && b.start < b.end)
     .map((b) => ({ start: toMinutes(b.start), end: toMinutes(b.end) }))
   const times: string[] = []
   for (let t = open; t + minutes <= close; t += step) {
