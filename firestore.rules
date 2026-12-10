@@ -77,9 +77,32 @@ service cloud.firestore {
     // ACC-006: the parlour's public data — settings, menu, offers and closed dates — is readable by
     // everyone and changeable only by the owner. Enforced here, never by hiding buttons (V-2).
     // Only settings/parlour is public; any other settings doc (push tokens, secrets) stays denied.
+    // SET-006: weekly hours — seven days, each null (closed) or { open, close } as "HH:MM", open before close.
+    // Checked only when an update touches `hours`, so other settings can change on their own.
+    function validTime(t) {
+      return t is string && t.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+    function validDay(d) {
+      return d == null
+        || (d is map && d.keys().hasOnly(['open', 'close']) && d.keys().hasAll(['open', 'close'])
+            && validTime(d.open) && validTime(d.close) && d.open < d.close);
+    }
+    function validHours(h) {
+      return h is map
+        && h.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+        && h.keys().hasAll(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+        && validDay(h.mon) && validDay(h.tue) && validDay(h.wed) && validDay(h.thu)
+        && validDay(h.fri) && validDay(h.sat) && validDay(h.sun);
+    }
+    function hoursOk() {
+      return !('hours' in request.resource.data)
+        || (resource != null && 'hours' in resource.data && request.resource.data.hours == resource.data.hours)
+        || validHours(request.resource.data.hours);
+    }
     match /settings/parlour {
       allow read: if true;
-      allow write: if isOwner();
+      allow create, update: if isOwner() && hoursOk();
+      allow delete: if isOwner();
     }
     // SET-001: a category is { name: 1–40 characters, order: whole number ≥ 0 } — nothing else.
     function validCategory(d) {

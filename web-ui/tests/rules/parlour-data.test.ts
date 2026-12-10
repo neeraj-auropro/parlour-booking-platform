@@ -34,7 +34,11 @@ let h: Harness
 
 // Well-formed documents per collection (categories SET-001, services SET-002 are validated).
 const VALID: Record<string, object> = {
-  settings: { name: 'seeded', rules: { slotStepMinutes: 15 } },
+  settings: {
+    name: 'seeded',
+    rules: { slotStepMinutes: 15 },
+    hours: Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, null])),
+  },
   categories: { name: 'Seeded', order: 1 },
   services: { name: 'Seeded', categoryId: 'threading', minutes: 15, price: 60, order: 1, visible: true },
 }
