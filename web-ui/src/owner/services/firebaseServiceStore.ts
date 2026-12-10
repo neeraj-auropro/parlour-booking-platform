@@ -1,6 +1,7 @@
 import { addDoc, collection, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
 import type { Category } from '../categories/categoryStore'
+import { SLOT_STEPS } from '../rules/rulesStore'
 import type { Menu, Service, ServiceStore } from './serviceStore'
 
 export function firebaseServiceStore(): ServiceStore {
@@ -48,7 +49,7 @@ export function firebaseServiceStore(): ServiceStore {
           (snap) => {
             const step: unknown = snap.get('rules.slotStepMinutes')
             // Same default as the rules (C-021): a whole number above 0, else 15 minutes.
-            slotStep = typeof step === 'number' && Number.isInteger(step) && step > 0 ? step : 15
+            slotStep = SLOT_STEPS.some((s) => s === step) ? (step as number) : 15
             emit()
           },
           onError,

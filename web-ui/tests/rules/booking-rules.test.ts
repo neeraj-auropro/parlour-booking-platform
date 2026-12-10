@@ -73,9 +73,14 @@ describe('booking window rules', () => {
       db.doc('settings/parlour').set({ rules: { windowDays: 30 } }, { mergeFields: ['rules.windowDays'] }),
     )
     await h.seed((db) => db.doc('settings/parlour').set({ name: 'Parlour', rules: { slotStepMinutes: 7 } }))
-    // A broken saved rule can be repaired by saving it; saving another one alone is refused until then.
-    await h.denied('owner', (db) => db.doc('settings/parlour').update({ 'rules.windowDays': 30 }))
+    // A broken value saved elsewhere never blocks saving another rule; saving it again must be valid.
+    await h.allowed('owner', (db) => db.doc('settings/parlour').update({ 'rules.windowDays': 30 }))
+    await h.denied('owner', (db) => db.doc('settings/parlour').update({ 'rules.slotStepMinutes': 8 }))
     await h.allowed('owner', (db) => db.doc('settings/parlour').update({ 'rules.slotStepMinutes': 15 }))
+    await h.seed((db) =>
+      db.doc('settings/parlour').set({ name: 'Parlour', rules: { ...RULES, requestExpiryHours: '4' } }),
+    )
+    await h.allowed('owner', (db) => db.doc('settings/parlour').update({ 'rules.minNoticeHours': 3 }))
     await h.seed((db) => db.doc('settings/parlour').set({ name: 'Parlour', rules: RULES }))
   })
 })

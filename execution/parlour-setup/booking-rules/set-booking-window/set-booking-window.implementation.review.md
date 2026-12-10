@@ -1,6 +1,6 @@
 # Implementation review: SET-010 Set booking window
 **Status**: Done
-**Branch**: story/SET-010-set-booking-window  ·  **Issue**: #26  ·  **PR**: —
+**Branch**: story/SET-010-set-booking-window  ·  **Issue**: #26  ·  **PR**: #95
 
 ## Plan
 
@@ -11,15 +11,17 @@
   add their cards to this screen later. Sent without waiting for the server; refusal reported; focus returns.
 - **Slot step and existing services (C-022)**: changing the step never blocks anything; the screen lists the
   services whose duration is not a multiple of the new step ("Upper lip (15 min) doesn't fit 30-minute steps")
-  so she can adjust them in Services. Display only — confirm with the person (question 11).
+  so she can adjust them in Services. Display only — recorded in C-022, to confirm with the person.
 - **Window and notice (AC-1)**: the time-picking screen is BKG-002. A shared pure `withinBookingWindow(date,
   times, now, rules)` in `src/booking/slots.ts` keeps only start times at least `minNoticeHours` after `now`
   and no later than `windowDays × 24 h` after `now` (real instants, parlour time). BKG-002 must apply it on
   top of `startTimes` (C-030); BKG-003's rules must refuse requests outside it using the server's time, never
   the phone's.
 - **Data**: `settings/parlour.rules.{ windowDays, minNoticeHours, slotStepMinutes }` (architecture.md; sample
-  data already has them). Each save writes only its own field (`setDoc` with `mergeFields`), so it works on a
-  fresh database.
+  data already has them). Each save writes the three SET-010 fields together from what is on screen (`setDoc`
+  with `mergeFields`): works on a fresh database and repairs a broken saved value; other rules are untouched.
+  The editor starts from the value when Change is tapped; a change made on another device at the same moment
+  is overwritten (one owner — accepted).
 - **Rules**: an update that changes `rules` must leave a map with only the known keys, windowDays int 1–365,
   minNoticeHours int 0–72, slotStepMinutes one of 5/10/15/20/30/60; the SET-011 keys (requestExpiryHours,
   cancelCutoffHours) only need to be whole numbers ≥ 0 until SET-011 sets their limits.
@@ -78,3 +80,14 @@ any number. One survivor was equivalent (an invalid `now` already offers nothing
   `startTimes`, and BKG-003's rules must refuse requests outside the window using `request.time`.
 - **C-022**: changing the step lists services that no longer fit (display only, nothing blocked) — to confirm
   with the person (question 11).
+
+## Review fixes
+Independent review of PR #95:
+1. C-022 updated: decided for SET-010 (display only), to confirm, with the question for the person.
+2. Review file corrected (all three fields are written; PR number).
+3. Rules check only the rule keys that change, so a broken value saved elsewhere (e.g. a SET-011 key written as
+   text) never blocks saving another rule. Rules test added.
+4. One list of slot steps (5/10/15/20/30/60) in the rules (`slotSteps()`, used by `slotStep()` for services),
+   the Services screen and this screen; anything else counts as 15 everywhere.
+5. Concurrent edits from two devices: documented as accepted (one owner).
+6. E2E really changes the notice (3, then back to 2) and always restores the seeded rules after the test.

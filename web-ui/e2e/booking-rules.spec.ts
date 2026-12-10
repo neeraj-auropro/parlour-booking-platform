@@ -1,7 +1,7 @@
 // SET-010 end to end on the emulators (seeded owner; seeded rules 14 days, 2 hours, 15 minutes), phone sizes.
 import { expect, test, type Page } from '@playwright/test'
 import { parlourDate, withinBookingWindow } from '../src/booking/slots'
-import { DOCS } from './support'
+import { ADMIN, DOCS } from './support'
 
 const OWNER = { email: process.env.SEED_OWNER_EMAIL ?? '', password: process.env.SEED_OWNER_PASSWORD ?? '' }
 
@@ -38,6 +38,8 @@ test('AC-1: a window of 30 days and notice of 2 hours → nothing earlier than 2
 
   await change(page, 'book up to', 'Days ahead', '30')
   await expect(page.getByText('30 days ahead', { exact: true })).toBeVisible()
+  await change(page, 'minimum notice', 'Hours of notice', '3')
+  await expect.poll(publicWindow).toEqual({ windowDays: 30, minNoticeHours: 3 })
   await change(page, 'minimum notice', 'Hours of notice', '2')
   await expect.poll(publicWindow).toEqual({ windowDays: 30, minNoticeHours: 2 })
 
@@ -61,7 +63,27 @@ test('AC-1: a window of 30 days and notice of 2 hours → nothing earlier than 2
   expect(withinBookingWindow(plusDays(today, 31), all, now, window)).toEqual([])
   expect(withinBookingWindow(plusDays(today, 2), all, now, window)).toHaveLength(48)
 
-  // Back to the seeded window for the other phone size.
   await change(page, 'book up to', 'Days ahead', '14')
   await expect.poll(publicWindow).toEqual({ windowDays: 14, minNoticeHours: 2 })
+})
+
+// Back to the seeded rules for the other phone size, even if the test failed half way.
+test.afterEach(async () => {
+  const res = await fetch(
+    `${DOCS}/settings/parlour?updateMask.fieldPaths=rules.windowDays&updateMask.fieldPaths=rules.minNoticeHours`,
+    {
+      method: 'PATCH',
+      headers: ADMIN,
+      body: JSON.stringify({
+        fields: {
+          rules: {
+            mapValue: {
+              fields: { windowDays: { integerValue: '14' }, minNoticeHours: { integerValue: '2' } },
+            },
+          },
+        },
+      }),
+    },
+  )
+  expect(res.ok).toBe(true)
 })
