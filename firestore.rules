@@ -112,9 +112,28 @@ service cloud.firestore {
         || (resource != null && 'breaks' in resource.data && request.resource.data.breaks == resource.data.breaks)
         || validBreaks(request.resource.data.breaks);
     }
+    // SET-010: booking rules — window 1–365 days, notice 0–72 hours, slot step 5/10/15/20/30/60 minutes. The
+    // SET-011 keys only need to be whole numbers >= 0 until SET-011 sets their limits. Absent keys use defaults.
+    function wholeIn(r, k, lo, hi) {
+      return !(k in r) || (r[k] is int && r[k] >= lo && r[k] <= hi);
+    }
+    function validRules(r) {
+      return r is map
+        && r.keys().hasOnly(['windowDays', 'minNoticeHours', 'slotStepMinutes', 'requestExpiryHours', 'cancelCutoffHours'])
+        && wholeIn(r, 'windowDays', 1, 365)
+        && wholeIn(r, 'minNoticeHours', 0, 72)
+        && (!('slotStepMinutes' in r) || r.slotStepMinutes in [5, 10, 15, 20, 30, 60])
+        && wholeIn(r, 'requestExpiryHours', 0, 1000000)
+        && wholeIn(r, 'cancelCutoffHours', 0, 1000000);
+    }
+    function rulesOk() {
+      return !('rules' in request.resource.data)
+        || (resource != null && 'rules' in resource.data && request.resource.data.rules == resource.data.rules)
+        || validRules(request.resource.data.rules);
+    }
     match /settings/parlour {
       allow read: if true;
-      allow create, update: if isOwner() && hoursOk() && breaksOk();
+      allow create, update: if isOwner() && hoursOk() && breaksOk() && rulesOk();
       allow delete: if isOwner();
     }
     // SET-001: a category is { name: 1–40 characters, order: whole number ≥ 0 } — nothing else.

@@ -79,3 +79,31 @@ export function startTimes(
   }
   return times
 }
+
+/** How far ahead and how soon customers may book (SET-010): settings/parlour.rules. */
+export interface BookingWindow {
+  windowDays: number
+  minNoticeHours: number
+}
+
+/**
+ * Of `times` on a parlour date, those at least `minNoticeHours` after `now` and no later than `windowDays`
+ * days after it — real instants, so the phone's timezone never matters. BKG-002 must apply this on top of
+ * `startTimes` (C-030); BKG-003's rules must refuse the rest using the server's time, never the phone's.
+ */
+export function withinBookingWindow(
+  date: string,
+  times: readonly string[],
+  now: Date,
+  { windowDays, minNoticeHours }: BookingWindow,
+): string[] {
+  const at = now.getTime()
+  if (!Number.isInteger(windowDays) || windowDays < 1) return []
+  if (!Number.isInteger(minNoticeHours) || minNoticeHours < 0) return []
+  const earliest = at + minNoticeHours * 3_600_000
+  const latest = at + windowDays * 86_400_000
+  return times.filter((t) => {
+    const when = slotInstant(date, t).getTime()
+    return when >= earliest && when <= latest
+  })
+}

@@ -15,7 +15,8 @@ const ownerPage =
       | 'OwnerCategories'
       | 'OwnerServices'
       | 'OwnerHours'
-      | 'OwnerPackages',
+      | 'OwnerPackages'
+      | 'OwnerRules',
   ) =>
   async () => {
     const pages = await import('../owner/pages')
@@ -59,6 +60,7 @@ export const routes: RouteObject[] = [
       { path: 'settings/categories', lazy: ownerPage('OwnerCategories') },
       { path: 'settings/services', lazy: ownerPage('OwnerServices') },
       { path: 'settings/packages', lazy: ownerPage('OwnerPackages') },
+      { path: 'settings/rules', lazy: ownerPage('OwnerRules') },
       { path: 'settings/hours', lazy: ownerPage('OwnerHours') },
       { path: '*', element: <NotFound /> },
     ],

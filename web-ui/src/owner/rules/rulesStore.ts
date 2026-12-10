@@ -1,0 +1,28 @@
+import { createContext } from 'react'
+import type { BookingWindow } from '../../booking/slots'
+import type { Service } from '../services/serviceStore'
+
+/** settings/parlour.rules for SET-010: the booking window, minimum notice and slot step. */
+export interface BookingRules extends BookingWindow {
+  slotStepMinutes: number
+}
+
+/** Placeholders until the person decides (C-008, C-021); the same defaults as the rules and the app. */
+export const DEFAULT_RULES: BookingRules = { windowDays: 14, minNoticeHours: 2, slotStepMinutes: 15 }
+export const SLOT_STEPS = [5, 10, 15, 20, 30, 60] as const
+
+export interface RulesData {
+  rules: BookingRules
+  /** Live services, to show which no longer fit a new slot step (C-022). */
+  services: Service[]
+}
+
+/** The owner's booking rules (SET-010). Firebase implements it; tests use an in-memory store. */
+export interface RulesStore {
+  /** Live rules (missing or broken values read as the defaults); calls onError if they cannot be read. */
+  watch: (cb: (data: RulesData) => void, onError: () => void) => () => void
+  /** Writes the window, notice and step together (repairs a broken saved value; other rules untouched). */
+  save: (rules: BookingRules) => Promise<void>
+}
+
+export const RulesStoreContext = createContext<RulesStore | null>(null)

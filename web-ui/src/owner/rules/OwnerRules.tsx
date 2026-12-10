@@ -1,0 +1,228 @@
+import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
+import { Link } from 'react-router'
+import { Button, ErrorState, Select, Skeleton, TextField } from '../../ui'
+import { firebaseRulesStore } from './firebaseRulesStore'
+import { RulesStoreContext, SLOT_STEPS, type BookingRules, type RulesData } from './rulesStore'
+
+type Key = keyof BookingRules
+
+const plural = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? '' : 's'}`
+
+/** One card per rule: title, how it reads, the editor's label, its range and the confirmation. */
+const CARDS: {
+  key: Key
+  title: string
+  shows: (n: number) => string
+  label: string
+  check?: { min: number; max: number; error: string }
+  done: (n: number) => string
+}[] = [
+  {
+    key: 'windowDays',
+    title: 'Book up to',
+    shows: (n) => `${plural(n, 'day')} ahead`,
+    label: 'Days ahead',
+    check: { min: 1, max: 365, error: 'Enter a whole number of days from 1 to 365.' },
+    done: (n) => `Customers can book up to ${plural(n, 'day')} ahead.`,
+  },
+  {
+    key: 'minNoticeHours',
+    title: 'Minimum notice',
+    shows: (n) => (n === 0 ? 'No notice needed' : plural(n, 'hour')),
+    label: 'Hours of notice',
+    check: { min: 0, max: 72, error: 'Enter a whole number of hours from 0 to 72.' },
+    done: (n) =>
+      n === 0 ? 'Customers can book any time from now.' : `Customers must book ${plural(n, 'hour')} ahead.`,
+  },
+  {
+    key: 'slotStepMinutes',
+    title: 'Start times every',
+    shows: (n) => plural(n, 'minute'),
+    label: 'Minutes between start times',
+    done: (n) => `Start times every ${plural(n, 'minute')}.`,
+  },
+]
+
+/**
+ * Owner → Settings → Booking rules (SET-010; prototype `#owner-rules`): how far ahead and how soon customers
+ * can book, and how far apart start times are. Request expiry and cancellation (SET-011) and capacity
+ * (SET-009) add their cards here later.
+ */
+export function OwnerRules() {
+  const injected = useContext(RulesStoreContext)
+  const store = useMemo(() => injected ?? firebaseRulesStore(), [injected])
+  const [data, setData] = useState<RulesData | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [editing, setEditing] = useState<{ key: Key; value: string } | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [failed, setFailed] = useState('')
+  // After Save/Cancel, focus returns to that rule's Change button once it is back on screen.
+  const pendingFocus = useRef<Key | null>(null)
+
+  useEffect(
+    () =>
+      store.watch(setData, () => {
+        setLoadFailed(true)
+      }),
+    [store, attempt],
+  )
+
+  useEffect(() => {
+    const key = pendingFocus.current
+    if (!key || editing) return
+    const back = document.querySelector<HTMLElement>(`[data-change-rule="${key}"]`)
+    if (!back) return
+    back.focus()
+    pendingFocus.current = null
+  }, [editing, data])
+
+  if (loadFailed)
+    return (
+      <ErrorState
+        title="Couldn't load the booking rules."
+        message="Check your connection and try again."
+        onRetry={() => {
+          setLoadFailed(false)
+          setAttempt((n) => n + 1)
+        }}
+      />
+    )
+  if (!data) return <Skeleton label="Loading" />
+  const { rules, services } = data
+  const step = rules.slotStepMinutes
+  const misfits = services.filter((s) => s.minutes % step !== 0)
+
+  function save(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!editing) return
+    const card = CARDS.find((c) => c.key === editing.key)
+    if (!card) return
+    const text = editing.value.trim()
+    const n = Number(text)
+    if (card.check && (!/^\d+$/.test(text) || n < card.check.min || n > card.check.max)) {
+      setError(card.check.error)
+      return
+    }
+    // The three rules are written together from what is on screen (repairs a broken saved value); sent
+    // without waiting for the server (offline-safe); only a refusal is reported.
+    setFailed('')
+    store.save({ ...rules, [card.key]: n }).catch(() => {
+      setNotice('')
+      setFailed("Couldn't save the booking rules. Try again.")
+    })
+    setNotice(card.done(n))
+    close(card.key)
+  }
+
+  function close(key: Key) {
+    pendingFocus.current = key
+    setEditing(null)
+    setError('')
+  }
+
+  return (
+    <section data-area="owner-area" className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <Link
+          to="/owner/settings"
+          aria-label="Back to settings"
+          className="min-h-tap min-w-tap inline-flex items-center justify-center rounded-round border border-line bg-surface"
+        >
+          <span aria-hidden="true">‹</span>
+        </Link>
+        <h1 className="font-heading text-heading">Booking rules</h1>
+      </div>
+      <p role="status" className={notice ? 'rounded-control bg-success-soft p-3 text-success' : 'sr-only'}>
+        {notice}
+      </p>
+      {failed && (
+        <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
+          {failed}
+        </p>
+      )}
+      <ul aria-label="Booking rules" className="flex flex-col gap-3">
+        {CARDS.map((card) => {
+          const isEditing = editing?.key === card.key
+          return (
+            <li key={card.key} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold">{card.title}</h2>
+                  {!isEditing && <p className="text-small text-muted">{card.shows(rules[card.key])}</p>}
+                </div>
+                {!isEditing && (
+                  <Button
+                    variant="ghost"
+                    aria-label={`Change ${card.title.toLowerCase()}`}
+                    data-change-rule={card.key}
+                    onClick={() => {
+                      setNotice('')
+                      setError('')
+                      setEditing({ key: card.key, value: String(rules[card.key]) })
+                    }}
+                  >
+                    Change
+                  </Button>
+                )}
+              </div>
+              {card.key === 'slotStepMinutes' && !isEditing && misfits.length > 0 && (
+                <p className="text-small font-semibold text-warning">
+                  {`These don't fit ${String(step)}-minute steps: ${misfits
+                    .map((s) => `${s.name} (${String(s.minutes)} min)`)
+                    .join(', ')}. Change their durations in `}
+                  <Link to="/owner/settings/services" className="underline">
+                    Services
+                  </Link>
+                  .
+                </p>
+              )}
+              {isEditing && (
+                <form onSubmit={save} noValidate className="flex flex-col gap-3">
+                  {card.check ? (
+                    <TextField
+                      label={card.label}
+                      inputMode="numeric"
+                      autoFocus
+                      value={editing.value}
+                      error={error}
+                      onChange={(e) => {
+                        setEditing({ ...editing, value: e.target.value })
+                        setError('')
+                      }}
+                    />
+                  ) : (
+                    <Select
+                      label={card.label}
+                      autoFocus
+                      value={editing.value}
+                      options={SLOT_STEPS.map((s) => ({ value: String(s), label: plural(s, 'minute') }))}
+                      hint="Service durations should be a multiple of this."
+                      onChange={(e) => {
+                        setEditing({ ...editing, value: e.target.value })
+                      }}
+                    />
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" aria-label={`Save ${card.title.toLowerCase()}`}>
+                      Save
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        close(card.key)
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
