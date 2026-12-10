@@ -62,6 +62,8 @@ describe('blocked dates rules', () => {
     const bad: Record<string, unknown>[] = [
       { ...WHOLE, to: '2026-12-19' }, // ends before it starts
       { ...WHOLE, from: '20-12-2026' },
+      { ...WHOLE, from: '2026-13-01', to: '2026-13-02' }, // no 13th month
+      { ...WHOLE, to: '2026-12-32' },
       { ...WHOLE, to: 20261222 },
       { ...TIMED, to: '2026-12-16' }, // a time range over two days
       { ...TIMED, end: '13:00' },

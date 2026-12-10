@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookingsInBlock, dayClosure, openTimes, type Block, type BookingTime } from './blocks'
+import { bookingsInBlock, dayClosure, openTimes, timeClosures, type Block, type BookingTime } from './blocks'
 
 const diwali: Block = {
   id: 'b1',
@@ -26,8 +26,15 @@ describe('blocked dates', () => {
     expect(dayClosure('2026-12-23', [diwali])).toBeNull()
     // No reason given → "Closed".
     expect(dayClosure('2026-12-20', [{ ...diwali, reason: '  ' }])).toEqual({ reason: 'Closed' })
-    // A time range closes only those hours, not the day.
+    // A time range closes only those hours, not the day — and customers see its reason for those hours.
     expect(dayClosure('2026-12-15', [wedding])).toBeNull()
+    expect(timeClosures('2026-12-15', [{ ...wedding, reason: 'Family function' }, diwali])).toEqual([
+      { start: '14:00', end: '17:00', reason: 'Family function' },
+    ])
+    expect(timeClosures('2026-12-15', [wedding])).toEqual([
+      { start: '14:00', end: '17:00', reason: 'Closed' },
+    ])
+    expect(timeClosures('2026-12-16', [wedding])).toEqual([])
   })
 
   it('AC-1: start times overlapping a time-range block are not offered; whole days offer none', () => {
@@ -60,5 +67,11 @@ describe('blocked dates', () => {
     ]
     expect(bookingsInBlock(wedding, bookings).map((b) => b.id)).toEqual(['b', 'd'])
     expect(bookingsInBlock(diwali, bookings).map((b) => b.id)).toEqual(['f'])
+    // A booking whose start or length cannot be read is shown rather than missed.
+    const unreadable: BookingTime[] = [
+      { id: 'g', date: '2026-12-15', start: '14:00', minutes: Number.NaN, status: 'confirmed' },
+      { id: 'h', date: '2026-12-15', start: '', minutes: 30, status: 'confirmed' },
+    ]
+    expect(bookingsInBlock(wedding, unreadable).map((b) => b.id)).toEqual(['g', 'h'])
   })
 })

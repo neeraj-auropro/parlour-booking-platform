@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -170,9 +170,10 @@ describe('blocked dates', () => {
     expect(store.add).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Block anyway' })).toHaveFocus()
 
-    // Go back: nothing saved, the form is still filled in.
+    // Go back: nothing saved, the form is still filled in, focus is on Save.
     await user.click(screen.getByRole('button', { name: 'Go back' }))
     expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save block' })).toHaveFocus()
     expect(screen.getByLabelText('From')).toHaveValue('2026-12-15')
     expect(store.add).not.toHaveBeenCalled()
 
@@ -198,6 +199,54 @@ describe('blocked dates', () => {
     expect(store.add).not.toHaveBeenCalled()
   })
 
+  it('AC-2: while bookings are checked the form is locked, and a check that returns after leaving saves nothing', async () => {
+    const store = memoryStore([])
+    let answer: (found: BookingInBlock[]) => void = () => undefined
+    vi.mocked(store.bookingsInside).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    )
+    setup(store)
+    const user = await fillDates('2026-12-15', '2026-12-15')
+    await user.click(screen.getByRole('button', { name: 'Save block' }))
+    // Nothing that was checked can change while the check runs.
+    expect(screen.getByLabelText('From', { selector: 'input' })).toBeDisabled()
+    expect(screen.getByLabelText('To', { selector: 'input' })).toBeDisabled()
+    expect(screen.getByRole('switch', { name: 'Whole day' })).toBeDisabled()
+    expect(screen.getByLabelText('Reason customers see')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    // She leaves the screen; the answer comes back afterwards and must not save anything.
+    cleanup()
+    answer([])
+    await new Promise((r) => setTimeout(r, 0))
+    expect(store.add).not.toHaveBeenCalled()
+  })
+
+  it('AC-2: "Block anyway" saves exactly the block that was checked', async () => {
+    const inside: BookingInBlock[] = [
+      { id: 'bk1', date: '2026-12-15', start: '10:00', minutes: 30, customerName: 'Meena', services: [] },
+    ]
+    const store = setup(memoryStore([], inside))
+    const user = await fillDates('2026-12-15', '2026-12-15')
+    await user.click(screen.getByRole('button', { name: 'Save block' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Meena · Tue 15 Dec, 10:00–10:30')
+    expect(screen.getByLabelText('To', { selector: 'input' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Block anyway' }))
+    expect(store.add).toHaveBeenCalledWith({
+      from: '2026-12-15',
+      to: '2026-12-15',
+      start: null,
+      end: null,
+      reason: '',
+    })
+    // Opening the form again starts clean: no old warning.
+    await user.click(await screen.findByRole('button', { name: 'Block dates' }))
+    expect(screen.queryByRole('button', { name: 'Block anyway' })).toBeNull()
+    expect(screen.getByLabelText('To', { selector: 'input' })).toBeEnabled()
+  })
+
   it('a block can be removed; a refused save is reported; a load failure can be retried', async () => {
     const store = setup()
     const user = userEvent.setup()
@@ -210,8 +259,17 @@ describe('blocked dates', () => {
 
     vi.mocked(store.add).mockRejectedValueOnce(new Error('denied'))
     await fillDates('2026-12-20', '2026-12-20')
+    await user.type(screen.getByLabelText('Reason customers see'), 'Holiday')
     await user.click(screen.getByRole('button', { name: 'Save block' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the block. Try again.")
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't save the block. Check it and save again.",
+    )
+    // The form comes back filled in, so nothing has to be typed again.
+    expect(screen.getByLabelText('From', { selector: 'input' })).toHaveValue('2026-12-20')
+    expect(screen.getByLabelText('Reason customers see')).toHaveValue('Holiday')
+    // Editing clears the old refusal.
+    await user.type(screen.getByLabelText('Reason customers see'), '!')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('a load failure can be retried', async () => {

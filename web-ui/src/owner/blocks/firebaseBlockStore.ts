@@ -49,7 +49,8 @@ export function firebaseBlockStore(): BlockStore {
           id: d.id,
           date: text(d.get('date')) ?? '',
           start: text(d.get('start')) ?? '',
-          minutes: Number(d.get('minutes') ?? 0),
+          // Unreadable lengths stay NaN so the booking counts as inside the block (warn rather than miss).
+          minutes: typeof d.get('minutes') === 'number' ? (d.get('minutes') as number) : Number.NaN,
           status: text(d.get('status')) ?? '',
           customerId: text(d.get('customerId')) ?? '',
           services: d.get('services') as unknown,

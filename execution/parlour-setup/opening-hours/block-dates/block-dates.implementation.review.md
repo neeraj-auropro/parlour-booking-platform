@@ -1,6 +1,6 @@
 # Implementation review: SET-008 Block holidays and busy days
 **Status**: Done
-**Branch**: story/SET-008-block-dates  ·  **Issue**: #24  ·  **PR**: —
+**Branch**: story/SET-008-block-dates  ·  **Issue**: #24  ·  **PR**: #97
 
 ## Plan
 
@@ -77,7 +77,7 @@ over days; whole day keeps times; rules: range over days, long reason, reversed 
 | ui: prototype `#owner-hours` "Block dates" | `screenshots/` empty, form error, warning, list; light/dark; Android/iPhone |
 | ui: states / a11y | skeleton, load error + retry, empty, field errors, warning, status, refusal; axe on list and warning; focus to "Block anyway" and back to "Block dates" |
 | data | rules for every identity; block has no personal fields; warning reads from the server, never the cache |
-| process: checks | `npm run check` 179 tests, lint/format/typecheck clean; build ok; `npm run test:rules` 67 tests; blocks + breaks e2e pass on android and iphone |
+| process: checks | `npm run check` 181 tests, lint/format/typecheck clean; build ok; `npm run test:rules` 67 tests; blocks + breaks e2e pass on android and iphone |
 
 ## Deviations
 - **C-032**: customers' closed days and times are proved through `blocks.ts`; BKG-002/CX-003 must use
@@ -87,3 +87,20 @@ over days; whole day keeps times; rules: range over days, long reason, reversed 
   added again rather than edited. To confirm with the person.
 - The warning check and the save are separate (a booking confirmed in between is not caught here — C-032 makes
   BKG-007 refuse it).
+
+## Review fixes (PR #97 review)
+- **Must-fix: the bookings check could be bypassed.** Editing or cancelling while the check ran could save an
+  unchecked or cancelled block. Now every field and Cancel are locked while checking and while the warning is up;
+  the checked block travels with the warning and "Block anyway" saves exactly that; a check that returns after the
+  form changed, closed or the screen went away is ignored. Tests: "AC-2: while bookings are checked the form is
+  locked, and a check that returns after leaving saves nothing" and "AC-2: \"Block anyway\" saves exactly the
+  block that was checked".
+- A time range's reason now reaches customers: `timeClosures(date, blocks)` gives the closed hours with their reason;
+  BKG-002 must show them (C-032 updated).
+- A refused save reopens the form filled in ("Couldn't save the block. Check it and save again."); editing clears
+  old alerts; focus goes to Save after "Go back" and to the form or "Block dates" after Remove.
+- Rules: dates must have a real month (01–12) and day (01–31). Reason hint: "Customers see it, so no names."
+- A booking with an unreadable start or length counts as inside the block (warn rather than miss).
+- Mutations on the fixes (each failed a test): stale-result guard removed; no lock while checking; Cancel enabled
+  while checking; Go-back focus; refused save not reopened. "Clear the warning when the form opens" was redundant
+  (every path that closes the form clears it) and was removed.

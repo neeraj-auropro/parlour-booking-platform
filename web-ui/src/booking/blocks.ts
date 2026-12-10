@@ -60,10 +60,30 @@ export function openTimes(date: string, times: readonly string[], minutes: numbe
   return times.filter((t) => !today.some((b) => overlaps(b, t, minutes)))
 }
 
-/** The confirmed bookings a block would close (SET-008 AC-2). */
+/**
+ * The time ranges closed on a date (not whole days), with the reason customers see ("Closed" if none).
+ * BKG-002 must show these next to the times it leaves out (C-032).
+ */
+export function timeClosures(date: string, blocks: readonly Block[]) {
+  return blocks
+    .filter((b) => covers(b, date) && b.start !== null && b.end !== null)
+    .map((b) => ({ start: b.start ?? '', end: b.end ?? '', reason: b.reason.trim() || 'Closed' }))
+    .sort((a, b) => a.start.localeCompare(b.start))
+}
+
+/**
+ * The confirmed bookings a block would close (SET-008 AC-2). A booking whose start or length is unreadable
+ * counts as inside: a warning too many is safer than one missed.
+ */
 export function bookingsInBlock<T extends BookingTime>(block: Block, bookings: readonly T[]): T[] {
   return bookings.filter(
-    (bk) => bk.status === 'confirmed' && covers(block, bk.date) && overlaps(block, bk.start, bk.minutes),
+    (bk) =>
+      bk.status === 'confirmed' &&
+      covers(block, bk.date) &&
+      (!HHMM.test(bk.start) ||
+        !Number.isInteger(bk.minutes) ||
+        bk.minutes <= 0 ||
+        overlaps(block, bk.start, bk.minutes)),
   )
 }
 

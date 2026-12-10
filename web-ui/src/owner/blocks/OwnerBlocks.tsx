@@ -41,10 +41,15 @@ export function OwnerBlocks() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [errors, setErrors] = useState<Errors>({})
   const [checking, setChecking] = useState(false)
-  const [warning, setWarning] = useState<BookingInBlock[] | null>(null)
+  // The block that was checked travels with its warning: "Block anyway" saves exactly what was checked.
+  const [warning, setWarning] = useState<{ block: Omit<Block, 'id'>; inside: BookingInBlock[] } | null>(null)
   const [notice, setNotice] = useState('')
   const [failed, setFailed] = useState('')
-  const focusOpen = useRef(false)
+  // Where focus goes once the screen has re-rendered (a CSS selector), e.g. back to "Block dates".
+  const pendingFocus = useRef<string | null>(null)
+  // Bumped whenever the form changes, closes or the screen goes away: a bookings check that comes back
+  // after that is stale and is ignored, so it can never save or warn about a different block.
+  const run = useRef(0)
   const today = store.today()
 
   useEffect(
@@ -55,17 +60,21 @@ export function OwnerBlocks() {
     [store, attempt],
   )
 
-  useEffect(() => {
-    if (warning) document.querySelector<HTMLElement>('[data-block-anyway]')?.focus()
-  }, [warning])
+  useEffect(
+    () => () => {
+      run.current++
+    },
+    [],
+  )
 
   useEffect(() => {
-    if (!focusOpen.current || draft) return
-    const back = document.querySelector<HTMLElement>('[data-open-block]')
-    if (!back) return
-    back.focus()
-    focusOpen.current = false
-  }, [draft, blocks])
+    const target = pendingFocus.current
+    if (!target) return
+    const el = document.querySelector<HTMLElement>(target)
+    if (!el) return
+    el.focus()
+    pendingFocus.current = null
+  }, [draft, blocks, warning, checking])
 
   if (loadFailed)
     return (
@@ -81,6 +90,8 @@ export function OwnerBlocks() {
   if (!blocks) return <Skeleton label="Loading" />
 
   const upcoming = blocks.filter((b) => b.to >= today)
+  // While bookings are being checked, or the warning is up, the form cannot change.
+  const locked = checking || warning !== null
 
   function toBlock(d: Draft): Omit<Block, 'id'> {
     return {
@@ -93,18 +104,21 @@ export function OwnerBlocks() {
   }
 
   function closeForm() {
-    focusOpen.current = true
+    run.current++
+    pendingFocus.current = '[data-open-block]'
     setDraft(null)
     setErrors({})
     setWarning(null)
   }
 
-  function commit(block: Omit<Block, 'id'>) {
-    // Sent without waiting for the server (offline-safe); only a refusal is reported.
+  function commit(block: Omit<Block, 'id'>, from: Draft) {
+    // Sent without waiting for the server (offline-safe); only a refusal is reported, and the form comes
+    // back filled in so she can save again without retyping.
     setFailed('')
     store.add(block).catch(() => {
       setNotice('')
-      setFailed("Couldn't save the block. Try again.")
+      setFailed("Couldn't save the block. Check it and save again.")
+      setDraft((current) => current ?? from)
     })
     setNotice(`Blocked ${describeBlock(block)}.`)
     closeForm()
@@ -118,20 +132,26 @@ export function OwnerBlocks() {
       setErrors(found)
       return
     }
-    const block = toBlock(draft)
+    const checked = draft
+    const block = toBlock(checked)
+    const id = ++run.current
     setFailed('')
     setChecking(true)
     let inside: BookingInBlock[]
     try {
       inside = await store.bookingsInside(block)
     } catch {
+      if (run.current !== id) return
+      setChecking(false)
       setFailed("Couldn't check for bookings, so nothing was blocked. Check your connection and try again.")
       return
-    } finally {
-      setChecking(false)
     }
-    if (inside.length) setWarning(inside)
-    else commit(block)
+    if (run.current !== id) return
+    setChecking(false)
+    if (inside.length) {
+      pendingFocus.current = '[data-block-anyway]'
+      setWarning({ block, inside })
+    } else commit(block, checked)
   }
 
   function remove(b: Block) {
@@ -141,11 +161,14 @@ export function OwnerBlocks() {
       setFailed("Couldn't remove the block. Try again.")
     })
     setNotice(`Removed ${describeBlock(b)}.`)
-    focusOpen.current = true
+    // The Remove button is gone: focus moves to the form if it is open, else to "Block dates".
+    pendingFocus.current = draft ? '[data-block-from]' : '[data-open-block]'
   }
 
   function edit(change: Partial<Draft>, clear: (keyof Errors)[]) {
     if (!draft) return
+    run.current++
+    setFailed('')
     setDraft({ ...draft, ...change })
     // An error goes as soon as its field changes, so a fixed value never shows a stale message.
     if (clear.some((k) => errors[k]))
@@ -203,7 +226,9 @@ export function OwnerBlocks() {
           variant="secondary"
           data-open-block=""
           onClick={() => {
+            run.current++
             setNotice('')
+            setFailed('')
             setErrors({})
             setDraft({ from: today, to: today, wholeDay: true, start: '14:00', end: '17:00', reason: '' })
           }}
@@ -227,12 +252,13 @@ export function OwnerBlocks() {
             <TextField
               label="From"
               type="date"
+              data-block-from=""
               autoFocus
               min={today}
               className="min-w-0 flex-1"
               value={draft.from}
               error={errors.from}
-              disabled={Boolean(warning)}
+              disabled={locked}
               onChange={(e) => {
                 edit({ from: e.target.value }, ['from', 'to'])
               }}
@@ -244,7 +270,7 @@ export function OwnerBlocks() {
               className="min-w-0 flex-1"
               value={draft.to}
               error={errors.to}
-              disabled={Boolean(warning)}
+              disabled={locked}
               onChange={(e) => {
                 edit({ to: e.target.value }, ['to'])
               }}
@@ -255,7 +281,7 @@ export function OwnerBlocks() {
             <Switch
               checked={draft.wholeDay}
               label="Whole day"
-              disabled={Boolean(warning)}
+              disabled={locked}
               onChange={(wholeDay) => {
                 edit({ wholeDay }, ['to', 'start', 'end'])
               }}
@@ -269,7 +295,7 @@ export function OwnerBlocks() {
                 className="min-w-0 flex-1"
                 value={draft.start}
                 error={errors.start}
-                disabled={Boolean(warning)}
+                disabled={locked}
                 onChange={(e) => {
                   edit({ start: e.target.value }, ['start', 'end'])
                 }}
@@ -280,7 +306,7 @@ export function OwnerBlocks() {
                 className="min-w-0 flex-1"
                 value={draft.end}
                 error={errors.end}
-                disabled={Boolean(warning)}
+                disabled={locked}
                 onChange={(e) => {
                   edit({ end: e.target.value }, ['end'])
                 }}
@@ -289,10 +315,10 @@ export function OwnerBlocks() {
           )}
           <TextField
             label="Reason customers see"
-            hint={`Optional, e.g. "Diwali holiday". Empty shows "Closed". Up to ${String(REASON_MAX)} characters.`}
+            hint={`Optional, e.g. "Diwali holiday". Empty shows "Closed". Customers see it, so no names. Up to ${String(REASON_MAX)} characters.`}
             maxLength={REASON_MAX}
             value={draft.reason}
-            disabled={Boolean(warning)}
+            disabled={locked}
             onChange={(e) => {
               edit({ reason: e.target.value }, [])
             }}
@@ -300,12 +326,12 @@ export function OwnerBlocks() {
           {warning ? (
             <div role="alert" className="flex flex-col gap-3 rounded-control bg-warning-soft p-3">
               <p className="font-semibold">
-                {warning.length === 1
+                {warning.inside.length === 1
                   ? '1 confirmed booking is inside this block.'
-                  : `${String(warning.length)} confirmed bookings are inside this block.`}
+                  : `${String(warning.inside.length)} confirmed bookings are inside this block.`}
               </p>
               <ul className="flex flex-col gap-1">
-                {warning.map((bk) => (
+                {warning.inside.map((bk) => (
                   <li key={bk.id}>
                     {`${bk.customerName} · ${shortDate(bk.date)}, ${bk.start}–${endOf(bk.start, bk.minutes)}`}
                     {bk.services.length ? ` · ${bk.services.join(', ')}` : ''}
@@ -313,7 +339,7 @@ export function OwnerBlocks() {
                 ))}
               </ul>
               <p>
-                {warning.length === 1
+                {warning.inside.length === 1
                   ? 'Blocking does not cancel it. Contact the customer.'
                   : 'Blocking does not cancel them. Contact the customers.'}
               </p>
@@ -321,7 +347,7 @@ export function OwnerBlocks() {
                 <Button
                   data-block-anyway=""
                   onClick={() => {
-                    commit(toBlock(draft))
+                    commit(warning.block, draft)
                   }}
                 >
                   Block anyway
@@ -329,6 +355,7 @@ export function OwnerBlocks() {
                 <Button
                   variant="ghost"
                   onClick={() => {
+                    pendingFocus.current = '[data-save-block]'
                     setWarning(null)
                   }}
                 >
@@ -338,10 +365,10 @@ export function OwnerBlocks() {
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" aria-label="Save block" loading={checking}>
+              <Button type="submit" aria-label="Save block" data-save-block="" loading={checking}>
                 Save
               </Button>
-              <Button variant="ghost" onClick={closeForm}>
+              <Button variant="ghost" disabled={checking} onClick={closeForm}>
                 Cancel
               </Button>
             </div>
