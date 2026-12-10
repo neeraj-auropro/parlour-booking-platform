@@ -191,4 +191,21 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByLabel('Name')).toHaveValue('Gold facial')
     await page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-1-edit.png`, fullPage: true })
   })
+  test(`SET-006 hours screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'SET-006', 'EVIDENCE_STORY=SET-006')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/owner/settings/hours')
+    await page.getByLabel('Email').fill(OWNER.email)
+    await page.getByLabel('Password').fill(OWNER.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('heading', { name: 'Hours & days off', level: 1 })).toBeVisible()
+    await shot('1-week')
+    await page.getByRole('button', { name: 'Edit Wednesday' }).click()
+    await page.getByLabel('Closes').fill('09:00')
+    await page.getByRole('button', { name: 'Save Wednesday' }).click()
+    await expect(page.getByText('Closing time must be after opening time.')).toBeVisible()
+    await shot('2-edit-error')
+  })
 }
