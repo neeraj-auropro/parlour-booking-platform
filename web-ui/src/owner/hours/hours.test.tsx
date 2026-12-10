@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/routes'
 import { AuthBackendContext } from '../../auth/backend'
-import type { WeekHours } from '../../booking/slots'
+import type { Break, WeekHours } from '../../booking/slots'
 import { axeViolations } from '../../test/axe'
 import { signedInOwner } from '../../test/fakeAuth'
 import { HoursStoreContext, type HoursStore } from './hoursStore'
@@ -20,6 +20,8 @@ function memoryStore() {
     sun: { open: '09:00', close: '14:00' },
   }
   let listener: ((h: WeekHours) => void) | undefined
+  let breaks: Break[] = [{ start: '13:30', end: '14:30' }]
+  let breaksListener: ((b: Break[]) => void) | undefined
   const store: HoursStore = {
     watch: vi.fn((cb: (h: WeekHours) => void) => {
       listener = cb
@@ -31,6 +33,18 @@ function memoryStore() {
     saveWeek: vi.fn((week: WeekHours) => {
       hours = week
       listener?.(hours)
+      return Promise.resolve()
+    }),
+    watchBreaks: vi.fn((cb: (b: Break[]) => void) => {
+      breaksListener = cb
+      cb(breaks)
+      return () => {
+        breaksListener = undefined
+      }
+    }),
+    saveBreaks: vi.fn((next: Break[]) => {
+      breaks = next
+      breaksListener?.(breaks)
       return Promise.resolve()
     }),
   }
@@ -138,6 +152,62 @@ describe('weekly hours', () => {
     await user.click(screen.getByRole('switch', { name: 'Open on Friday' }))
     await user.click(screen.getByRole('button', { name: 'Save Friday' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save Friday. Try again.")
+  })
+
+  it('AC-1: a break from 14:00 to 15:00 → no booking can overlap that hour', async () => {
+    const store = setup()
+    const breakCard = await screen.findByRole('region', { name: 'Daily break' })
+    expect(within(breakCard).getByText('13:30–14:30')).toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(within(breakCard).getByRole('button', { name: 'Edit break' }))
+    expect(screen.getByRole('switch', { name: 'Daily break' })).toHaveFocus()
+    await user.clear(screen.getByLabelText('Starts'))
+    await user.type(screen.getByLabelText('Starts'), '14:00')
+    await user.clear(screen.getByLabelText('Ends'))
+    await user.type(screen.getByLabelText('Ends'), '15:00')
+    await user.click(screen.getByRole('button', { name: 'Save break' }))
+    expect(store.saveBreaks).toHaveBeenLastCalledWith([{ start: '14:00', end: '15:00' }])
+    await waitFor(() => {
+      expect(within(breakCard).getByText('14:00–15:00')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('Break: 14:00–15:00.')
+    expect(screen.getByRole('button', { name: 'Edit break' })).toHaveFocus()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+
+    // Turning the break off saves no break.
+    await user.click(screen.getByRole('button', { name: 'Edit break' }))
+    await user.click(screen.getByRole('switch', { name: 'Daily break' }))
+    await user.click(screen.getByRole('button', { name: 'Save break' }))
+    expect(store.saveBreaks).toHaveBeenLastCalledWith([])
+    await waitFor(() => {
+      expect(within(breakCard).getByText('No break')).toBeInTheDocument()
+    })
+  })
+
+  it('AC-1: the break must end after it starts, and nothing is saved until it does', async () => {
+    const store = setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit break' }))
+    await user.clear(screen.getByLabelText('Ends'))
+    await user.type(screen.getByLabelText('Ends'), '13:00')
+    await user.click(screen.getByRole('button', { name: 'Save break' }))
+    expect(screen.getByLabelText('Ends')).toHaveAccessibleDescription('The break must end after it starts.')
+    await user.clear(screen.getByLabelText('Starts'))
+    await user.click(screen.getByRole('button', { name: 'Save break' }))
+    expect(screen.getByLabelText('Starts')).toHaveAccessibleDescription('Enter a time like 14:00.')
+    expect(store.saveBreaks).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Edit break' })).toHaveFocus()
+  })
+
+  it('a refused break save is reported', async () => {
+    const store = memoryStore()
+    store.saveBreaks = vi.fn(() => Promise.reject(new Error('denied')))
+    setup(store)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit break' }))
+    await user.click(screen.getByRole('button', { name: 'Save break' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the break. Try again.")
   })
 
   it('Settings links to Hours & days off', async () => {

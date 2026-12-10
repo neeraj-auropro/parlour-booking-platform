@@ -208,4 +208,24 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByText('Closing time must be after opening time.')).toBeVisible()
     await shot('2-edit-error')
   })
+
+  test(`SET-007 break screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'SET-007', 'EVIDENCE_STORY=SET-007')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/owner/settings/hours')
+    await page.getByLabel('Email').fill(OWNER.email)
+    await page.getByLabel('Password').fill(OWNER.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    const card = page.getByRole('region', { name: 'Daily break' })
+    await expect(card.getByText('13:30–14:30')).toBeVisible()
+    await card.scrollIntoViewIfNeeded()
+    await shot('1-break')
+    await page.getByRole('button', { name: 'Edit break' }).click()
+    await page.getByLabel('Ends').fill('13:00')
+    await page.getByRole('button', { name: 'Save break' }).click()
+    await expect(page.getByText('The break must end after it starts.')).toBeVisible()
+    await shot('2-edit-error')
+  })
 }

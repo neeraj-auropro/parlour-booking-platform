@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
-import { DAYS, type Day, type WeekHours } from '../../booking/slots'
+import { DAYS, type Break, type Day, type WeekHours } from '../../booking/slots'
 import { Button, ErrorState, Skeleton, Switch, TextField } from '../../ui'
 import { firebaseHoursStore } from './firebaseHoursStore'
 import { HoursStoreContext } from './hoursStore'
@@ -23,6 +23,10 @@ export function OwnerHours() {
   const [errors, setErrors] = useState<{ open?: string; close?: string }>({})
   // After Save/Cancel, focus returns to that day's Edit button once it is back on screen.
   const pendingFocus = useRef<Day | null>(null)
+  const [breaks, setBreaks] = useState<Break[] | null>(null)
+  const [editingBreak, setEditingBreak] = useState<{ on: boolean; start: string; end: string } | null>(null)
+  const [breakErrors, setBreakErrors] = useState<{ start?: string; end?: string }>({})
+  const breakFocus = useRef(false)
   const [notice, setNotice] = useState('')
   const [failed, setFailed] = useState('')
 
@@ -33,6 +37,22 @@ export function OwnerHours() {
       }),
     [store, attempt],
   )
+
+  useEffect(
+    () =>
+      store.watchBreaks(setBreaks, () => {
+        setLoadFailed(true)
+      }),
+    [store, attempt],
+  )
+
+  useEffect(() => {
+    if (!breakFocus.current || editingBreak) return
+    const back = document.querySelector<HTMLElement>('[data-edit-break]')
+    if (!back) return
+    back.focus()
+    breakFocus.current = false
+  }, [editingBreak, breaks])
 
   useEffect(() => {
     const day = pendingFocus.current
@@ -54,7 +74,7 @@ export function OwnerHours() {
         }}
       />
     )
-  if (!hours) return <Skeleton label="Loading" />
+  if (!hours || !breaks) return <Skeleton label="Loading" />
 
   function save(e: SubmitEvent<HTMLFormElement>, name: string) {
     e.preventDefault()
@@ -84,6 +104,41 @@ export function OwnerHours() {
     })
     setNotice(`${name}: ${value ? `${value.open}–${value.close}` : 'closed'}.`)
     close(editing.day)
+  }
+
+  function saveBreak(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!editingBreak) return
+    const { on, start, end } = editingBreak
+    if (on) {
+      const found = {
+        start: HHMM.test(start) ? undefined : 'Enter a time like 14:00.',
+        end: !HHMM.test(end)
+          ? 'Enter a time like 15:00.'
+          : HHMM.test(start) && end <= start
+            ? 'The break must end after it starts.'
+            : undefined,
+      }
+      if (found.start || found.end) {
+        setBreakErrors(found)
+        return
+      }
+    }
+    const next = on ? [{ start, end }] : []
+    // Sent without waiting for the server (offline-safe); only a refusal is reported.
+    setFailed('')
+    store.saveBreaks(next).catch(() => {
+      setNotice('')
+      setFailed("Couldn't save the break. Try again.")
+    })
+    setNotice(on ? `Break: ${start}–${end}.` : 'No break.')
+    closeBreak()
+  }
+
+  function closeBreak() {
+    breakFocus.current = true
+    setEditingBreak(null)
+    setBreakErrors({})
   }
 
   function close(day: Day) {
@@ -209,6 +264,88 @@ export function OwnerHours() {
           )
         })}
       </ul>
+      <section
+        aria-labelledby="daily-break"
+        className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4"
+      >
+        <div className="flex items-center gap-3">
+          <h2 id="daily-break" className="min-w-0 flex-1 font-semibold">
+            Daily break
+          </h2>
+          {!editingBreak && (
+            <>
+              <span className={breaks.length ? '' : 'text-muted'}>
+                {breaks.length ? breaks.map((b) => `${b.start}–${b.end}`).join(', ') : 'No break'}
+              </span>
+              <Button
+                variant="ghost"
+                aria-label="Edit break"
+                data-edit-break=""
+                onClick={() => {
+                  setBreakErrors({})
+                  setNotice('')
+                  setEditingBreak({
+                    on: breaks.length > 0,
+                    start: breaks[0]?.start ?? '14:00',
+                    end: breaks[0]?.end ?? '15:00',
+                  })
+                }}
+              >
+                Edit
+              </Button>
+            </>
+          )}
+        </div>
+        {!editingBreak && <p className="text-muted">The same every open day. No bookings overlap it.</p>}
+        {editingBreak && (
+          <form onSubmit={saveBreak} noValidate className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <span>Take a daily break</span>
+              <Switch
+                checked={editingBreak.on}
+                label="Daily break"
+                autoFocus
+                onChange={(on) => {
+                  setEditingBreak({ ...editingBreak, on })
+                  setBreakErrors({})
+                }}
+              />
+            </div>
+            {editingBreak.on && (
+              <div className="flex flex-wrap gap-3">
+                <TextField
+                  label="Starts"
+                  type="time"
+                  className="min-w-0 flex-1"
+                  value={editingBreak.start}
+                  error={breakErrors.start}
+                  onChange={(e) => {
+                    setEditingBreak({ ...editingBreak, start: e.target.value })
+                  }}
+                />
+                <TextField
+                  label="Ends"
+                  type="time"
+                  className="min-w-0 flex-1"
+                  value={editingBreak.end}
+                  error={breakErrors.end}
+                  onChange={(e) => {
+                    setEditingBreak({ ...editingBreak, end: e.target.value })
+                  }}
+                />
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" aria-label="Save break">
+                Save
+              </Button>
+              <Button variant="ghost" onClick={closeBreak}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+      </section>
     </section>
   )
 }
