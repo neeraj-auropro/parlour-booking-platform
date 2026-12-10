@@ -2,7 +2,7 @@
 // every state). Skipped unless EVIDENCE_DIR is set, e.g.:
 //   $env:EVIDENCE_DIR='../execution/.../screenshots'; npm run test:e2e
 import { expect, test } from '@playwright/test'
-import { googlePopup, someone } from './support'
+import { ADMIN, DOCS, googlePopup, someone } from './support'
 
 const DIR = process.env.EVIDENCE_DIR ?? ''
 const OWNER = { email: process.env.SEED_OWNER_EMAIL ?? '', password: process.env.SEED_OWNER_PASSWORD ?? '' }
@@ -299,5 +299,60 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Save customers can cancel until' }).click()
     await expect(page.getByText('Enter a whole number of hours from 0 to 72.')).toBeVisible()
     await shot('2-edit-error')
+  })
+
+  test(`SET-008 days off screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'SET-008', 'EVIDENCE_STORY=SET-008')
+    test.slow()
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const day = new Date(Date.now() + 30 * 86_400_000).toLocaleDateString('en-CA', {
+      timeZone: 'Asia/Kolkata',
+    })
+    const patch = (path: string, fields: object) =>
+      fetch(`${DOCS}/${path}`, { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields }) })
+    await patch('customers/ev-008', { name: { stringValue: 'Meena' } })
+    await patch('bookings/ev-008', {
+      customerId: { stringValue: 'ev-008' },
+      date: { stringValue: day },
+      start: { stringValue: '11:00' },
+      minutes: { integerValue: '60' },
+      status: { stringValue: 'confirmed' },
+      services: {
+        arrayValue: { values: [{ mapValue: { fields: { name: { stringValue: 'Gold facial' } } } }] },
+      },
+    })
+    try {
+      await page.goto('/owner/settings/days-off')
+      await page.getByLabel('Email').fill(OWNER.email)
+      await page.getByLabel('Password').fill(OWNER.password)
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByText('No days off planned.')).toBeVisible()
+      await shot('1-empty')
+      await page.getByRole('button', { name: 'Block dates' }).click()
+      await page.getByLabel('From', { exact: true }).fill(day)
+      await page.getByLabel('To', { exact: true }).fill(day)
+      await page.getByRole('switch', { name: 'Whole day' }).click()
+      await page.getByLabel('Starts').fill('13:00')
+      await page.getByLabel('Ends').fill('12:00')
+      await page.getByRole('button', { name: 'Save block' }).click()
+      await expect(page.getByText('The end must be after the start.')).toBeVisible()
+      await shot('2-form-error')
+      await page.getByLabel('Starts').fill('10:00')
+      await page.getByLabel('Ends').fill('13:00')
+      await page.getByLabel('Reason customers see').fill('Bridal booking outside')
+      await page.getByRole('button', { name: 'Save block' }).click()
+      await expect(page.getByRole('button', { name: 'Block anyway' })).toBeFocused()
+      await shot('3-warning')
+      await page.getByRole('button', { name: 'Block anyway' }).click()
+      await expect(page.getByText('Customers see: Bridal booking outside')).toBeVisible()
+      await shot('4-list')
+    } finally {
+      const list = (await (await fetch(`${DOCS}/blocks`)).json()) as { documents?: { name: string }[] }
+      const ids = (list.documents ?? []).map((d) => `blocks/${d.name.split('/').pop() ?? ''}`)
+      for (const path of [...ids, 'bookings/ev-008', 'customers/ev-008'])
+        await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
+    }
   })
 }

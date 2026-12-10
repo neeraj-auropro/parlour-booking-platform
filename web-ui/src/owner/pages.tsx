@@ -21,6 +21,7 @@ export const OwnerCalendar = () => (
 export { OwnerCategories } from './categories/OwnerCategories'
 export { OwnerServices } from './services/OwnerServices'
 export { OwnerHours } from './hours/OwnerHours'
+export { OwnerBlocks } from './blocks/OwnerBlocks'
 export { OwnerPackages } from './packages/OwnerPackages'
 export { OwnerRules } from './rules/OwnerRules'
 
