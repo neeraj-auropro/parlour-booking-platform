@@ -21,10 +21,15 @@ export interface PackageView {
   fullPrice: number
   /** fullPrice − package price, never below 0. */
   saving: number
-  /** Whether customers may see it: switched on and every included service bookable (V-1). */
+  /**
+   * Whether customers may see it: switched on, every included service bookable (V-1), at least 2 services and
+   * still cheaper than its services one by one (C-028).
+   */
   shown: boolean
   /** Included services that are hidden, in a deleted category, or removed — why it is not shown. */
   hiddenBecause: string[]
+  /** A package that is no longer a valid bundle: fewer than 2 services, or no saving at today's prices. */
+  problem: 'too-few' | 'no-saving' | null
 }
 
 export const REMOVED = 'a removed service'
@@ -41,14 +46,29 @@ export function packageView(pkg: Package, services: Service[], categories: Categ
   const minutes = included.reduce((sum, s) => sum + (s?.minutes ?? 0), 0)
   const fullPrice = included.reduce((sum, s) => sum + (s?.price ?? 0), 0)
   const hiddenBecause = items.filter((item) => !bookable.has(item.id)).map((item) => item.name)
+  const saving = Math.max(0, fullPrice - pkg.price)
+  const problem = items.length < 2 ? 'too-few' : saving === 0 ? 'no-saving' : null
   return {
     items,
     minutes,
     fullPrice,
-    saving: Math.max(0, fullPrice - pkg.price),
-    shown: pkg.visible && hiddenBecause.length === 0,
+    saving,
+    shown: pkg.visible && hiddenBecause.length === 0 && problem === null,
     hiddenBecause,
+    problem,
   }
+}
+
+/** The note on the owner's card saying why customers don't see a package; empty when they do (or she hid it). */
+export function hiddenNote(view: PackageView): string {
+  if (view.hiddenBecause.length)
+    return `Hidden from customers: includes ${view.hiddenBecause.join(', ')}, which ${
+      view.hiddenBecause.length > 1 ? 'are' : 'is'
+    } not on the menu.`
+  if (view.problem === 'too-few') return 'Hidden from customers: a package needs at least 2 services.'
+  if (view.problem === 'no-saving')
+    return `Hidden from customers: the price is no longer below the services' full price (₹${view.fullPrice.toLocaleString('en-IN')}).`
+  return ''
 }
 
 /** "45 min", "1 hr", "2 hr 15 min". */

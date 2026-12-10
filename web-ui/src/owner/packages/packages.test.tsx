@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -46,7 +46,12 @@ function memoryStore(start: Partial<PackageData> = {}) {
       return Promise.resolve()
     }),
   }
-  return store
+  /** A change made elsewhere (another tab or phone) arriving in the live data. */
+  const push = (change: Partial<PackageData>) => {
+    data = { ...data, ...change }
+    listener?.(data)
+  }
+  return Object.assign(store, { push })
 }
 
 function setup(store: PackageStore = memoryStore(), path = '/owner/settings/packages') {
@@ -168,6 +173,38 @@ describe('packages', () => {
       'Choose at least 2 services.',
     )
     expect(store.add).not.toHaveBeenCalled()
+  })
+
+  it('AC-1: a ticked service hidden elsewhere while the form is open is not saved into the package', async () => {
+    const store = memoryStore()
+    setup(store)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Add a package' }))
+    await user.type(screen.getByLabelText('Name'), 'Trio')
+    await user.type(screen.getByLabelText('Package price (₹)'), '1500')
+    await user.click(screen.getByRole('checkbox', { name: /Fruit facial/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Eyebrow threading/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Hair spa/ }))
+    act(() => {
+      store.push({
+        services: [
+          svc('s1', 'Eyebrow threading', 15, 60),
+          svc('s5', 'Fruit facial', 60, 900),
+          svc('s7', 'Hair spa', 60, 1200, false),
+        ],
+      })
+    })
+    await user.click(screen.getByRole('button', { name: 'Save package' }))
+    expect(store.add).not.toHaveBeenCalled()
+    expect(screen.getByRole('group', { name: 'Services included' })).toHaveAccessibleDescription(
+      'A service you ticked is no longer on the menu. Check the list and save again.',
+    )
+    expect(screen.getByRole('group', { name: 'Services included' })).toHaveFocus()
+    // Saving again (at a price below the two remaining services) saves what is now ticked.
+    await user.clear(screen.getByLabelText('Package price (₹)'))
+    await user.type(screen.getByLabelText('Package price (₹)'), '900')
+    await user.click(screen.getByRole('button', { name: 'Save package' }))
+    expect(store.add).toHaveBeenCalledWith(expect.objectContaining({ serviceIds: ['s5', 's1'] }))
   })
 
   it('with fewer than 2 services on the menu, a package cannot be started', async () => {

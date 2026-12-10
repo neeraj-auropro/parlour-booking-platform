@@ -1,6 +1,6 @@
 # Implementation review: SET-005 Manage packages
 **Status**: Done
-**Branch**: story/SET-005-manage-packages  ·  **Issue**: #21  ·  **PR**: —
+**Branch**: story/SET-005-manage-packages  ·  **Issue**: #21  ·  **PR**: #94
 
 ## Plan
 
@@ -15,10 +15,11 @@
   (C-027).
 - **V-1**: a package is shown to customers only if every included service is bookable (`bookableServices`:
   shown, category exists, service exists). Otherwise it is hidden too, and the owner's card says why: "Hidden
-  from customers: Gold facial is hidden."
+  from customers: includes Hair spa, which is not on the menu."
 - **Data**: `packages/{id}` = `{ name 1–60, price int 1–5,00,000, serviceIds: 2–10 service ids, order int ≥ 0,
   visible bool }`. The owner form needs at least 2 services ("bundle several services") and a package price
-  below the services' full price, so there is a saving (C-028). Each service at most once (C-029).
+  below the services' full price, so there is a saving (C-028). The form ticks each service at most once
+  (repeating one is open, C-029); the rules do not check list items.
 - **Rules**: create/update need `validPackage`; delete owner-only; read public (unchanged).
 
 ### Files
@@ -38,7 +39,8 @@
 | V-1 | `V-1: a package whose included service is hidden is hidden too, with a note shown to the owner` | unit (view + screen) + e2e |
 
 ### States
-Loading skeleton; load error with retry; empty ("No packages yet"); fewer than 2 services → empty state;
+Loading skeleton; load error with retry; empty ("No packages yet"); fewer than 2 bookable services → a note
+and Add disabled;
 field errors; status on add; alert on refusal.
 
 ### Risks
@@ -84,7 +86,7 @@ rules without the 2-service minimum, with any number price, without `hasOnly`, w
 | ui: prototype `#owner-packages` | `screenshots/` list, form with error, form with summary; light/dark; Android/iPhone |
 | ui: states / a11y | skeleton; load error + retry (unit); empty; field errors (group description for services); status; refusal; axe with the form open |
 | data | rules tests for every identity; no personal data; single-document create needs no transaction |
-| process: checks | `npm run check` 154 tests, lint/format/typecheck clean; build ok; `npm run test:rules` 59 tests; packages e2e pass on android and iphone |
+| process: checks | `npm run check` 156 tests, lint/format/typecheck clean; build ok; `npm run test:rules` 59 tests; packages e2e pass on android and iphone |
 
 ## Deviations
 - **C-027**: "customers see …" is proved through `packageView()`; the customer menu (BKG-001) must show packages
@@ -92,4 +94,20 @@ rules without the 2-service minimum, with any number price, without `hasOnly`, w
 - **C-028** (decided, D-007): a package needs at least 2 services and a price below their full price.
 - **C-029** (open): editing/hiding/deleting a package and repeating a service in one package (e.g. "Gold facial
   ×2") are not in §4 and were not built.
+- **V-1 at rules level**: story §7 lists a rules test for V-1, but V-1 is decided where packages are shown
+  (`packageView`), so hiding a service never needs a package write and nothing in the rules can express it.
+  V-1 is proved by unit and e2e tests; the rules tests cover AC-1's write and read access.
 - An older rules test (`parlour-data.test.ts`) now seeds a well-formed package.
+
+## Review fixes
+Independent review of PR #94:
+1. A ticked service hidden or removed elsewhere while the form is open is no longer silently dropped from the
+   saved package: the save stops, unticks it and says "A service you ticked is no longer on the menu. Check the
+   list and save again." Test added.
+2. `packageView` hides a package with fewer than 2 usable services (malformed or old data) — never an empty
+   package. Test added.
+3. A package whose services got cheaper so it no longer saves anything is hidden, with a note on the owner's
+   card (C-028 updated). Test added.
+4. V-1 at rules level recorded as a deviation (above).
+5. Nits: old refusal cleared when Add opens; `aria-invalid` removed from the fieldset (description and focus
+   remain); plan text corrected; PR number filled in.

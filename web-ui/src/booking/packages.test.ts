@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Category } from '../owner/categories/categoryStore'
 import type { Service } from '../owner/services/serviceStore'
-import { formatMinutes, packageView, type Package } from './packages'
+import { formatMinutes, hiddenNote, packageView, type Package } from './packages'
 
 const categories: Category[] = [
   { id: 'facial', name: 'Facial', order: 1 },
@@ -54,6 +54,25 @@ describe('package view', () => {
     expect(removed.hiddenBecause).toEqual(['a removed service'])
     // A package the owner switched off is not shown either.
     expect(packageView({ ...festival, visible: false }, services, categories).shown).toBe(false)
+  })
+
+  it('V-1: a package that is no longer a valid bundle is hidden too, with a note for the owner', () => {
+    // Malformed or old data (no usable service ids) never shows an empty package.
+    const empty = packageView({ ...festival, serviceIds: [] }, services, categories)
+    expect(empty.shown).toBe(false)
+    expect(hiddenNote(empty)).toBe('Hidden from customers: a package needs at least 2 services.')
+    // Service prices dropped so the package no longer saves anything (C-028).
+    const cheaper = services.map((s) => ({ ...s, price: 100 }))
+    const noSaving = packageView(festival, cheaper, categories)
+    expect(noSaving.shown).toBe(false)
+    expect(hiddenNote(noSaving)).toBe(
+      "Hidden from customers: the price is no longer below the services' full price (₹300).",
+    )
+    const hidden = services.map((s) => (s.id === 's7' ? { ...s, visible: false } : s))
+    expect(hiddenNote(packageView(festival, hidden, categories))).toBe(
+      'Hidden from customers: includes Hair spa, which is not on the menu.',
+    )
+    expect(hiddenNote(packageView(festival, services, categories))).toBe('')
   })
 
   it('formats durations', () => {

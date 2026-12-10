@@ -1,7 +1,7 @@
 import { useContext, useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import { bookableServices } from '../../booking/bookable'
-import { formatMinutes, packageView } from '../../booking/packages'
+import { formatMinutes, hiddenNote, packageView } from '../../booking/packages'
 import { Button, EmptyState, ErrorState, Skeleton, TextField } from '../../ui'
 import { rupees } from '../services/checkService'
 import { checkPackage, EMPTY_PACKAGE, type PackageField } from './checkPackage'
@@ -45,7 +45,8 @@ export function OwnerPackages() {
 
   // After a failed save, take her to the first field with a problem.
   useEffect(() => {
-    if (focusError) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    if (focusError)
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]')?.focus()
   }, [focusError])
 
   if (loadFailed)
@@ -70,6 +71,14 @@ export function OwnerPackages() {
 
   function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
+    // A ticked service may have been hidden or removed elsewhere while the form was open: drop it and ask her
+    // to check, rather than save a different package from the one she chose (SET-005 review).
+    if (picked.length !== form.serviceIds.length) {
+      setForm((f) => ({ ...f, serviceIds: picked.map((s) => s.id) }))
+      setErrors({ services: 'A service you ticked is no longer on the menu. Check the list and save again.' })
+      setFocusError((n) => n + 1)
+      return
+    }
     const found = checkPackage(form, fullPrice)
     setErrors(found)
     setFailed('')
@@ -156,12 +165,8 @@ export function OwnerPackages() {
                 <p className="text-small">
                   {`${formatMinutes(view.minutes)} · customers save ${rupees(view.saving)}`}
                 </p>
-                {view.hiddenBecause.length > 0 && (
-                  <p className="text-small font-semibold text-warning">
-                    {`Hidden from customers: includes ${view.hiddenBecause.join(', ')}, which ${
-                      view.hiddenBecause.length > 1 ? 'are' : 'is'
-                    } not on the menu.`}
-                  </p>
+                {hiddenNote(view) && (
+                  <p className="text-small font-semibold text-warning">{hiddenNote(view)}</p>
                 )}
               </li>
             )
@@ -199,7 +204,7 @@ export function OwnerPackages() {
           />
           <fieldset
             aria-describedby={errors.services ? servicesMsg : undefined}
-            aria-invalid={errors.services ? true : undefined}
+            data-invalid={errors.services ? true : undefined}
             tabIndex={errors.services ? -1 : undefined}
             className="flex flex-col gap-1"
           >
@@ -252,6 +257,7 @@ export function OwnerPackages() {
             disabled={choices.length < 2}
             onClick={() => {
               setNotice('')
+              setFailed('')
               setAdding(true)
             }}
           >
