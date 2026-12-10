@@ -21,6 +21,15 @@ const ONLY_OWNER: Record<Identity, Outcome> = {
   otherCustomer: 'denied',
   owner: 'allowed',
 }
+// Blocks are never edited (SET-008): the owner removes one and adds it again.
+const NOBODY: Record<Identity, Outcome> = {
+  signedOut: 'denied',
+  guest: 'denied',
+  otherGuest: 'denied',
+  customer: 'denied',
+  otherCustomer: 'denied',
+  owner: 'denied',
+}
 const EVERYONE: Record<Identity, Outcome> = {
   signedOut: 'allowed',
   guest: 'allowed',
@@ -32,7 +41,7 @@ const EVERYONE: Record<Identity, Outcome> = {
 
 let h: Harness
 
-// Well-formed documents per collection (categories SET-001, services SET-002 are validated).
+// Well-formed documents per collection (categories SET-001, services SET-002, blocks SET-008 are validated).
 const VALID: Record<string, object> = {
   settings: {
     name: 'seeded',
@@ -42,6 +51,7 @@ const VALID: Record<string, object> = {
   categories: { name: 'Seeded', order: 1 },
   services: { name: 'Seeded', categoryId: 'threading', minutes: 15, price: 60, order: 1, visible: true },
   packages: { name: 'Seeded', price: 100, serviceIds: ['s1', 's2'], order: 1, visible: true },
+  blocks: { from: '2026-12-25', to: '2026-12-25', start: null, end: null, reason: 'Christmas' },
 }
 const validFor = (path: string) => VALID[path.split('/')[0]] ?? { name: 'seeded', order: 1 }
 
@@ -62,7 +72,10 @@ describe('parlour data rules', () => {
       // settings has one doc only (settings/parlour); a new doc in it is refused for everyone.
       const fresh = p.startsWith('settings/') ? p : `${p.split('/')[0]}/brand-new`
       await h.expect((db) => db.doc(fresh).set(validFor(p)), ONLY_OWNER)
-      await h.expect((db) => db.doc(p).update({ name: 'changed' }), ONLY_OWNER)
+      await h.expect(
+        (db) => db.doc(p).update({ name: 'changed' }),
+        p.startsWith('blocks/') ? NOBODY : ONLY_OWNER,
+      )
       await h.expect((db) => db.doc(p).delete(), ONLY_OWNER)
     }
   })

@@ -1,6 +1,6 @@
 // Booking start times (SET-006). All dates and times are the parlour's — Asia/Kolkata — never the phone's
 // (V-1). BKG-002 (pick a time) must take its slots from `startTimes` (C-026), passing the daily breaks
-// (SET-007); blocked dates (SET-008) are applied on top of it by that story.
+// (SET-007), then `openTimes` from `blocks.ts` for blocked dates (SET-008, C-032).
 
 export type Day = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 export type DayHours = { open: string; close: string } | null

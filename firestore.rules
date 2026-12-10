@@ -206,9 +206,24 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isOwner();
     }
+    // SET-008: a block is whole days (start and end null) from `from` to `to`, or one time range on one day,
+    // with a public reason of up to 60 characters — no other fields, so nothing personal can be stored.
+    // No updates: the owner removes a block and adds it again.
+    function validDate(d) {
+      return d is string && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function validBlock(b) {
+      return b.keys().hasOnly(['from', 'to', 'start', 'end', 'reason'])
+        && b.keys().hasAll(['from', 'to', 'start', 'end', 'reason'])
+        && validDate(b.from) && validDate(b.to) && b.from <= b.to
+        && b.reason is string && b.reason.size() <= 60
+        && ((b.start == null && b.end == null)
+            || (validTime(b.start) && validTime(b.end) && b.start < b.end && b.from == b.to));
+    }
     match /blocks/{id} {
       allow read: if true;
-      allow write: if isOwner();
+      allow create: if isOwner() && validBlock(request.resource.data);
+      allow delete: if isOwner();
     }
 
     match /{document=**} {

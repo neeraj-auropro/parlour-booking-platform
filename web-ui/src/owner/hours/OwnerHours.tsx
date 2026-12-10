@@ -9,7 +9,8 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /**
  * Owner → Settings → Hours & days off (SET-006; prototype `#owner-hours`). One card per day; Edit opens an
- * inline editor (open switch, opening and closing time). Times are the parlour's (Asia/Kolkata).
+ * inline editor (open switch, opening and closing time). Times are the parlour's (Asia/Kolkata). The daily
+ * break is SET-007; "Block dates" opens Days off (SET-008).
  */
 export function OwnerHours() {
   const injected = useContext(HoursStoreContext)
@@ -353,6 +354,12 @@ export function OwnerHours() {
           </form>
         )}
       </section>
+      <Link
+        to="/owner/settings/days-off"
+        className="flex min-h-tap items-center justify-center rounded-round border border-line bg-surface px-5 font-semibold"
+      >
+        Block dates (holiday, wedding season)
+      </Link>
     </section>
   )
 }

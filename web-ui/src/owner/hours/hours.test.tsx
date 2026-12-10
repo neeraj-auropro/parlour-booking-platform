@@ -235,4 +235,11 @@ describe('weekly hours', () => {
     await userEvent.setup().click(await screen.findByRole('link', { name: /Hours & days off/ }))
     expect(await screen.findByRole('heading', { name: 'Hours & days off', level: 1 })).toBeInTheDocument()
   })
+
+  it('AC-1: the Hours screen opens Days off to block dates', async () => {
+    setup()
+    expect(
+      await screen.findByRole('link', { name: 'Block dates (holiday, wedding season)' }),
+    ).toHaveAttribute('href', '/owner/settings/days-off')
+  })
 })
