@@ -55,7 +55,9 @@ export function dayOf(date: string): Day {
  */
 export function startTimes(date: string, hours: WeekHours, step: number, minutes: number): string[] {
   const today = hours[dayOf(date)]
-  if (!today || step <= 0) return []
+  const valid = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
+  if (!today || !valid(today.open) || !valid(today.close)) return []
+  if (!Number.isInteger(step) || step <= 0 || !Number.isInteger(minutes) || minutes <= 0) return []
   const open = toMinutes(today.open)
   const close = toMinutes(today.close)
   const times: string[] = []

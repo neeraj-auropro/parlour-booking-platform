@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState, type SubmitEvent } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import { DAYS, type Day, type WeekHours } from '../../booking/slots'
 import { Button, ErrorState, Skeleton, Switch, TextField } from '../../ui'
@@ -20,7 +20,9 @@ export function OwnerHours() {
   const [editing, setEditing] = useState<{ day: Day; isOpen: boolean; open: string; close: string } | null>(
     null,
   )
-  const [error, setError] = useState('')
+  const [errors, setErrors] = useState<{ open?: string; close?: string }>({})
+  // After Save/Cancel, focus returns to that day's Edit button once it is back on screen.
+  const pendingFocus = useRef<Day | null>(null)
   const [notice, setNotice] = useState('')
   const [failed, setFailed] = useState('')
 
@@ -31,6 +33,15 @@ export function OwnerHours() {
       }),
     [store, attempt],
   )
+
+  useEffect(() => {
+    const day = pendingFocus.current
+    if (!day || editing) return
+    const back = document.querySelector<HTMLElement>(`[data-edit-day="${day}"]`)
+    if (!back) return
+    back.focus()
+    pendingFocus.current = null
+  }, [editing, hours])
 
   if (loadFailed)
     return (
@@ -50,24 +61,35 @@ export function OwnerHours() {
     if (!editing) return
     const value = editing.isOpen ? { open: editing.open, close: editing.close } : null
     if (value) {
-      if (!HHMM.test(value.open) || !HHMM.test(value.close)) {
-        setError('Enter times like 10:00.')
-        return
+      const found = {
+        open: HHMM.test(value.open) ? undefined : 'Enter a time like 10:00.',
+        close: !HHMM.test(value.close)
+          ? 'Enter a time like 20:00.'
+          : HHMM.test(value.open) && value.close <= value.open
+            ? 'Closing time must be after opening time.'
+            : undefined,
       }
-      if (value.close <= value.open) {
-        setError('Closing time must be after opening time.')
+      if (found.open || found.close) {
+        setErrors(found)
         return
       }
     }
-    // Sent without waiting for the server (offline-safe); only a refusal is reported.
+    if (!hours) return
+    // The whole week is written (repairs missing or broken saved hours); sent without waiting for the
+    // server (offline-safe); only a refusal is reported.
     setFailed('')
-    store.setDay(editing.day, value).catch(() => {
+    store.saveWeek({ ...hours, [editing.day]: value }).catch(() => {
       setNotice('')
       setFailed(`Couldn't save ${name}. Try again.`)
     })
     setNotice(`${name}: ${value ? `${value.open}–${value.close}` : 'closed'}.`)
+    close(editing.day)
+  }
+
+  function close(day: Day) {
+    pendingFocus.current = day
     setEditing(null)
-    setError('')
+    setErrors({})
   }
 
   return (
@@ -107,8 +129,9 @@ export function OwnerHours() {
                     <Button
                       variant="ghost"
                       aria-label={`Edit ${name}`}
+                      data-edit-day={key}
                       onClick={() => {
-                        setError('')
+                        setErrors({})
                         setNotice('')
                         setEditing({
                           day: key,
@@ -136,9 +159,10 @@ export function OwnerHours() {
                     <Switch
                       checked={editing.isOpen}
                       label={`Open on ${name}`}
+                      autoFocus
                       onChange={(isOpen) => {
                         setEditing({ ...editing, isOpen })
-                        setError('')
+                        setErrors({})
                       }}
                     />
                   </div>
@@ -149,6 +173,7 @@ export function OwnerHours() {
                         type="time"
                         className="min-w-0 flex-1"
                         value={editing.open}
+                        error={errors.open}
                         onChange={(e) => {
                           setEditing({ ...editing, open: e.target.value })
                         }}
@@ -158,7 +183,7 @@ export function OwnerHours() {
                         type="time"
                         className="min-w-0 flex-1"
                         value={editing.close}
-                        error={error}
+                        error={errors.close}
                         onChange={(e) => {
                           setEditing({ ...editing, close: e.target.value })
                         }}
@@ -172,8 +197,7 @@ export function OwnerHours() {
                     <Button
                       variant="ghost"
                       onClick={() => {
-                        setEditing(null)
-                        setError('')
+                        close(key)
                       }}
                     >
                       Cancel

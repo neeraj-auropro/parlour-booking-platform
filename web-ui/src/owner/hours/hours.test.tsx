@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/routes'
 import { AuthBackendContext } from '../../auth/backend'
-import type { DayHours, WeekHours } from '../../booking/slots'
+import type { WeekHours } from '../../booking/slots'
 import { axeViolations } from '../../test/axe'
 import { signedInOwner } from '../../test/fakeAuth'
 import { HoursStoreContext, type HoursStore } from './hoursStore'
@@ -28,8 +28,8 @@ function memoryStore() {
         listener = undefined
       }
     }),
-    setDay: vi.fn((day: keyof WeekHours, value: DayHours) => {
-      hours = { ...hours, [day]: value }
+    saveWeek: vi.fn((week: WeekHours) => {
+      hours = week
       listener?.(hours)
       return Promise.resolve()
     }),
@@ -65,7 +65,19 @@ describe('weekly hours', () => {
     await user.click(within(card('Monday')).getByRole('button', { name: 'Edit Monday' }))
     await user.click(screen.getByRole('switch', { name: 'Open on Monday' }))
     await user.click(screen.getByRole('button', { name: 'Save Monday' }))
-    expect(store.setDay).toHaveBeenCalledWith('mon', null)
+    // The whole week is written each time, so missing or broken saved hours are repaired, never stuck.
+    expect(store.saveWeek).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mon: null, wed: { open: '10:00', close: '20:00' } }),
+    )
+    expect(Object.keys(vi.mocked(store.saveWeek).mock.calls[0][0]).sort()).toEqual([
+      'fri',
+      'mon',
+      'sat',
+      'sun',
+      'thu',
+      'tue',
+      'wed',
+    ])
     await waitFor(() => {
       expect(within(card('Monday')).getByText('Closed')).toBeInTheDocument()
     })
@@ -78,7 +90,9 @@ describe('weekly hours', () => {
     await user.clear(screen.getByLabelText('Closes'))
     await user.type(screen.getByLabelText('Closes'), '20:00')
     await user.click(screen.getByRole('button', { name: 'Save Tuesday' }))
-    expect(store.setDay).toHaveBeenCalledWith('tue', { open: '10:00', close: '20:00' })
+    expect(store.saveWeek).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mon: null, tue: { open: '10:00', close: '20:00' } }),
+    )
     await waitFor(() => {
       expect(within(card('Tuesday')).getByText('10:00–20:00')).toBeInTheDocument()
     })
@@ -95,12 +109,29 @@ describe('weekly hours', () => {
     expect(screen.getByLabelText('Closes')).toHaveAccessibleDescription(
       'Closing time must be after opening time.',
     )
-    expect(store.setDay).not.toHaveBeenCalled()
+    expect(store.saveWeek).not.toHaveBeenCalled()
+  })
+
+  it('AC-1: a bad opening time is reported on Opens; Edit moves focus in and Save returns it to that day', async () => {
+    const store = setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit Thursday' }))
+    expect(screen.getByRole('switch', { name: 'Open on Thursday' })).toHaveFocus()
+    await user.clear(screen.getByLabelText('Opens'))
+    await user.click(screen.getByRole('button', { name: 'Save Thursday' }))
+    expect(screen.getByLabelText('Opens')).toHaveAccessibleDescription('Enter a time like 10:00.')
+    expect(screen.getByLabelText('Closes')).not.toHaveAttribute('aria-invalid')
+    expect(store.saveWeek).not.toHaveBeenCalled()
+    await user.type(screen.getByLabelText('Opens'), '11:00')
+    await user.click(screen.getByRole('button', { name: 'Save Thursday' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Edit Thursday' })).toHaveFocus()
+    })
   })
 
   it('a refused save is reported', async () => {
     const store = memoryStore()
-    store.setDay = vi.fn(() => Promise.reject(new Error('denied')))
+    store.saveWeek = vi.fn(() => Promise.reject(new Error('denied')))
     setup(store)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Edit Friday' }))

@@ -56,4 +56,19 @@ describe('weekly hours rules', () => {
     // Changing other settings does not re-validate untouched hours.
     await h.allowed('owner', (db) => db.doc('settings/parlour').update({ name: 'Parlour 2' }))
   })
+
+  it('AC-1: with no hours saved yet (fresh database), the owner can save a full week; a single day alone is refused', async () => {
+    await h.seed((db) => db.doc('settings/parlour').set({ name: 'Parlour' }))
+    await h.denied('owner', (db) => db.doc('settings/parlour').update({ 'hours.mon': null }))
+    await h.allowed('owner', (db) =>
+      db.doc('settings/parlour').set({ hours: week }, { mergeFields: ['hours'] }),
+    )
+    await h.seed((db) => db.doc('settings/parlour').delete())
+    await h.allowed('owner', (db) =>
+      db.doc('settings/parlour').set({ hours: week }, { mergeFields: ['hours'] }),
+    )
+    await h.seed((db) =>
+      db.doc('settings/parlour').set({ name: 'Parlour', hours: week, rules: { slotStepMinutes: 15 } }),
+    )
+  })
 })

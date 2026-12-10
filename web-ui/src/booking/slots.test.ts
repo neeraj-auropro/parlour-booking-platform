@@ -31,6 +31,13 @@ describe('slots', () => {
     expect(startTimes('2026-12-20', hours, 15, 6 * 60)).toEqual([]) // Sunday 09:00–14:00 is 5 hours
   })
 
+  it('AC-1: nonsense inputs give no slots rather than wrong ones', () => {
+    expect(startTimes('2026-12-15', hours, 30, 0)).toEqual([])
+    expect(startTimes('2026-12-15', hours, 7.5, 30)).toEqual([])
+    expect(startTimes('2026-12-15', hours, 0, 30)).toEqual([])
+    expect(startTimes('2026-12-15', { ...hours, tue: { open: '9am', close: '20:00' } }, 30, 30)).toEqual([])
+  })
+
   for (const tz of ['Asia/Kolkata', 'America/New_York', 'Pacific/Kiritimati', 'UTC']) {
     it(`V-1: times are the parlour's (Asia/Kolkata), never the phone's timezone (${tz})`, () => {
       vi.stubEnv('TZ', tz)
