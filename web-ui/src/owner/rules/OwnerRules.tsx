@@ -57,7 +57,7 @@ const CARDS: {
     check: { min: 0, max: 72, error: 'Enter a whole number of hours from 0 to 72.' },
     done: (n) =>
       n === 0
-        ? 'Customers can cancel any time before.'
+        ? 'Customers can cancel any time before their appointment.'
         : `Customers can cancel up to ${plural(n, 'hour')} before.`,
   },
 ]

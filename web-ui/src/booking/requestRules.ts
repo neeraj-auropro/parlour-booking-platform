@@ -33,7 +33,7 @@ export function rulesForCustomers(r: RequestRules): string[] {
       : `Book at least ${plural(r.minNoticeHours, 'hour')} ahead, up to ${plural(r.windowDays, 'day')}.`,
     `The parlour answers within ${plural(r.requestExpiryHours, 'hour')}, or the request is declined.`,
     r.cancelCutoffHours === 0
-      ? 'You can cancel any time before your time.'
-      : `You can cancel up to ${plural(r.cancelCutoffHours, 'hour')} before your time.`,
+      ? 'You can cancel any time before your appointment.'
+      : `You can cancel up to ${plural(r.cancelCutoffHours, 'hour')} before your appointment.`,
   ]
 }

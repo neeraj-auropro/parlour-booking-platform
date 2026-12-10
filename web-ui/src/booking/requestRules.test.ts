@@ -18,7 +18,7 @@ describe('request rules', () => {
     expect(rulesForCustomers(rules)).toEqual([
       'Book at least 2 hours ahead, up to 14 days.',
       'The parlour answers within 3 hours, or the request is declined.',
-      'You can cancel up to 4 hours before your time.',
+      'You can cancel up to 4 hours before your appointment.',
     ])
   })
 
@@ -30,7 +30,7 @@ describe('request rules', () => {
     expect(rulesForCustomers(anyTime)).toEqual([
       'Book any time up to 1 day ahead.',
       'The parlour answers within 1 hour, or the request is declined.',
-      'You can cancel any time before your time.',
+      'You can cancel any time before your appointment.',
     ])
   })
 })

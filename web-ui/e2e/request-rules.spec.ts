@@ -61,7 +61,7 @@ test('AC-1: an expiry of 3 hours and a cancellation cutoff of 4 hours → new re
   expect(rulesForCustomers(rules)).toContain(
     'The parlour answers within 3 hours, or the request is declined.',
   )
-  expect(rulesForCustomers(rules)).toContain('You can cancel up to 4 hours before your time.')
+  expect(rulesForCustomers(rules)).toContain('You can cancel up to 4 hours before your appointment.')
 })
 
 // Back to the seeded rules for the other phone size, even if the test failed half way.

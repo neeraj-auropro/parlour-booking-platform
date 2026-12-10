@@ -1,6 +1,6 @@
 # Implementation review: SET-011 Set request rules
 **Status**: Done
-**Branch**: story/SET-011-set-request-rules  ·  **Issue**: #27  ·  **PR**: —
+**Branch**: story/SET-011-set-request-rules  ·  **Issue**: #27  ·  **PR**: #96
 
 ## Plan
 
@@ -63,3 +63,6 @@ old rules). **Mutations** (each failed a test): cut-off edge `<`; cut-off ignore
   through `requestRules.ts`; BKG-003 must store `requestExpiresAt` with each request and show
   `rulesForCustomers` before booking; the expiry job (Worker) and the cancellation story must decide with the
   server's time.
+
+## Review fixes
+Independent review of PR #96 (no blockers): customer wording "before your appointment"; owner status "any time before their appointment"; leftover word in a rules comment; C-031 question reference; PR number.
