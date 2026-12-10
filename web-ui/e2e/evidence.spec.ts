@@ -228,4 +228,30 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByText('The break must end after it starts.')).toBeVisible()
     await shot('2-edit-error')
   })
+
+  test(`SET-005 package screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'SET-005', 'EVIDENCE_STORY=SET-005')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/owner/settings/packages')
+    await page.getByLabel('Email').fill(OWNER.email)
+    await page.getByLabel('Password').fill(OWNER.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('heading', { name: 'Festival ready', level: 2 })).toBeVisible()
+    await shot('1-list')
+    await page.getByRole('button', { name: 'Add a package' }).click()
+    await page.getByLabel('Name').fill('Glow duo')
+    await page.getByLabel('Package price (₹)').fill('2500')
+    await page.getByRole('checkbox', { name: /Fruit facial/ }).check()
+    await page.getByRole('checkbox', { name: /Hair spa/ }).check()
+    await page.getByRole('button', { name: 'Save package' }).click()
+    await expect(
+      page.getByText('The package price must be below the full price (₹2,100) so customers save.'),
+    ).toBeVisible()
+    await shot('2-form-error')
+    await page.getByLabel('Package price (₹)').fill('1800')
+    await expect(page.getByText('Full price ₹2,100 · 2 hr · customers save ₹300')).toBeVisible()
+    await shot('3-form-summary')
+  })
 }

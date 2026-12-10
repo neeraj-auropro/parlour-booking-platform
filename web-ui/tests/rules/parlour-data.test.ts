@@ -41,6 +41,7 @@ const VALID: Record<string, object> = {
   },
   categories: { name: 'Seeded', order: 1 },
   services: { name: 'Seeded', categoryId: 'threading', minutes: 15, price: 60, order: 1, visible: true },
+  packages: { name: 'Seeded', price: 100, serviceIds: ['s1', 's2'], order: 1, visible: true },
 }
 const validFor = (path: string) => VALID[path.split('/')[0]] ?? { name: 'seeded', order: 1 }
 
