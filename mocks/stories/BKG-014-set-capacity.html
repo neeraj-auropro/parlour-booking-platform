@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SET-009 · Set how many customers per slot — story demo</title>
+<title>BKG-014 · Set how many customers per slot — story demo</title>
 <style>
 :root{--bg:#fbf6f3;--surface:#fff;--ink:#2b1726;--soft:#6f5867;--line:#ead9d8;--plum:#5a2149;
 --kum:#9e2a3a;--turm:#b9781a;--ok:#1f7a4d;--tint:#f5e7ea;color-scheme:light}
@@ -55,20 +55,20 @@ ul.traps{margin:0;padding-left:20px}ul.traps li{margin:6px 0;max-width:72ch}
 .note{font-size:14px;color:var(--soft);max-width:72ch}
 </style></head><body><div class="wrap">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../developer-board.html">Developer board</a><span>/</span>
-<span>Parlour Setup</span><span>/</span><span>Booking Rules</span></nav>
+<span>Booking</span><span>/</span><span>Slot Capacity</span></nav>
 <h1>Set how many customers per slot</h1>
-<div class="meta"><span class="tag key">SET-009</span><span class="tag">Tier S2</span>
+<div class="meta"><span class="tag key">BKG-014</span><span class="tag">Tier S3</span>
 <span class="tag">P1</span><span class="tag">ui, data</span></div>
 <div class="story"><p><b>As a</b> parlour owner</p><p><b>I want</b> to set how many customers can be served at the same time</p>
 <p><b>So that</b> the app matches whether I work alone or with helpers.</p></div>
 <div class="tools"><button id="copyBranch">Copy branch name</button>
-<a class="btn" href="../../specs/parlour-setup/booking-rules/set-capacity/set-capacity.story.md">Open the story file</a></div>
-<p class="note">Branch <code>story/SET-009-set-capacity</code> · Issue <code>[SET-009] Set how many customers per slot</code></p>
+<a class="btn" href="../../specs/booking/slot-capacity/set-capacity/set-capacity.story.md">Open the story file</a></div>
+<p class="note">Branch <code>story/BKG-014-set-capacity</code> · Issue <code>[BKG-014] Set how many customers per slot</code></p>
 
 <h2>Where it sits</h2>
-<div class="flow"><div class="col"><h3>Needs merged first</h3><a class="node " href="ACC-006-owner-only-writes.html"><b>ACC-006</b><span>Only the owner changes parlour data</span></a></div><div class="arrow" aria-hidden="true">→</div>
-<div class="col"><h3>This story</h3><div class="node me"><b>SET-009</b><span>Set how many customers per slot</span></div></div>
-<div class="arrow" aria-hidden="true">→</div><div class="col"><h3>Unblocks</h3><a class="node " href="BKG-002-show-available-slots.html"><b>BKG-002</b><span>See available slots</span></a></div></div>
+<div class="flow"><div class="col"><h3>Needs merged first</h3><a class="node " href="ACC-006-owner-only-writes.html"><b>ACC-006</b><span>Only the owner changes parlour data</span></a><a class="node " href="BKG-004-hold-slot.html"><b>BKG-004</b><span>Hold the slot while pending</span></a></div><div class="arrow" aria-hidden="true">→</div>
+<div class="col"><h3>This story</h3><div class="node me"><b>BKG-014</b><span>Set how many customers per slot</span></div></div>
+<div class="arrow" aria-hidden="true">→</div><div class="col"><h3>Unblocks</h3><p class="empty">No later story depends on this directly.</p></div></div>
 
 <h2>Scenarios, step by step</h2>
 <p class="note">Each scenario is an acceptance criterion. Step through it with the buttons or the arrow keys.
@@ -92,7 +92,7 @@ Every step must be true in the finished feature, and each scenario needs a test 
 <div class="tools"><button id="copyCheck" class="primary">Copy checklist as markdown</button></div>
 </div>
 <script>
-const D={"branch": "story/SET-009-set-capacity", "ac": [{"id": "AC-1", "steps": [{"k": "Given", "t": "a capacity of 1"}, {"k": "When", "t": "one booking holds 16:00"}, {"k": "Then", "t": "16:00 is unavailable to everyone else."}]}, {"id": "AC-2", "steps": [{"k": "Given", "t": "a capacity of 2"}, {"k": "When", "t": "one booking holds 16:00"}, {"k": "Then", "t": "one more customer can still request 16:00."}]}]};let tab=0,pos=0;
+const D={"branch": "story/BKG-014-set-capacity", "ac": [{"id": "AC-1", "steps": [{"k": "Given", "t": "a capacity of 1"}, {"k": "When", "t": "one booking holds 16:00"}, {"k": "Then", "t": "16:00 is unavailable to everyone else."}]}, {"id": "AC-2", "steps": [{"k": "Given", "t": "a capacity of 2"}, {"k": "When", "t": "one booking holds 16:00"}, {"k": "Then", "t": "one more customer can still request 16:00."}]}]};let tab=0,pos=0;
 const $=s=>document.querySelector(s);
 function drawTabs(){$("#tabs").innerHTML=D.ac.map((a,i)=>`<button role="tab" aria-selected="${i===tab}" data-i="${i}">${a.id}</button>`).join("")}
 function drawStage(){const s=D.ac[tab].steps;let then=false;

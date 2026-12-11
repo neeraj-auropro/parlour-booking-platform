@@ -345,18 +345,6 @@ Then she is warned and shown those bookings before it takes effect.""",
                 "slug": "booking-rules", "name": "Booking Rules",
                 "purpose": "The owner's settings that control how booking behaves.",
                 "stories": [
-                    dict(slug="set-capacity", title="Set how many customers per slot", p="P1", who=OWNER,
-                         want="to set how many customers can be served at the same time",
-                         so="the app matches whether I work alone or with helpers",
-                         ac="""Given a capacity of 1,
-When one booking holds 16:00,
-Then 16:00 is unavailable to everyone else.
-
-Given a capacity of 2,
-When one booking holds 16:00,
-Then one more customer can still request 16:00.""",
-                         verify=["Lowering capacity never cancels existing bookings; it only affects new requests."],
-                         after=[]),
                     dict(slug="set-booking-window", title="Set the booking window and slot step", p="P2", who=OWNER,
                          want="to set how far ahead customers can book, the minimum notice, and the slot step",
                          so="I'm not surprised by last-minute or far-future bookings",
@@ -522,6 +510,26 @@ When the customer picks a new free time,
 Then a reschedule request goes to the owner and the original slot stays held until she decides.""",
                          verify=["If the owner declines the reschedule, the original confirmed booking remains as it was."],
                          after=["cancel-booking"]),
+                ],
+            },
+            {
+                # C-020 (2026-12-11): moved here from Parlour Setup (it was SET-009) because capacity needs
+                # requests that hold slots. Until it is built, every slot takes one customer (C-001).
+                "slug": "slot-capacity", "name": "Slot Capacity",
+                "purpose": "How many customers the parlour can serve at the same time.",
+                "stories": [
+                    dict(slug="set-capacity", title="Set how many customers per slot", p="P1", who=OWNER,
+                         want="to set how many customers can be served at the same time",
+                         so="the app matches whether I work alone or with helpers",
+                         ac="""Given a capacity of 1,
+When one booking holds 16:00,
+Then 16:00 is unavailable to everyone else.
+
+Given a capacity of 2,
+When one booking holds 16:00,
+Then one more customer can still request 16:00.""",
+                         verify=["Lowering capacity never cancels existing bookings; it only affects new requests."],
+                         after=[]),
                 ],
             },
         ],
@@ -825,6 +833,10 @@ Then she sees today's, this week's and this month's totals, plus top services by
 
 
 # Short codes used for story keys (e.g. BKG-007), issue titles and branch names.
+# Numbers no story may take again, so built stories keep their keys when a story moves (C-020: SET-009
+# moved to Booking; SET-010 and SET-011 keep theirs).
+RETIRED_NUMBERS = {"parlour-setup": [9]}
+
 MODULE_CODE = {
     "foundation": "FND", "accounts-access": "ACC", "parlour-setup": "SET", "booking": "BKG",
     "notifications": "NTF", "customer-experience": "CX", "admin-dashboard": "ADM",
@@ -844,6 +856,7 @@ FEATURE_META = {
     "service-catalogue": dict(kind=["ui", "data"], screen="owner-services"),
     "opening-hours": dict(kind=["ui", "data"], screen="owner-hours"),
     "booking-rules": dict(kind=["ui", "data"], screen="owner-rules"),
+    "slot-capacity": dict(kind=["ui", "data"], screen="owner-rules"),
     "slot-availability": dict(kind=["ui", "data"], screen="book-slots"),
     "booking-request": dict(kind=["ui", "data"], screen="book-confirm"),
     "owner-decision": dict(kind=["ui", "data"], screen="owner-requests"),
@@ -886,11 +899,12 @@ NEEDS = {
     "own-bookings-only": ["guest-identity", "customer-google-sign-in"],
     "manage-categories": ["owner-only-writes"],
     "weekly-hours": ["owner-only-writes"],
-    "set-capacity": ["owner-only-writes"],
+    # C-020 (2026-12-11): capacity needs requests that hold slots; until then every slot takes one customer (C-001).
+    "set-capacity": ["owner-only-writes", "hold-slot"],
     "set-booking-window": ["owner-only-writes"],
     "set-request-rules": ["owner-only-writes"],
     "choose-services": ["add-service", "hide-service"],
-    "show-available-slots": ["weekly-hours", "daily-breaks", "block-dates", "set-capacity", "set-booking-window"],
+    "show-available-slots": ["weekly-hours", "daily-breaks", "block-dates", "set-booking-window"],
     "request-booking": ["show-available-slots", "guest-identity", "own-bookings-only"],
     "pending-requests": ["hold-slot", "owner-sign-in"],
     "decline-booking": ["pending-requests"],

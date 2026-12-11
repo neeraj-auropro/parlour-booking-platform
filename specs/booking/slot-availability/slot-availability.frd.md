@@ -12,7 +12,7 @@ Shows which times can actually be requested.
 | Key | Story | Priority | Depends on |
 |---|---|:--:|---|
 | BKG-001 | [Choose services and see the total](choose-services/choose-services.story.md) | P1 | SET-002, SET-004 |
-| BKG-002 | [See available slots](show-available-slots/show-available-slots.story.md) | P1 | BKG-001, SET-006, SET-007, SET-008, SET-009, SET-010 |
+| BKG-002 | [See available slots](show-available-slots/show-available-slots.story.md) | P1 | BKG-001, SET-006, SET-007, SET-008, SET-010 |
 
 ## Out of scope
 

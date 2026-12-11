@@ -83,9 +83,9 @@ Defects that pass casual review. Each needs its own test.
 | [ACC-007](../../../accounts-access/data-protection/own-bookings-only/own-bookings-only.story.md) | Customers see only their own bookings | S1 |
 | [SET-001](../../../parlour-setup/service-catalogue/manage-categories/manage-categories.story.md) | Organise services into categories | S2 |
 | [SET-006](../../../parlour-setup/opening-hours/weekly-hours/weekly-hours.story.md) | Set weekly opening hours | S2 |
-| [SET-009](../../../parlour-setup/booking-rules/set-capacity/set-capacity.story.md) | Set how many customers per slot | S2 |
 | [SET-010](../../../parlour-setup/booking-rules/set-booking-window/set-booking-window.story.md) | Set the booking window and slot step | S2 |
 | [SET-011](../../../parlour-setup/booking-rules/set-request-rules/set-request-rules.story.md) | Set request expiry and cancellation cutoff | S2 |
+| [BKG-014](../../../booking/slot-capacity/set-capacity/set-capacity.story.md) | Set how many customers per slot | S3 |
 | [CX-004](../../../customer-experience/home-and-menu/offers-countdown/offers-countdown.story.md) | Offers with countdown | S4 |
 
 Check readiness: `make check-deps TIER=S1` — must show `READY` for `ACC-006`.

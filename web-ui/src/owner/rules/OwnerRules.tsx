@@ -65,7 +65,7 @@ const CARDS: {
 /**
  * Owner → Settings → Booking rules (SET-010; prototype `#owner-rules`): how far ahead and how soon customers
  * can book, how far apart start times are (SET-010), how long a request waits and how late customers can
- * cancel (SET-011). Capacity (SET-009) adds its card here later.
+ * cancel (SET-011). Capacity (BKG-014) adds its card here later.
  */
 export function OwnerRules() {
   const injected = useContext(RulesStoreContext)

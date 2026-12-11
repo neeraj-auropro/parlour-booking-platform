@@ -77,6 +77,8 @@ def load():
             meta = C.FEATURE_META[f["slug"]]
             for s in f["stories"]:
                 n += 1
+                while n in C.RETIRED_NUMBERS.get(m["slug"], []):
+                    n += 1  # a moved story's old number is never reused (C-020)
                 st = Story(
                     key=f"{code}-{n:03d}", slug=s["slug"], title=s["title"], priority=s["p"],
                     persona=s["who"], want=s["want"], so=s["so"], ac=_split_ac(s["ac"]),

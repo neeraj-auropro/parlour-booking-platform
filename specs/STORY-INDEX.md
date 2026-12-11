@@ -28,11 +28,10 @@
 | S2 | `SET-006` | [Set weekly opening hours](parlour-setup/opening-hours/weekly-hours/weekly-hours.story.md) | P1 | ACC-006 | `story/SET-006-weekly-hours` |
 | S2 | `SET-007` | [Set breaks](parlour-setup/opening-hours/daily-breaks/daily-breaks.story.md) | P2 | SET-006 | `story/SET-007-daily-breaks` |
 | S2 | `SET-008` | [Block holidays and busy days](parlour-setup/opening-hours/block-dates/block-dates.story.md) | P1 | SET-006 | `story/SET-008-block-dates` |
-| S2 | `SET-009` | [Set how many customers per slot](parlour-setup/booking-rules/set-capacity/set-capacity.story.md) | P1 | ACC-006 | `story/SET-009-set-capacity` |
 | S2 | `SET-010` | [Set the booking window and slot step](parlour-setup/booking-rules/set-booking-window/set-booking-window.story.md) | P2 | ACC-006 | `story/SET-010-set-booking-window` |
 | S2 | `SET-011` | [Set request expiry and cancellation cutoff](parlour-setup/booking-rules/set-request-rules/set-request-rules.story.md) | P1 | ACC-006 | `story/SET-011-set-request-rules` |
 | S3 | `BKG-001` | [Choose services and see the total](booking/slot-availability/choose-services/choose-services.story.md) | P1 | SET-002, SET-004 | `story/BKG-001-choose-services` |
-| S3 | `BKG-002` | [See available slots](booking/slot-availability/show-available-slots/show-available-slots.story.md) | P1 | BKG-001, SET-006, SET-007, SET-008, SET-009, SET-010 | `story/BKG-002-show-available-slots` |
+| S3 | `BKG-002` | [See available slots](booking/slot-availability/show-available-slots/show-available-slots.story.md) | P1 | BKG-001, SET-006, SET-007, SET-008, SET-010 | `story/BKG-002-show-available-slots` |
 | S3 | `BKG-003` | [Request a booking](booking/booking-request/request-booking/request-booking.story.md) | P1 | BKG-002, ACC-003, ACC-007 | `story/BKG-003-request-booking` |
 | S3 | `BKG-004` | [Hold the slot while pending](booking/booking-request/hold-slot/hold-slot.story.md) | P1 | BKG-003 | `story/BKG-004-hold-slot` |
 | S3 | `BKG-005` | [Prevent double bookings](booking/booking-request/prevent-double-booking/prevent-double-booking.story.md) | P1 | BKG-004 | `story/BKG-005-prevent-double-booking` |
@@ -44,6 +43,7 @@
 | S3 | `BKG-011` | [Expire unanswered requests](booking/owner-decision/auto-expire/auto-expire.story.md) | P1 | BKG-004, SET-011, FND-008 | `story/BKG-011-auto-expire` |
 | S3 | `BKG-012` | [Cancel a booking](booking/customer-changes/cancel-booking/cancel-booking.story.md) | P1 | BKG-007, SET-011 | `story/BKG-012-cancel-booking` |
 | S3 | `BKG-013` | [Reschedule a booking](booking/customer-changes/reschedule-booking/reschedule-booking.story.md) | P2 | BKG-012, BKG-002, BKG-007 | `story/BKG-013-reschedule-booking` |
+| S3 | `BKG-014` | [Set how many customers per slot](booking/slot-capacity/set-capacity/set-capacity.story.md) | P1 | ACC-006, BKG-004 | `story/BKG-014-set-capacity` |
 | S4 | `NTF-001` | [Notification bell](notifications/in-app-notifications/notification-bell/notification-bell.story.md) | P1 | BKG-007, BKG-008, BKG-009, BKG-011, BKG-012 | `story/NTF-001-notification-bell` |
 | S4 | `NTF-002` | [Mark notifications read](notifications/in-app-notifications/mark-read/mark-read.story.md) | P3 | NTF-001 | `story/NTF-002-mark-read` |
 | S4 | `NTF-003` | [Turn on notifications](notifications/push-notifications/enable-push/enable-push.story.md) | P1 | BKG-003 | `story/NTF-003-enable-push` |
