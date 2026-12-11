@@ -20,14 +20,16 @@
 - **Snapshot (V-2, C-024)**: the booking stores `items: [{ kind, id, name, minutes, price }]`, `totalPrice`,
   `totalMinutes`, chosen at request time; nothing later reads prices from `services` for this booking.
 - **Shape (C-032, C-035)**: `{ customerId, date, start, minutes, items, totalPrice, status: 'requested',
-  note, createdAt: serverTimestamp, requestExpiresAt, history: [] }`. Name and number stay in `customers/{uid}`
+  note, expiryHours, createdAt: serverTimestamp }`. The phone cannot know the server's time, so instead of
+  `requestExpiresAt` the booking stores `expiryHours` (checked equal to the current rule) and expiry is
+  `createdAt + expiryHours` (C-031 updated). Name and number stay in `customers/{uid}`
   (C-017) — never on the booking.
 
 ### Data & rules
 - `bookings` create: signed in (guest or Google, D-008); `customerId == request.auth.uid`; exact keys; status
   `requested`; `createdAt == request.time`; `requestExpiresAt == request.time + requestExpiryHours` read from
   `settings/parlour.rules` (C-031); date/start well-formed and the start inside the booking window and notice by
-  `request.time` (C-030); 1–10 items, each checked with `get()` against the live service or package (exists,
+  `request.time` (C-030); 1–4 items (C-037: the rules' lookup limit), each checked with `get()` against the live service or package (exists,
   bookable — C-023 — same name, minutes and price) and totals equal to the sum; note ≤ 300 characters.
   Updates and deletes stay closed (owner decisions and cancelling are later stories).
 - Slots and capacity are BKG-004 (hold) and BKG-005 (double booking): this story writes no `slots`.
@@ -51,3 +53,10 @@ notifications, cancelling.
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007) and the 2026-12-11 instruction to decide by market
 practice. Plan written 2026-12-11; implementation starts next session.
+
+## Progress (2026-12-11)
+- Done: booking-create rules (`firestore.rules` `validRequest`) with `tests/rules/request-booking.test.ts`
+  (AC-1, V-1, V-2), seen failing first; all 74 rules tests pass. Mutations killed: phone timestamp accepted,
+  total not checked, price not checked, hidden service allowed, notice ignored, update allowed.
+- Next: the Review & request screen and status page (unit tests first), the store, e2e, evidence; the menu
+  must cap the selection at 4 items to match C-037.

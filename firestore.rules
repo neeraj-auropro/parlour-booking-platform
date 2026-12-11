@@ -64,7 +64,73 @@ service cloud.firestore {
       // ACC-007: a customer (Google or guest) may list bookings only with a query that asks for her
       // own (where customerId == her uid); any other query is refused, never answered empty (V-1).
       allow list: if signedIn() && (resource.data.customerId == request.auth.uid || isOwner());
-      allow write: if false;
+      // BKG-003: a signed-in customer (guest or Google) creates her own request — never an update, so a second
+      // tap cannot duplicate or overwrite it (V-1). Owner decisions and cancelling arrive in later stories.
+      allow create: if signedIn() && validRequest(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // BKG-003 request checks. Everything is decided by the server: its clock (C-030, C-031) and the live menu
+    // (C-023, C-024). No names or numbers on the booking (C-017).
+    function parlourRules() {
+      return get(/databases/$(database)/documents/settings/parlour).data.get('rules', {});
+    }
+    function ruleOr(r, k, lo, hi, fallback) {
+      return r.get(k, fallback) is int && r.get(k, fallback) >= lo && r.get(k, fallback) <= hi
+        ? r.get(k, fallback) : fallback;
+    }
+    // The start as a real instant: the parlour date at midnight UTC, plus the time, minus India's +05:30.
+    function startsAt(b) {
+      return timestamp.date(int(b.date[0:4]), int(b.date[5:7]), int(b.date[8:10]))
+        + duration.value(int(b.start[0:2]) * 60 + int(b.start[3:5]) - 330, 'm');
+    }
+    function serviceItemOk(it) {
+      let s = get(/databases/$(database)/documents/services/$(it.id)).data;
+      return s.visible == true && exists(/databases/$(database)/documents/categories/$(s.categoryId))
+        && s.name == it.name && s.minutes == it.minutes && s.price == it.price;
+    }
+    function packageItemOk(it) {
+      let p = get(/databases/$(database)/documents/packages/$(it.id)).data;
+      return p.visible == true && p.name == it.name && p.price == it.price && it.minutes is int && it.minutes > 0;
+    }
+    function itemOk(it) {
+      return it is map && it.keys().hasOnly(['kind', 'id', 'name', 'minutes', 'price'])
+        && it.keys().hasAll(['kind', 'id', 'name', 'minutes', 'price'])
+        && it.id is string && it.id.size() > 0 && it.id.size() <= 64
+        && it.minutes is int && it.price is int
+        // A missing service or package makes get() fail, which refuses the request (no separate exists()).
+        && ((it.kind == 'service' && serviceItemOk(it)) || (it.kind == 'package' && packageItemOk(it)));
+    }
+    // Rules have no loops, so the (at most 4, C-037) items are checked and added up one by one.
+    function itemsOk(items) {
+      return items is list && items.size() >= 1 && items.size() <= 4
+        && itemOk(items[0])
+        && (items.size() < 2 || itemOk(items[1]))
+        && (items.size() < 3 || itemOk(items[2]))
+        && (items.size() < 4 || itemOk(items[3]));
+    }
+    function sumOf(items, k) {
+      return items[0][k]
+        + (items.size() > 1 ? items[1][k] : 0)
+        + (items.size() > 2 ? items[2][k] : 0)
+        + (items.size() > 3 ? items[3][k] : 0);
+    }
+    function validRequest(b) {
+      let r = parlourRules();
+      return b.keys().hasOnly(['customerId', 'date', 'start', 'minutes', 'items', 'totalPrice', 'status', 'note', 'expiryHours', 'createdAt'])
+        && b.keys().hasAll(['customerId', 'date', 'start', 'minutes', 'items', 'totalPrice', 'status', 'note', 'expiryHours', 'createdAt'])
+        && b.customerId == request.auth.uid
+        && b.status == 'requested'
+        && b.createdAt == request.time
+        && b.expiryHours == ruleOr(r, 'requestExpiryHours', 1, 72, 4)
+        && b.note is string && b.note.size() <= 300
+        && b.date is string && b.date.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && validTime(b.start)
+        && startsAt(b) >= request.time + duration.value(ruleOr(r, 'minNoticeHours', 0, 72, 2), 'h')
+        && startsAt(b) <= request.time + duration.value(ruleOr(r, 'windowDays', 1, 365, 14) * 24, 'h')
+        && itemsOk(b.items)
+        && b.minutes == sumOf(b.items, 'minutes')
+        && b.totalPrice == sumOf(b.items, 'price');
     }
 
     // ACC-007: availability is public and holds busy counts only (held: { "10:00": 1 }). No client
