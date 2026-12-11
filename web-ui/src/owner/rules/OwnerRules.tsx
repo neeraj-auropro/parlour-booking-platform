@@ -139,7 +139,11 @@ export function OwnerRules() {
     const saving = card.key === 'capacity' ? store.saveCapacity(n) : store.save({ ...rules, [card.key]: n })
     saving.catch(() => {
       setNotice('')
-      setFailed("Couldn't save the booking rules. Try again.")
+      setFailed(
+        card.key === 'capacity'
+          ? "Couldn't save how many customers at the same time. Try again."
+          : "Couldn't save the booking rules. Try again.",
+      )
     })
     setNotice(card.done(n))
     close(card.key)

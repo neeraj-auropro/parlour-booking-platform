@@ -1,6 +1,6 @@
-# Implementation review: BKG-014 Set how many customers at once
-**Status**: In progress
-**Branch**: story/BKG-014-set-capacity  ·  **Issue**: #25  ·  **PR**: —
+# Implementation review: BKG-014 Set how many customers per slot
+**Status**: Done
+**Branch**: story/BKG-014-set-capacity  ·  **Issue**: #25  ·  **PR**: #107
 
 ## Plan
 
@@ -53,3 +53,11 @@ tests failed first. **Mutations** (each failed a test): any number allowed, 0 al
 | ui: states / a11y | editing, range errors (described), saved message, focus back to Change (shared with the other rules); axe |
 | data | rules updated in this PR; owner-only; only `capacity` written |
 | process: checks | `npm run check`; build ok; `npm run test:rules` 86 tests; capacity, booking-rules and request-rules e2e 6/6 |
+
+## Review fixes (PR #107 review: nothing must-fix)
+- Rules test: a broken stored capacity (0) never blocks saving other settings, and re-saving it unchanged is
+  allowed; a new broken value is still refused.
+- Screen and rules test titles now say exactly what they check (AC-1/AC-2/V-1 themselves are proved by the
+  availability tests and the e2e); a refused capacity save has its own message.
+- Server-side capacity for holds is not enforced by the rules (C-040: the transaction and the owner's confirm
+  check do it) — already on record.

@@ -257,7 +257,7 @@ describe('booking window', () => {
 })
 
 describe('customers at the same time (BKG-014)', () => {
-  it('AC-2: with capacity 2, one booking at 16:00 leaves room for one more customer', async () => {
+  it('AC-2: the owner sets capacity 2 (a whole number from 1 to 20), saving only the capacity', async () => {
     const store = setup()
     const user = userEvent.setup()
     expect(
@@ -284,7 +284,7 @@ describe('customers at the same time (BKG-014)', () => {
     expect(await axeViolations(document.body, { page: true })).toEqual([])
   })
 
-  it('V-1: lowering capacity never cancels existing bookings; it only affects new requests', async () => {
+  it('V-1: the owner is told that lowering capacity never cancels existing bookings', async () => {
     setup()
     expect(
       await screen.findByText(

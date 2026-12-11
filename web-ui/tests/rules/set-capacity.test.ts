@@ -35,7 +35,7 @@ describe('set capacity rules', () => {
       await h.denied('owner', (db) => db.doc('settings/parlour').set({ capacity: bad }, { merge: true }))
   })
 
-  it('V-1: lowering capacity never cancels existing bookings; it only affects new requests', async () => {
+  it('V-1: changing capacity writes only the capacity; bookings and holds stay as they were', async () => {
     await h.allowed('owner', (db) => db.doc('settings/parlour').set({ capacity: 1 }, { merge: true }))
     await h.allowed('owner', async (db) => {
       expect((await db.doc('bookings/b1').get()).get('status')).toBe('requested')
@@ -43,5 +43,18 @@ describe('set capacity rules', () => {
         b1: { start: '16:00', minutes: 60 },
       })
     })
+  })
+
+  it('a broken stored capacity never blocks saving other settings', async () => {
+    await h.seed((db) => db.doc('settings/parlour').set({ capacity: 0 }, { merge: true }))
+    try {
+      await h.allowed('owner', (db) =>
+        db.doc('settings/parlour').set({ rules: { windowDays: 20 } }, { merge: true }),
+      )
+      await h.allowed('owner', (db) => db.doc('settings/parlour').set({ capacity: 0 }, { merge: true }))
+      await h.denied('owner', (db) => db.doc('settings/parlour').set({ capacity: -1 }, { merge: true }))
+    } finally {
+      await h.seed((db) => db.doc('settings/parlour').set({ capacity: 1 }, { merge: true }))
+    }
   })
 })
