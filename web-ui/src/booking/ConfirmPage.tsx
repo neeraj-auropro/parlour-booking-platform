@@ -200,6 +200,10 @@ export default function ConfirmPage() {
                       setSlot(next)
                       setJustTaken(false)
                       setFailed(null)
+                      // The chosen button goes away: move focus to the new time so it isn't lost.
+                      requestAnimationFrame(() => {
+                        document.getElementById('when')?.focus()
+                      })
                     }}
                     className="min-h-tap rounded-control border border-line bg-surface px-3 font-semibold"
                   >
@@ -257,7 +261,7 @@ export default function ConfirmPage() {
           }
           if (e instanceof SlotTaken) {
             // Show her time as the server saw it, with the nearest free times (AC-1).
-            setHeld({ date: slot.date, held: { ...held.held, ...e.held } })
+            setHeld({ date: slot.date, held: e.held })
             setJustTaken(true)
           } else setFailed((e as { code?: unknown }).code === 'permission-denied' ? 'changed' : 'offline')
           setBusy(false)
@@ -266,7 +270,7 @@ export default function ConfirmPage() {
       body = (
         <>
           <section aria-labelledby="when" className={CARD}>
-            <h2 id="when" className={EYEBROW}>
+            <h2 id="when" tabIndex={-1} className={EYEBROW}>
               When
             </h2>
             <p className="font-semibold">{when}</p>

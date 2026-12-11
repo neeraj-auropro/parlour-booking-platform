@@ -1,6 +1,6 @@
 # Implementation review: BKG-005 Prevent double bookings
-**Status**: In progress
-**Branch**: story/BKG-005-prevent-double-booking  ·  **Issue**: #32  ·  **PR**: —
+**Status**: Done
+**Branch**: story/BKG-005-prevent-double-booking  ·  **Issue**: #32  ·  **PR**: #103
 
 ## Plan
 
@@ -71,3 +71,15 @@ screen passing an always-free check; "just taken" not set; a nearest time not ch
 - The losing request's Firebase SDK prints a console warning for the refused commit; it is expected and handled.
 - Rules still cannot refuse an overlapping hold written by someone bypassing the app (C-040): the transaction
   protects every request made through the app, and the owner confirms each one.
+
+## Review fixes (PR #103 review: nothing must-fix)
+- **Her own hold is never a clash**: the transaction and the re-check ignore the hold of the booking being
+  requested, so a retry after a lost reply is refused as "already exists" (then found by BKG-003's recovery),
+  never shown as "just taken" (emulator test; mutation failed it).
+- **V-1 proves overlap**: three rounds fire two requests together; each round must end with exactly one booking,
+  and at least one round must show the loser checking again after the winner's write (3+ checks).
+- **V-2 evidence**: the check and both writes are in one `runTransaction` (`requestBooking.ts`); the concurrent V-1
+  rounds fail if the holds are read outside it (mutation recorded above). The sequential V-2 test shows a screen
+  that still thinks the time is free is decided by what the transaction reads.
+- "Just taken" shows the server's holds as the transaction read them (not merged with older ones); focus moves to
+  the new time after a nearest time is tapped; a misplaced comment moved back.

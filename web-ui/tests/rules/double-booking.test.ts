@@ -86,15 +86,42 @@ async function bookingsAt(start: string) {
 
 describe('prevent double bookings', () => {
   it('V-1: simultaneous requests fired at the emulator produce exactly one booking', async () => {
-    const [a, b] = await Promise.all([customer(1), customer(2)])
-    const results = await Promise.allSettled([
-      requestBooking(a.db, 'v1-a', request(a.uid), freeAt('16:00')),
-      requestBooking(b.db, 'v1-b', request(b.uid), freeAt('16:00')),
-    ])
-    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
-    const lost = results.find((r) => r.status === 'rejected')
-    expect(lost?.status === 'rejected' && lost.reason instanceof SlotTaken).toBe(true)
-    expect(await bookingsAt('16:00')).toBe(1)
+    // Each round fires two requests together for a new time. A round where the checks ran 3+ times proves the two
+    // really overlapped (the loser checked again after the winner's write); at least one such round is required.
+    let overlapped = 0
+    for (const [n, start] of [
+      [1, '12:00'],
+      [2, '12:30'],
+      [3, '13:00'],
+    ] as const) {
+      const [a, b] = await Promise.all([customer(n * 10), customer(n * 10 + 1)])
+      let checks = 0
+      const counted = (held: Held) => {
+        checks++
+        return freeAt(start)(held)
+      }
+      const results = await Promise.allSettled([
+        requestBooking(a.db, `v1-a${String(n)}`, request(a.uid, start), counted),
+        requestBooking(b.db, `v1-b${String(n)}`, request(b.uid, start), counted),
+      ])
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+      const lost = results.find((r) => r.status === 'rejected')
+      expect(lost?.status === 'rejected' && lost.reason instanceof SlotTaken).toBe(true)
+      expect(await bookingsAt(start)).toBe(1)
+      if (checks >= 3) overlapped++
+    }
+    expect(overlapped).toBeGreaterThan(0)
+  })
+
+  it('V-1: a retry after a lost reply is never told its own time was taken', async () => {
+    const a = await customer(40)
+    await requestBooking(a.db, 'retry', request(a.uid, '19:00'), freeAt('19:00'))
+    // The same request again (the first reply was lost): refused because the booking exists, not "just taken".
+    const again = await requestBooking(a.db, 'retry', request(a.uid, '19:00'), freeAt('19:00')).catch(
+      (e: unknown) => e,
+    )
+    expect(again).not.toBeInstanceOf(SlotTaken)
+    expect((again as { code?: string }).code).toBe('permission-denied')
   })
 
   it('AC-1: two customers requesting 16:00 at the same moment: exactly one succeeds, the other is told it was just taken and shown the nearest free times', async () => {

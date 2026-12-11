@@ -24,6 +24,9 @@ export async function requestBooking(
   stillFree: (held: Held) => boolean,
 ): Promise<void> {
   const slotRef = doc(db, 'slots', booking.date)
+  // Her own hold (a retry after a lost reply) is never a clash with herself.
+  const others = (raw: unknown): Held =>
+    Object.fromEntries(Object.entries(readHolds(raw)).filter(([holder]) => holder !== id))
   try {
     await commit()
   } catch (e) {
@@ -31,7 +34,7 @@ export async function requestBooking(
     // Losing the race can also surface as a refused write (the other request changed the day first): if her
     // time is taken now, say so; anything else is a real failure.
     const held = await getDocFromServer(slotRef)
-      .then((snap) => readHolds(snap.get('holds')))
+      .then((snap) => others(snap.get('holds')))
       .catch(() => null)
     if (held && !stillFree(held)) throw new SlotTaken(held)
     throw e
@@ -39,7 +42,7 @@ export async function requestBooking(
 
   async function commit() {
     await runTransaction(db, async (tx) => {
-      const held = readHolds((await tx.get(slotRef)).get('holds'))
+      const held = others((await tx.get(slotRef)).get('holds'))
       if (!stillFree(held)) throw new SlotTaken(held)
       tx.set(doc(db, 'bookings', id), { ...booking, status: 'requested', createdAt: serverTimestamp() })
       tx.set(
