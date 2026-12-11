@@ -1,6 +1,6 @@
 # Implementation review: BKG-008 Decline a booking
-**Status**: In progress
-**Branch**: story/BKG-008-decline-booking  ·  **Issue**: #35  ·  **PR**: —
+**Status**: Done
+**Branch**: story/BKG-008-decline-booking  ·  **Issue**: #35  ·  **PR**: #106
 
 ## Plan
 
@@ -57,3 +57,10 @@ the owner (by design).
 
 ## Deviations
 - C-041 (market practice): the three quick decline reasons.
+
+## Review fixes (PR #106 review: nothing must-fix)
+- A decline being sent can't be called off (Keep it disabled, Escape ignored), and when it finishes only that
+  card's dialog closes (test).
+- The no-reason fallback on her page is tested; a dead error branch in the dialog was removed.
+- The owner may remove any hold without the rules checking its booking: recorded in C-040 as accepted (only her
+  app does it, and only for the booking it declines).

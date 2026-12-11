@@ -65,7 +65,8 @@ export function OwnerRequests() {
         next.delete(r.id)
         return next
       })
-      if (decline !== undefined) setDeclining(null)
+      // Close only this card's dialog (she may have opened another meanwhile).
+      if (decline !== undefined) setDeclining((d) => (d?.id === r.id ? null : d))
     }
   }
 
@@ -196,7 +197,8 @@ export function OwnerRequests() {
           busy={busy.has(declining.id)}
           onDecline={(reason) => void answer(declining, reason)}
           onClose={() => {
-            setDeclining(null)
+            // While the decline is being sent it can't be called off: the dialog stays until it is done.
+            if (!busy.has(declining.id)) setDeclining(null)
           }}
         />
       )}

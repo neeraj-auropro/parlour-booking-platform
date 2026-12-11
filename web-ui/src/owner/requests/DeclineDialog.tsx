@@ -77,12 +77,11 @@ export function DeclineDialog({
             }}
           />
         )}
-        {choice !== OTHER && error && <p className="text-danger">{error}</p>}
         <div className="flex flex-col gap-2">
           <Button type="submit" variant="danger" block loading={busy}>
             Decline request
           </Button>
-          <Button type="button" variant="secondary" block onClick={onClose}>
+          <Button type="button" variant="secondary" block disabled={busy} onClick={onClose}>
             Keep it
           </Button>
         </div>

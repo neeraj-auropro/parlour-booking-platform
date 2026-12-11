@@ -66,4 +66,22 @@ describe('booking status page', () => {
     expect(screen.getByText('Reason: The parlour is closed then')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
   })
+
+  it('a decline without a stored reason still explains itself', async () => {
+    const store: BookingStore = {
+      newId: () => 'x',
+      request: vi.fn(),
+      find: vi.fn(),
+      watch: (_id, cb) => {
+        cb({ ...BOOKING, status: 'declined', declineReason: '' })
+        return () => undefined
+      },
+    }
+    render(
+      <BookingStoreContext.Provider value={store}>
+        <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/booking/b1'] })} />
+      </BookingStoreContext.Provider>,
+    )
+    expect(await screen.findByText('The parlour could not take this booking.')).toBeInTheDocument()
+  })
 })

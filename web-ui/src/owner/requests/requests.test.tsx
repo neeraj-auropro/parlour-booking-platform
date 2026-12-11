@@ -318,4 +318,28 @@ describe('pending requests', () => {
       'Sneha cancelled this request.',
     )
   })
+
+  it('while a decline is being sent it cannot be called off', async () => {
+    let finish: (v: null) => void = () => undefined
+    const store = memoryStore([request('r1')])
+    store.decline = vi.fn(
+      () =>
+        new Promise<null>((resolve) => {
+          finish = resolve
+        }),
+    )
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: /^Decline Sneha/ }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Decline request' }))
+    expect(within(dialog).getByRole('button', { name: 'Keep it' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    act(() => {
+      finish(null)
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
 })
