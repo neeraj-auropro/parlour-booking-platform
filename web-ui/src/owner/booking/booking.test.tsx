@@ -105,4 +105,14 @@ describe('mark done or no-show', () => {
     )
     expect(screen.getByRole('button', { name: 'Mark done' })).toBeEnabled()
   })
+
+  it('a mark the server refuses (too early by its clock) says so, not a connection problem', async () => {
+    const store = memoryStore(AFTER)
+    store.markDone = vi.fn(() =>
+      Promise.reject(Object.assign(new Error('no'), { code: 'permission-denied' })),
+    )
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark done' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("This booking can't be marked yet")
+  })
 })

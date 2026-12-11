@@ -34,6 +34,8 @@ export function OwnerBooking() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [saveFailed, setSaveFailed] = useState(false)
+  // Refused by the server: not past the start by its clock yet, or the booking changed meanwhile.
+  const [refusedNow, setRefusedNow] = useState(false)
   const [, setTick] = useState(0)
 
   useEffect(
@@ -66,8 +68,9 @@ export function OwnerBooking() {
       if (done) await store.markDone(id)
       else await store.markNoShow(id, customerId)
       setMessage(done ? 'Marked done.' : 'Marked as a no-show.')
-    } catch {
+    } catch (e) {
       setSaveFailed(true)
+      setRefusedNow((e as { code?: unknown }).code === 'permission-denied')
     } finally {
       setBusy(false)
     }
@@ -141,7 +144,9 @@ export function OwnerBooking() {
       </section>
       {saveFailed && (
         <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
-          Couldn&apos;t save. Check your connection and try again.
+          {refusedNow
+            ? "This booking can't be marked yet, or it has just changed. Try again in a minute."
+            : "Couldn't save. Check your connection and try again."}
         </p>
       )}
       {b.status === 'confirmed' &&
@@ -150,7 +155,7 @@ export function OwnerBooking() {
             <Button variant="success" loading={busy} onClick={() => void mark(true, b.customerId)}>
               Mark done
             </Button>
-            <Button variant="danger" disabled={busy} onClick={() => void mark(false, b.customerId)}>
+            <Button variant="danger" loading={busy} onClick={() => void mark(false, b.customerId)}>
               No-show
             </Button>
           </div>

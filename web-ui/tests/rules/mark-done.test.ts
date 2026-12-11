@@ -54,6 +54,7 @@ beforeAll(async () => {
     await db.doc(`customers/${UID.customer}`).set({ name: 'Sneha', phone: '9876543210', guest: false })
     await db.doc('bookings/past').set(booking(ist(new Date(Date.now() - 2 * 3_600_000))))
     await db.doc('bookings/future').set(booking(ist(new Date(Date.now() + 2 * 3_600_000))))
+    await db.doc('bookings/missed').set(booking(ist(new Date(Date.now() - 26 * 3_600_000)), 'no-show'))
     await db
       .doc('bookings/pastRequested')
       .set(booking(ist(new Date(Date.now() - 2 * 3_600_000)), 'requested'))
@@ -85,6 +86,13 @@ describe('mark done or no-show rules', () => {
     await h.denied('owner', (db) =>
       db.doc('bookings/past').update({ status: 'no-show', noShowAt: serverTimestamp() }),
     )
+    // The count can't be rewritten on its own by naming a booking that was already a no-show.
+    await h.denied('owner', (db) =>
+      db.doc(`customers/${UID.customer}`).update({ noShows: increment(1), lastNoShow: 'missed' }),
+    )
+    await h.denied('owner', (db) =>
+      db.doc(`customers/${UID.customer}`).update({ noShows: 0, lastNoShow: 'missed' }),
+    )
     // After a no-show she can still update her own details.
     await h.allowed('customer', async (db) => {
       await noShowAsOwner()
@@ -93,7 +101,15 @@ describe('mark done or no-show rules', () => {
         .update({ name: 'Sneha R', phone: '9876543210', guest: false, updatedAt: serverTimestamp() })
     })
     // She can't clear her own count.
-    await h.denied('customer', (db) => db.doc(`customers/${UID.customer}`).update({ noShows: 0 }))
+    await h.denied('customer', (db) =>
+      db.doc(`customers/${UID.customer}`).update({
+        name: 'Sneha',
+        phone: '9876543210',
+        guest: false,
+        updatedAt: serverTimestamp(),
+        noShows: 0,
+      }),
+    )
   })
 
   it('V-1: a booking cannot be marked Done before its start time', async () => {

@@ -1,6 +1,6 @@
 # Implementation review: BKG-010 Mark done or no-show
-**Status**: In progress
-**Branch**: story/BKG-010-mark-done-no-show  ·  **Issue**: #37  ·  **PR**: —
+**Status**: Done
+**Branch**: story/BKG-010-mark-done-no-show  ·  **Issue**: #37  ·  **PR**: #109
 
 ## Plan
 
@@ -65,3 +65,13 @@ other refusals in the emulator and were removed; recorded in C-043 as owner-only
 
 ## Deviations
 - C-043: reached from Today (ADM-001) once built; the review form is CX-012.
+
+## Review fixes (PR #109 review: nothing must-fix)
+- The no-show count can't be rewritten on its own: the named booking must turn from Confirmed to No-show in the
+  same write (tests: naming an already-missed booking, with +1 or reset to 0, refused; a removal of that check
+  failed them).
+- A mark the server refuses (her phone's clock ahead, or the booking changed) says so instead of blaming the
+  connection; No-show shows a spinner too.
+- The test that she can't clear her own count now sends otherwise valid details, so only the count is refused.
+- A booking without a customer profile can't be marked No-show: accepted, as a request can only be sent after her
+  details are saved (BKG-003).

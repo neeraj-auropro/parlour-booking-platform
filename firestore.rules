@@ -51,6 +51,8 @@ service cloud.firestore {
       let id = after.get('lastNoShow', '');
       return after.diff(before).affectedKeys().hasOnly(['noShows', 'lastNoShow'])
         && id is string
+        // The named booking turns No-show in this very write (so the count can't be rewritten on its own).
+        && get(/databases/$(database)/documents/bookings/$(id)).data.status == 'confirmed'
         && getAfter(/databases/$(database)/documents/bookings/$(id)).data.status == 'no-show';
     }
     match /customers/{uid} {
