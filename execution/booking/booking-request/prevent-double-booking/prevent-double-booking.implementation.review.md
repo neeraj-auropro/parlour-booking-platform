@@ -36,3 +36,38 @@ Releasing holds (BKG-008/011/012); capacity setting (BKG-014); owner-side confli
 
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007) and the 2026-12-11 instruction. Plan written 2026-12-12.
+
+## Built
+- `src/booking/requestBooking.ts`: `requestBooking(db, id, booking, stillFree)` — one Firestore transaction reads
+  `slots/{date}`, asks `stillFree` (the review screen's own `daySlots` check) and only then writes the booking
+  and its hold; otherwise `SlotTaken(held)`. Losing the race can also come back as a refused commit (the emulator
+  checks the rules before the transaction's precondition): the day is then re-read, and if her time is taken it
+  is reported as `SlotTaken`, anything else as the real error.
+- `ConfirmPage.tsx`: "4:00 PM on Wed 16 Dec was just taken." with the four nearest free times that day as
+  buttons (or "No other free times that day"), plus Pick another time; a tap chooses that time and she requests
+  again. The same view (worded "is no longer available") appears when the live holds show her time gone.
+- `availability.ts` `nearestFree`; `holds.ts` `readHolds` shared by the slot reader and the transaction.
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | emulator `tests/rules/double-booking.test.ts`, screen `src/booking/confirm.test.tsx`, e2e `e2e/double-booking.spec.ts` — "AC-1: two customers requesting 16:00 at the same moment: exactly one succeeds, the other is told it was just taken and shown the nearest free times" (two signed-in apps; the refusal carries the holds; on screen the message, 11:30/12:00/12:30/1:00 offered, one tap and a new request; e2e two browsers tapping together: one waiting page, one "just taken" with nearest times, one booking in Firestore) | pass |
+| V-1 | emulator "V-1: simultaneous requests fired at the emulator produce exactly one booking" (Promise.all of the real request code from two guest sessions) | pass |
+| V-2 | emulator "V-2: the slot check and the booking write happen in one transaction" (a screen that still thinks 18:00 is free is refused on what the transaction reads; nothing written); screen test that the request is handed the screen's own check | pass |
+
+Tests failed before the implementation (module missing; check argument missing). **Mutations** (each failed a
+test): no check in the transaction; no re-check after a refused commit; holds read outside the transaction; the
+screen passing an always-free check; "just taken" not set; a nearest time not chosen on tap.
+
+## Verified
+| Item | Evidence |
+|---|---|
+| ui: prototype `#book-confirm` error state | `screenshots/` "just taken" with nearest times, Android and iPhone (the prototype's "That time was just taken. Pick another — nothing was booked." banner, with the nearest times the story asks for) |
+| ui: states / a11y | just taken, no longer available, nearest times, none that day; axe on the taken view |
+| data | no rules change (BKG-004 rules already require booking + hold together); slot check and write in one transaction |
+| process: checks | `npm run check` 227 tests; build ok; `npm run test:rules` 79 tests; double-booking e2e passed twice per phone; related e2e 28/28 |
+
+## Deviations
+- The losing request's Firebase SDK prints a console warning for the refused commit; it is expected and handled.
+- Rules still cannot refuse an overlapping hold written by someone bypassing the app (C-040): the transaction
+  protects every request made through the app, and the owner confirms each one.
