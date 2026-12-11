@@ -60,6 +60,9 @@ describe('available slots', () => {
     expect(
       full(daySlots({ ...base, minutes: 60, held: { '16:00': 1 }, settings: { ...SETTINGS, capacity: 2 } })),
     ).toEqual([])
+    // Holds written before the owner changed the step (15 → 30) still count. A hold is read as lasting one
+    // current step, so 10:15 blocks both 10:00 and 10:30 — erring towards busy, never showing a taken time free.
+    expect(full(daySlots({ ...base, minutes: 30, held: { '10:15': 1 } }))).toEqual(['10:00', '10:30'])
     // A time-range block removes those times and gives its reason; a whole-day block closes the day.
     const blocked = daySlots({
       ...base,

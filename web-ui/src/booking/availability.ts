@@ -36,8 +36,6 @@ export interface DaySlots {
 }
 
 const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
-const toHHMM = (m: number) =>
-  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 
 export function daySlots(input: {
   date: string
@@ -59,10 +57,14 @@ export function daySlots(input: {
   const fits = startTimes(date, settings.hours, step, minutes, settings.breaks)
   const offered = withinBookingWindow(date, openTimes(date, fits, minutes, blocks), now, settings.rules)
   const capacity = Math.max(1, settings.capacity)
+  // A hold at "HH:MM" occupies [HH:MM, HH:MM + step). Checked by overlap, so holds written under an earlier
+  // opening time or step (C-035) still count.
+  const holds = Object.entries(held)
+    .filter(([k, n]) => /^([01]\d|2[0-3]):[0-5]\d$/.test(k) && n >= capacity)
+    .map(([k]) => toMinutes(k))
   const isFull = (t: string) => {
-    for (let s = toMinutes(t); s < toMinutes(t) + minutes; s += step)
-      if ((held[toHHMM(s)] ?? 0) >= capacity) return true
-    return false
+    const start = toMinutes(t)
+    return holds.some((h) => h < start + minutes && h + step > start)
   }
   return {
     closed: null,

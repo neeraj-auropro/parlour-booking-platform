@@ -95,8 +95,8 @@ describe('pick a time', () => {
     const router = setup(memoryStore({ '2026-12-16': { '10:30': 1 } }))
     expect(await screen.findByRole('heading', { name: 'Pick a time', level: 1 })).toBeInTheDocument()
     // Tuesday is closed; today has no times left, so Wednesday is chosen first.
-    expect(within(days()).getByRole('button', { name: 'Tue 15 closed' })).toBeDisabled()
-    expect(within(days()).getByRole('button', { name: /Wed 16/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(days()).getByRole('button', { name: 'Tue 15 Dec, closed' })).toBeInTheDocument()
+    expect(within(days()).getByRole('button', { name: 'Wed 16 Dec' })).toHaveAttribute('aria-pressed', 'true')
     // Wednesday 10:00–12:00, 60-minute facial, every 30 min: 10:00, 10:30, 11:00; a hold at 10:30 fills two.
     await waitFor(() => {
       expect(
@@ -140,7 +140,9 @@ describe('pick a time', () => {
       expect(within(free()).getByRole('button', { name: '11:00 AM full' })).toBeDisabled()
     })
     expect(screen.getByRole('status')).toHaveTextContent('11:00 AM was just taken. Please pick another time.')
-    expect(readSlot()).toBeNull()
+    expect(
+      within(screen.getByRole('region', { name: 'Your time' })).getByRole('link', { name: 'Continue' }),
+    ).toHaveAttribute('aria-disabled', 'true')
     expect(
       within(screen.getByRole('region', { name: 'Your time' })).getByText('No time chosen'),
     ).toBeInTheDocument()
@@ -149,8 +151,61 @@ describe('pick a time', () => {
   it('AC-1: another day shows its own times; a fully booked day says so', async () => {
     setup(memoryStore({ '2026-12-16': { '10:00': 1, '10:30': 1, '11:00': 1, '11:30': 1 } }))
     expect(await screen.findByText('Fully booked this day')).toBeInTheDocument()
-    await userEvent.setup().click(within(days()).getByRole('button', { name: /Thu 17/ }))
+    await userEvent.setup().click(within(days()).getByRole('button', { name: 'Thu 17 Dec' }))
     expect(within(free()).getByRole('button', { name: '7:00 PM' })).toBeEnabled()
+  })
+
+  it('AC-1: a closed day can be opened to read why it is closed', async () => {
+    setup()
+    await userEvent.setup().click(
+      await within(await screen.findByRole('group', { name: 'Day' })).findByRole('button', {
+        name: 'Tue 15 Dec, closed',
+      }),
+    )
+    expect(screen.getByText('Closed on Tuesdays')).toBeInTheDocument()
+  })
+
+  it('AC-2: a time chosen earlier that is no longer valid is not offered to continue with', async () => {
+    // Chosen before the owner closed that hour (12:00 is after Wednesday's new closing time).
+    sessionStorage.setItem('parlour.slot', JSON.stringify({ date: '2026-12-16', time: '12:00' }))
+    setup()
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '12:00 PM on Wed 16 Dec is no longer available. Please pick another time.',
+      )
+    })
+    const bar = screen.getByRole('region', { name: 'Your time' })
+    expect(within(bar).getByText('No time chosen')).toBeInTheDocument()
+    expect(within(bar).getByRole('link', { name: 'Continue' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('AC-2: her chosen day filling up is noticed while she looks at another day', async () => {
+    const store = memoryStore()
+    setup(store)
+    const user = userEvent.setup()
+    await user.click(
+      await within(await screen.findByRole('group', { name: 'Free times' })).findByRole('button', {
+        name: '11:00 AM',
+      }),
+    )
+    await user.click(within(days()).getByRole('button', { name: 'Thu 17 Dec' }))
+    act(() => {
+      store.hold('2026-12-16', { '11:00': 1 })
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('11:00 AM was just taken.')
+    })
+  })
+
+  it('AC-2: Continue waits until her chosen time has been checked against current holds', async () => {
+    sessionStorage.setItem('parlour.slot', JSON.stringify({ date: '2026-12-16', time: '11:00' }))
+    const store = memoryStore()
+    vi.mocked(store.watchHeld).mockImplementation(() => () => undefined) // holds not loaded yet
+    setup(store)
+    const bar = await screen.findByRole('region', { name: 'Your time' })
+    expect(bar).toHaveTextContent('11:00 AM')
+    expect(within(bar).getByRole('link', { name: 'Continue' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByLabelText('Checking free times')).toBeInTheDocument()
   })
 
   it('asks for a service first when nothing is picked', async () => {

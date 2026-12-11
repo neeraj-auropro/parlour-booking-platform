@@ -114,25 +114,10 @@ test('V-2: past times today are never shown', async ({ page }) => {
       },
     },
   })
-  const today = ahead(0)
-  const free = await pickTimeFor(page, /^Eyebrow threading/, today)
-  const labels = await free.getByRole('button').allTextContents()
-  const nowMinutes = (() => {
-    const p = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Kolkata',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    })
-      .format(new Date())
-      .split(':')
-      .map(Number)
-    return p[0] * 60 + p[1]
-  })()
-  const toMinutes = (label: string) => {
-    const [time, half] = label.split(' ')
-    const [h, m] = time.split(':').map(Number)
-    return ((h % 12) + (half === 'PM' ? 12 : 0)) * 60 + m
-  }
-  for (const label of labels) expect(toMinutes(label)).toBeGreaterThanOrEqual(nowMinutes)
+  // The phone's clock reads 14:07 India time on DAY, so the test means the same whenever it runs.
+  await page.clock.setFixedTime(new Date(`${DAY}T08:37:00Z`))
+  const free = await pickTimeFor(page, /^Eyebrow threading/, DAY)
+  await expect(free.getByRole('button').first()).toHaveText('2:15 PM')
+  await expect(free.getByRole('button', { name: '2:00 PM' })).toHaveCount(0)
+  await expect(free.getByRole('button', { name: '1:45 PM' })).toHaveCount(0)
 })

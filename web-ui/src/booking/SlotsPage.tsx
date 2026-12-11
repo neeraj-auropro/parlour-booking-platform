@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { bookingDays, daySlots, timeLabel, type Held } from './availability'
@@ -22,29 +22,31 @@ export default function SlotsPage() {
   const injected = useContext(SlotStoreContext)
   const store = useMemo(() => injected ?? firebaseSlotStore(), [injected])
   const [data, setData] = useState<SlotData | null>(null)
-  const [held, setHeld] = useState<{ date: string; held: Held } | null>(null)
+  // Live holds per watched date: the day on screen and the day of her chosen time.
+  const [heldByDate, setHeldByDate] = useState<Record<string, Held>>({})
   const [loadFailed, setLoadFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [date, setDate] = useState<string | null>(() => readSlot()?.date ?? null)
   const [slot, setSlot] = useState<Slot | null>(readSlot)
-  const [notice, setNotice] = useState('')
-  // Read by the live callbacks (kept current from handlers and callbacks, never during render).
-  const dataRef = useRef<SlotData | null>(null)
-  const slotRef = useRef<Slot | null>(slot)
+  const [, setTick] = useState(0)
 
   useEffect(
     () =>
-      store.watch(
-        (next) => {
-          dataRef.current = next
-          setData(next)
-        },
-        () => {
-          setLoadFailed(true)
-        },
-      ),
+      store.watch(setData, () => {
+        setLoadFailed(true)
+      }),
     [store, attempt],
   )
+
+  // Re-check every minute, so times that pass (or enter the notice period) disappear on an open screen (V-2).
+  useEffect(() => {
+    const id = setInterval(() => {
+      setTick((n) => n + 1)
+    }, 60_000)
+    return () => {
+      clearInterval(id)
+    }
+  }, [])
 
   const now = store.now()
   const minutes = data ? selectionTotals(readSelection(), data.menu).minutes : 0
@@ -54,37 +56,27 @@ export default function SlotsPage() {
   // Until she picks a day: the first day that has any times at all.
   const active =
     date && days.includes(date) ? date : (days.find((d) => plain(d)?.times.length) ?? days.at(0) ?? null)
+  const watched = [...new Set([active, slot?.date].filter((d): d is string => Boolean(d)))].join(',')
 
   useEffect(() => {
-    if (!active) return
-    return store.watchHeld(
-      active,
-      (next) => {
-        setHeld({ date: active, held: next })
-        // AC-2: if her chosen time has just filled up, clear it and tell her.
-        const chosen = slotRef.current
-        const d = dataRef.current
-        if (!chosen || chosen.date !== active || !d) return
-        const mins = selectionTotals(readSelection(), d.menu).minutes
-        const day = daySlots({
-          date: active,
-          now: store.now(),
-          settings: d.settings,
-          blocks: d.blocks,
-          held: next,
-          minutes: mins,
-        })
-        if (day.times.some((t) => t.time === chosen.time && !t.full)) return
-        slotRef.current = null
-        writeSlot(null)
-        setSlot(null)
-        setNotice(`${timeLabel(chosen.time)} was just taken. Please pick another time.`)
-      },
-      () => {
-        setLoadFailed(true)
-      },
+    if (!watched) return
+    const stops = watched.split(',').map((d) =>
+      store.watchHeld(
+        d,
+        (next) => {
+          setHeldByDate((all) => ({ ...all, [d]: next }))
+        },
+        () => {
+          setLoadFailed(true)
+        },
+      ),
     )
-  }, [store, active, attempt])
+    return () => {
+      stops.forEach((stop) => {
+        stop()
+      })
+    }
+  }, [store, watched, attempt])
 
   if (loadFailed)
     return (
@@ -115,24 +107,42 @@ export default function SlotsPage() {
       </section>
     )
 
-  const today = active
-    ? daySlots({
-        date: active,
-        now,
-        settings: data.settings,
-        blocks: data.blocks,
-        held: held?.date === active ? held.held : {},
-        minutes,
-      })
-    : null
+  const at = (d: string) =>
+    daySlots({
+      date: d,
+      now,
+      settings: data.settings,
+      blocks: data.blocks,
+      held: heldByDate[d] ?? {},
+      minutes,
+    })
+  const today = active ? at(active) : null
+  const heldReady = active ? active in heldByDate : false
+  // Her chosen time is re-checked against everything current — holds, hours, blocks, rules, duration, the clock.
+  const entry =
+    slot && days.includes(slot.date) ? at(slot.date).times.find((t) => t.time === slot.time) : undefined
+  const slotState = !slot
+    ? 'none'
+    : !entry
+      ? 'gone'
+      : !(slot.date in heldByDate)
+        ? 'checking'
+        : entry.full
+          ? 'taken'
+          : 'ok'
+  const chosen = slotState === 'ok' || slotState === 'checking' ? slot : null
+  const notice =
+    slot && slotState === 'taken'
+      ? `${timeLabel(slot.time)} was just taken. Please pick another time.`
+      : slot && slotState === 'gone'
+        ? `${timeLabel(slot.time)} on ${shortDate(slot.date)} is no longer available. Please pick another time.`
+        : ''
 
   function pick(time: string) {
     if (!active) return
     const next = { date: active, time }
-    slotRef.current = next
     writeSlot(next)
     setSlot(next)
-    setNotice('')
   }
 
   return (
@@ -140,29 +150,19 @@ export default function SlotsPage() {
       <h1 className="font-heading text-heading">Pick a time</h1>
       <div role="group" aria-label="Day" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {days.map((d) => {
-          const closed = daySlots({
-            date: d,
-            now,
-            settings: data.settings,
-            blocks: data.blocks,
-            held: {},
-            minutes,
-          }).closed
+          const closed = plain(d)?.closed
           const [weekday, num] = shortDate(d).split(' ')
           return (
             <button
               key={d}
               type="button"
-              disabled={Boolean(closed)}
               aria-pressed={d === active}
-              aria-label={closed ? `${weekday} ${num} closed` : undefined}
-              title={closed ?? undefined}
-              className={`flex min-h-tap min-w-tap shrink-0 flex-col items-center rounded-control border px-3 py-1 disabled:opacity-50 ${
+              aria-label={closed ? `${shortDate(d)}, closed` : shortDate(d)}
+              className={`flex min-h-tap min-w-tap shrink-0 flex-col items-center rounded-control border px-3 py-1 ${
                 d === active ? 'border-primary bg-primary text-primary-ink' : 'border-line bg-surface'
-              }`}
+              } ${closed ? 'opacity-50' : ''}`}
               onClick={() => {
                 setDate(d)
-                setNotice('')
               }}
             >
               <span className="text-small">{weekday}</span> <b>{num}</b>
@@ -175,15 +175,17 @@ export default function SlotsPage() {
       </p>
       {today?.closed ? (
         <EmptyState title="Closed this day" text={today.closed} />
+      ) : today && today.times.length > 0 && !heldReady ? (
+        <Skeleton lines={2} label="Checking free times" />
       ) : today && today.times.length === 0 ? (
         <EmptyState title="No times left this day" text="Try another day." />
       ) : today && today.times.every((t) => t.full) ? (
         <EmptyState title="Fully booked this day" text="Try another day." />
       ) : null}
-      {today && today.times.length > 0 && (
+      {today && today.times.length > 0 && heldReady && (
         <div role="group" aria-label="Free times" className="grid grid-cols-3 gap-2">
           {today.times.map(({ time, full }) => {
-            const on = slot?.date === active && slot.time === time
+            const on = chosen?.date === active && chosen.time === time
             return (
               <button
                 key={time}
@@ -217,10 +219,10 @@ export default function SlotsPage() {
         className="sticky bottom-above-tabbar z-30 -mx-4 flex items-center gap-3 border-t border-line bg-surface px-4 py-3"
       >
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{slot ? timeLabel(slot.time) : 'No time chosen'}</p>
-          <p className="text-small text-muted">{slot ? shortDate(slot.date) : 'Pick a day and a time'}</p>
+          <p className="font-semibold">{chosen ? timeLabel(chosen.time) : 'No time chosen'}</p>
+          <p className="text-small text-muted">{chosen ? shortDate(chosen.date) : 'Pick a day and a time'}</p>
         </div>
-        {slot ? (
+        {slotState === 'ok' ? (
           <Link to="/book/details" className={PRIMARY}>
             Continue
           </Link>

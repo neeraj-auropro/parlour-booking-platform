@@ -1,6 +1,6 @@
 # Implementation review: BKG-002 See available slots
 **Status**: Done
-**Branch**: story/BKG-002-show-available-slots  ·  **Issue**: #29  ·  **PR**: —
+**Branch**: story/BKG-002-show-available-slots  ·  **Issue**: #29  ·  **PR**: #100
 
 ## Plan
 
@@ -70,10 +70,26 @@ cleared; full times clickable.
 | ui: prototype `#book-slots` | `screenshots/` nothing picked; times with full ones greyed and one chosen; light/dark; Android/iPhone |
 | ui: states / a11y | skeleton, error + retry, nothing picked, closed day, no times left, fully booked, just-taken notice; axe on the page |
 | data | public reads only; rules test: holds unchangeable by any client; settings changeable only by the owner |
-| process: checks | `npm run check` 205 tests; build ok; `npm run test:rules` 71 tests; slots e2e pass on android and iphone |
+| process: checks | `npm run check` 209 tests; build ok; `npm run test:rules` 71 tests; slots e2e pass on android and iphone |
 
 ## Deviations
 - **C-035**: holds shape `slots/{date}.held["HH:MM"]` = bookings occupying that step; BKG-004 counts a booking on
   every step it covers. Capacity read as `settings/parlour.capacity`, default 1 (C-020).
 - **C-036 (market practice)**: times in 12-hour form; days shown up to the booking window, at most 60; the first
   day with times is chosen; full times stay visible but greyed (as salon apps show them).
+
+## Review fixes (PR #100 review: nothing must-fix)
+- **Her chosen time is re-checked against everything current** (holds, hours, blocks, rules, duration, clock),
+  not only when holds change: a stale or invalid time is never shown as chosen and Continue stays unavailable
+  ("… is no longer available" / "… was just taken"). Holds are watched for the day on screen and the day of
+  her chosen time, so a fill on that day is noticed while she looks elsewhere. Continue waits until her
+  time has been checked.
+- **Holds checked by overlap**: a hold lasts one current step from its time, so holds written under an
+  earlier opening time or step still count (erring towards busy). C-035 updated.
+- **No flash of free times** while a day's holds load (skeleton "Checking free times").
+- **The screen re-checks every minute**, so passing times disappear on an open screen (V-2).
+- **Day buttons** carry the full date ("Wed 16 Dec"); closed days can be opened to read why they are closed.
+- **V-2 e2e** runs on a fixed phone clock (14:07 on the test day), so it always checks something and never
+  straddles midnight.
+- Mutations on the fixes (each failed a test): stale slot kept; chosen day not watched; holds checked by start
+  only; Continue enabled while unchecked.
