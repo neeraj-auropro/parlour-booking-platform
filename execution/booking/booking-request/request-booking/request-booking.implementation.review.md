@@ -1,5 +1,5 @@
 # Implementation review: BKG-003 Request a booking
-**Status**: In progress
+**Status**: Done
 **Branch**: story/BKG-003-request-booking  ·  **Issue**: #30  ·  **PR**: #101
 
 ## Plan
