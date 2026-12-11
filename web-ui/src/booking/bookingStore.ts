@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { Held } from './availability'
 import type { SelectedItem } from './selection'
 
 /** What the phone sends (BKG-003). `status: 'requested'` and `createdAt` (server time) are added by the store. */
@@ -25,8 +26,11 @@ export interface SavedBooking extends NewBooking {
 /** Tests use an in-memory store; Firebase implements it. */
 export interface BookingStore {
   newId: () => string
-  /** Creates bookings/{id}; the rules refuse it if that id already exists (V-1). */
-  request: (id: string, booking: NewBooking) => Promise<void>
+  /**
+   * Creates bookings/{id} with its hold, in a transaction that first asks `stillFree` about the day's holds as
+   * the server has them (BKG-005); rejects with `SlotTaken` if her time was taken first.
+   */
+  request: (id: string, booking: NewBooking, stillFree: (held: Held) => boolean) => Promise<void>
   /** Her own booking once, or null if it doesn't exist or isn't hers (a retry after a lost reply, V-1). */
   find: (id: string) => Promise<SavedBooking | null>
   /** Her own booking, live; null if it doesn't exist (or isn't hers). */

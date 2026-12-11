@@ -1,8 +1,9 @@
 import { collection, doc, onSnapshot } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
-import type { Held, ParlourSettings } from './availability'
+import type { ParlourSettings } from './availability'
 import type { Block } from './blocks'
 import { firebaseMenuStore } from './firebaseMenuStore'
+import { readHolds } from './holds'
 import type { MenuData } from './selection'
 import { DAYS, type Break, type DayHours, type WeekHours } from './slots'
 import type { SlotStore } from './slotStore'
@@ -102,14 +103,7 @@ export function firebaseSlotStore(): SlotStore {
       onSnapshot(
         doc(db, 'slots', date),
         (snap) => {
-          // slots/{date}.holds[bookingId] = { start, minutes } (C-040); anything malformed is skipped.
-          const raw = snap.get('holds') as unknown
-          const held: Held = {}
-          if (raw && typeof raw === 'object')
-            for (const [id, h] of Object.entries(raw as Record<string, unknown>)) {
-              const { start, minutes } = (h ?? {}) as { start?: unknown; minutes?: unknown }
-              if (isTime(start) && typeof minutes === 'number') held[id] = { start, minutes }
-            }
+          const held = readHolds(snap.get('holds'))
           cb(held)
         },
         onError,

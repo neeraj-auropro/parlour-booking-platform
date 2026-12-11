@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import { AuthBackendContext } from '../auth/backend'
 import { axeViolations } from '../test/axe'
 import { fakeAuth } from '../test/fakeAuth'
 import type { Held, ParlourSettings } from './availability'
+import { SlotTaken } from './requestBooking'
 import { BookingStoreContext, type BookingStore, type NewBooking, type SavedBooking } from './bookingStore'
 import { CustomerStoreContext, type CustomerStore } from './customerStore'
 import { writeSelection } from './selection'
@@ -84,13 +85,14 @@ function slotStore(held: Held = {}) {
   return store
 }
 
-function bookingStore(overrides: Partial<BookingStore> = {}) {
+function bookingStore(overrides: Partial<BookingStore> = {}, serverHeld: Held = {}) {
   const saved = new Map<string, SavedBooking>()
   let n = 0
   const store: BookingStore = {
     newId: vi.fn(() => `b${String(++n)}`),
-    request: vi.fn(async (id: string, b: NewBooking) => {
+    request: vi.fn(async (id: string, b: NewBooking, stillFree?: (held: Held) => boolean) => {
       await Promise.resolve()
+      if (stillFree && !stillFree(serverHeld)) throw new SlotTaken(serverHeld)
       if (saved.has(id)) throw Object.assign(new Error('exists'), { code: 'permission-denied' })
       saved.set(id, { ...b, status: 'requested', createdAt: NOW })
     }),
@@ -156,19 +158,23 @@ describe('review & request', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/booking/b1')
     })
-    expect(bookings.request).toHaveBeenCalledWith('b1', {
-      customerId: 'guest-1',
-      date: '2026-12-16',
-      start: '11:00',
-      minutes: 75,
-      items: [
-        { kind: 'service', id: 'facial', name: 'Fruit facial', minutes: 60, price: 800 },
-        { kind: 'service', id: 'brow', name: 'Eyebrow threading', minutes: 15, price: 60 },
-      ],
-      totalPrice: 860,
-      note: 'sensitive skin',
-      expiryHours: 4,
-    })
+    expect(bookings.request).toHaveBeenCalledWith(
+      'b1',
+      {
+        customerId: 'guest-1',
+        date: '2026-12-16',
+        start: '11:00',
+        minutes: 75,
+        items: [
+          { kind: 'service', id: 'facial', name: 'Fruit facial', minutes: 60, price: 800 },
+          { kind: 'service', id: 'brow', name: 'Eyebrow threading', minutes: 15, price: 60 },
+        ],
+        totalPrice: 860,
+        note: 'sensitive skin',
+        expiryHours: 4,
+      },
+      expect.any(Function),
+    )
     expect(
       await screen.findByRole('heading', { name: 'Waiting for the parlour to confirm' }),
     ).toBeInTheDocument()
@@ -185,7 +191,7 @@ describe('review & request', () => {
       await new Promise<void>((resolve) => {
         reply = resolve
       })
-      await real(id, b)
+      await real(id, b, () => true)
     })
     const { router } = setup({ bookings })
     const button = await screen.findByRole('button', { name: 'Request booking' })
@@ -210,7 +216,7 @@ describe('review & request', () => {
         fail = false
         throw new Error('unavailable')
       }
-      await real(id, b)
+      await real(id, b, () => true)
     })
     const { router } = setup({ bookings: store })
     await userEvent.click(await screen.findByRole('button', { name: 'Request booking' }))
@@ -219,8 +225,8 @@ describe('review & request', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/booking/b1')
     })
-    expect(store.request).toHaveBeenNthCalledWith(1, 'b1', expect.anything())
-    expect(store.request).toHaveBeenNthCalledWith(2, 'b1', expect.anything())
+    expect(store.request).toHaveBeenNthCalledWith(1, 'b1', expect.anything(), expect.any(Function))
+    expect(store.request).toHaveBeenNthCalledWith(2, 'b1', expect.anything(), expect.any(Function))
   })
 
   it('V-2: the price and services are stored on the booking at request time', async () => {
@@ -249,6 +255,7 @@ describe('review & request', () => {
         totalPrice: 900,
         items: expect.arrayContaining([expect.objectContaining({ id: 'brow', price: 100 })]) as unknown,
       }),
+      expect.any(Function),
     )
     // Later price changes never touch the booking she sees.
     act(() => {
@@ -261,7 +268,7 @@ describe('review & request', () => {
     const store = bookingStore()
     const real = store.request
     store.request = vi.fn(async (id: string, b: NewBooking) => {
-      await real(id, b) // saved on the server…
+      await real(id, b, () => true) // saved on the server…
       throw Object.assign(new Error('lost'), { code: 'unavailable' }) // …but the reply never arrived
     })
     const { router } = setup({ bookings: store })
@@ -323,6 +330,47 @@ describe('review & request', () => {
     } finally {
       customers.loadDetails = saved
     }
+  })
+
+  it('AC-1: two customers requesting 16:00 at the same moment: exactly one succeeds, the other is told it was just taken and shown the nearest free times', async () => {
+    // Her screen still shows 11:00 free, but another request took 11:00–11:30 first (the transaction saw it).
+    const bookings = bookingStore({}, { other: { start: '11:00', minutes: 30 } })
+    const { router } = setup({ bookings })
+    await userEvent.click(await screen.findByRole('button', { name: 'Request booking' }))
+    expect(await screen.findByText('11:00 AM on Wed 16 Dec was just taken.')).toBeInTheDocument()
+    // Nearest free times for 1 hr 15 min (every 30 minutes; 10:00 and 10:30 would run into 11:00).
+    const nearest = screen.getByRole('group', { name: 'Nearest free times' })
+    expect(
+      within(nearest)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['11:30 AM', '12:00 PM', '12:30 PM', '1:00 PM'])
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+    // One tap picks 11:30 and she can request again.
+    await userEvent.click(within(nearest).getByRole('button', { name: '11:30 AM' }))
+    expect(await screen.findByText('Wed 16 Dec · 11:30 AM')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/booking/b1')
+    })
+    expect(bookings.request).toHaveBeenLastCalledWith(
+      'b1',
+      expect.objectContaining({ start: '11:30' }),
+      expect.any(Function),
+    )
+  })
+
+  it('V-2: the screen hands its own check to the request, so the decision is made on what the server holds', async () => {
+    const bookings = bookingStore()
+    setup({ bookings })
+    await userEvent.click(await screen.findByRole('button', { name: 'Request booking' }))
+    await waitFor(() => {
+      expect(bookings.request).toHaveBeenCalled()
+    })
+    const stillFree = vi.mocked(bookings.request).mock.calls[0][2]
+    expect(stillFree({})).toBe(true)
+    expect(stillFree({ x: { start: '11:30', minutes: 15 } })).toBe(false) // inside her 11:00–12:15
+    expect(stillFree({ x: { start: '12:15', minutes: 15 } })).toBe(true) // right after
   })
 
   it('a time that was taken meanwhile cannot be requested', async () => {

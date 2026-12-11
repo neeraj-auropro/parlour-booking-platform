@@ -3,13 +3,12 @@ import {
   doc,
   getDocFromServer,
   onSnapshot,
-  serverTimestamp,
   Timestamp,
-  writeBatch,
   type DocumentSnapshot,
 } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
 import type { BookingStore, SavedBooking } from './bookingStore'
+import { requestBooking } from './requestBooking'
 import type { SelectedItem } from './selection'
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0)
@@ -55,18 +54,8 @@ export function firebaseBookingStore(): BookingStore {
   const { db } = getFirebase()
   return {
     newId: () => doc(collection(db, 'bookings')).id,
-    // The booking and its hold in one write (BKG-004, C-040): the rules refuse either one alone, so the time is
-    // never requested without being held, nor held without a request.
-    async request(id, booking) {
-      const batch = writeBatch(db)
-      batch.set(doc(db, 'bookings', id), { ...booking, status: 'requested', createdAt: serverTimestamp() })
-      batch.set(
-        doc(db, 'slots', booking.date),
-        { holds: { [id]: { start: booking.start, minutes: booking.minutes } }, lastHold: id },
-        { merge: true },
-      )
-      await batch.commit()
-    },
+    // The booking and its hold in one transaction that re-checks the time first (BKG-004/005, C-040).
+    request: (id, booking, stillFree) => requestBooking(db, id, booking, stillFree),
     async find(id) {
       try {
         return read(await getDocFromServer(doc(db, 'bookings', id)))

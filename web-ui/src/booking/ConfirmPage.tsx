@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { AuthBackendContext, type AuthUser } from '../auth/backend'
 import { firebaseBackend } from '../auth/firebaseBackend'
 import { Button, ErrorState, Skeleton } from '../ui'
-import { daySlots, timeLabel, type Held } from './availability'
+import { daySlots, nearestFree, timeLabel, type Held } from './availability'
 import { shortDate } from './blocks'
 import { attemptId, BookingStoreContext, clearAttempt } from './bookingStore'
 import { CustomerStoreContext } from './customerStore'
@@ -15,6 +15,7 @@ import { formatPhone } from './phone'
 import { rulesForCustomers } from './requestRules'
 import { formatMinutes } from './packages'
 import { FULL_NOTE, MAX_ITEMS, readSelection, rupees, selectionTotals, writeSelection } from './selection'
+import { SlotTaken } from './requestBooking'
 import { readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
 
 const CARD = 'flex flex-col gap-2 rounded-card border border-line bg-surface p-4'
@@ -66,7 +67,9 @@ export default function ConfirmPage() {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<'offline' | 'changed' | null>(null)
   const [, setTick] = useState(0)
-  const [slot] = useState(readSlot)
+  const [slot, setSlot] = useState(readSlot)
+  // Her time was refused because someone else's request took it first (BKG-005).
+  const [justTaken, setJustTaken] = useState(false)
 
   // Re-check every minute, so a time that enters the notice period stops being offered on an open screen.
   useEffect(() => {
@@ -160,29 +163,64 @@ export default function ConfirmPage() {
     )
   else if (held?.date !== slot.date) body = <Skeleton label="Checking your time" />
   else {
-    const isFree = (now: Date) =>
+    const day = (now: Date, holds: Held) =>
       daySlots({
         date: slot.date,
         now,
         settings: data.settings,
         blocks: data.blocks,
-        held: held.held,
+        held: holds,
         minutes: totals.minutes,
-      }).times.some((t) => t.time === slot.time && !t.full)
+      })
+    // The screen's own check, also handed to the request so it decides on the holds the server has (V-2).
+    const isFree = (now: Date, holds: Held = held.held) =>
+      day(now, holds).times.some((t) => t.time === slot.time && !t.full)
     const free = isFree(slots.now())
     const when = `${shortDate(slot.date)} · ${timeLabel(slot.time)}`
-    if (!free)
+    if (!free) {
+      const nearest = nearestFree(day(slots.now(), held.held).times, slot.time)
       body = (
         <>
           <p role="status" className="rounded-control bg-danger-soft p-3 text-danger">
-            {when} is no longer available. Please pick another time.
+            {justTaken
+              ? `${timeLabel(slot.time)} on ${shortDate(slot.date)} was just taken.`
+              : `${when} is no longer available.`}
           </p>
+          {nearest.length > 0 ? (
+            <div role="group" aria-label="Nearest free times" className="flex flex-col gap-2">
+              <p className="text-muted">The nearest free times that day:</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {nearest.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => {
+                      const next = { date: slot.date, time: t }
+                      writeSlot(next)
+                      setSlot(next)
+                      setJustTaken(false)
+                      setFailed(null)
+                      // The chosen button goes away: move focus to the new time so it isn't lost.
+                      requestAnimationFrame(() => {
+                        document.getElementById('when')?.focus()
+                      })
+                    }}
+                    className="min-h-tap rounded-control border border-line bg-surface px-3 font-semibold"
+                  >
+                    {timeLabel(t)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted">No other free times that day.</p>
+          )}
           <Link to="/book/slots" className={LINK}>
             Pick another time
           </Link>
         </>
       )
-    else {
+    } else {
       const done = (id: string) => {
         clearAttempt()
         writeSlot(null)
@@ -199,16 +237,20 @@ export default function ConfirmPage() {
         setFailed(null)
         const id = attemptId(bookings.newId)
         try {
-          await bookings.request(id, {
-            customerId: uid,
-            date: slot.date,
-            start: slot.time,
-            minutes: totals.minutes,
-            items: totals.items,
-            totalPrice: totals.price,
-            note,
-            expiryHours: data.settings.rules.requestExpiryHours,
-          })
+          await bookings.request(
+            id,
+            {
+              customerId: uid,
+              date: slot.date,
+              start: slot.time,
+              minutes: totals.minutes,
+              items: totals.items,
+              totalPrice: totals.price,
+              note,
+              expiryHours: data.settings.rules.requestExpiryHours,
+            },
+            (holds) => isFree(slots.now(), holds),
+          )
           done(id)
         } catch (e) {
           // The reply may have been lost after the booking was made (V-1): if it exists and is hers, it worked.
@@ -217,14 +259,18 @@ export default function ConfirmPage() {
             done(id)
             return
           }
-          setFailed((e as { code?: unknown }).code === 'permission-denied' ? 'changed' : 'offline')
+          if (e instanceof SlotTaken) {
+            // Show her time as the server saw it, with the nearest free times (AC-1).
+            setHeld({ date: slot.date, held: e.held })
+            setJustTaken(true)
+          } else setFailed((e as { code?: unknown }).code === 'permission-denied' ? 'changed' : 'offline')
           setBusy(false)
         }
       }
       body = (
         <>
           <section aria-labelledby="when" className={CARD}>
-            <h2 id="when" className={EYEBROW}>
+            <h2 id="when" tabIndex={-1} className={EYEBROW}>
               When
             </h2>
             <p className="font-semibold">{when}</p>
