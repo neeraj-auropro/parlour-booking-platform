@@ -1,9 +1,9 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ErrorState, Skeleton } from '../ui'
+import { Button, Dialog, ErrorState, Skeleton } from '../ui'
 import { timeLabel } from './availability'
 import { shortDate } from './blocks'
-import { BookingStoreContext, type SavedBooking } from './bookingStore'
+import { BookingStoreContext, type ParlourContact, type SavedBooking } from './bookingStore'
 import { firebaseBookingStore } from './firebaseBookingStore'
 import { answerBy } from './answerBy'
 import { ItemList } from './ItemList'
@@ -18,6 +18,46 @@ export default function BookingStatus() {
   const [booking, setBooking] = useState<{ id: string; b: SavedBooking | null } | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [parlour, setParlour] = useState<ParlourContact | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelFailed, setCancelFailed] = useState(false)
+  // The server refused: the cut-off (or her time) has passed by its clock — she calls instead.
+  const [tooLate, setTooLate] = useState(false)
+  const [, setTick] = useState(0)
+
+  // Re-check every minute, so the page moves into the cut-off on its own while it is open.
+  useEffect(() => {
+    const t = setInterval(() => {
+      setTick((n) => n + 1)
+    }, 60_000)
+    return () => {
+      clearInterval(t)
+    }
+  }, [])
+
+  useEffect(
+    () =>
+      store.watchParlour(setParlour, () => {
+        setParlour({ cancelCutoffHours: 3, phone: '' })
+      }),
+    [store],
+  )
+
+  async function cancel() {
+    setCancelling(true)
+    setCancelFailed(false)
+    try {
+      await store.cancel(id)
+      setAsking(false)
+    } catch (e) {
+      if ((e as { code?: unknown }).code === 'permission-denied') setTooLate(true)
+      else setCancelFailed(true)
+      setAsking(false)
+    } finally {
+      setCancelling(false)
+    }
+  }
 
   useEffect(
     () =>
@@ -63,7 +103,9 @@ export default function BookingStatus() {
             ? "You're booked!"
             : b.status === 'declined'
               ? 'Request declined'
-              : 'Your booking'}
+              : b.status === 'cancelled'
+                ? 'Booking cancelled'
+                : 'Your booking'}
       </h1>
       {b.status === 'requested' && (
         <p className="text-muted">
@@ -72,6 +114,17 @@ export default function BookingStatus() {
             : 'Sending your request…'}{' '}
           You don&apos;t need to do anything now.
         </p>
+      )}
+      {b.status === 'cancelled' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-muted">The time is free again for others.</p>
+          <Link
+            to="/menu"
+            className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
+          >
+            Book again
+          </Link>
+        </div>
       )}
       {b.status === 'declined' && (
         <div className="flex flex-col gap-3">
@@ -104,9 +157,101 @@ export default function BookingStatus() {
         </p>
         {b.note && <p className="text-muted">Note: {b.note}</p>}
       </section>
+      {parlour && (
+        <CancelArea
+          booking={b}
+          now={store.now()}
+          tooLate={tooLate}
+          parlour={parlour}
+          onCancel={() => {
+            setAsking(true)
+          }}
+        />
+      )}
+      {cancelFailed && (
+        <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
+          Couldn&apos;t cancel. Check your connection and try again.
+        </p>
+      )}
+      {asking && (
+        <Dialog
+          open
+          title="Cancel your booking?"
+          onClose={() => {
+            if (!cancelling) setAsking(false)
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            <p>
+              {shortDate(b.date)} at {timeLabel(b.start)}. The time will be offered to others.
+            </p>
+            <Button variant="danger" block loading={cancelling} onClick={() => void cancel()}>
+              Yes, cancel
+            </Button>
+            <Button
+              variant="secondary"
+              block
+              disabled={cancelling}
+              onClick={() => {
+                setAsking(false)
+              }}
+            >
+              Keep booking
+            </Button>
+          </div>
+        </Dialog>
+      )}
       <Link to="/bookings" className="text-primary underline">
         My bookings
       </Link>
+    </div>
+  )
+}
+
+/**
+ * BKG-012: Cancel booking while it may be cancelled — a request not yet answered any time before it starts
+ * (C-042), a confirmed booking until the cut-off; inside the cut-off, the parlour's number to call instead (AC-2).
+ */
+function CancelArea({
+  booking,
+  now,
+  tooLate,
+  parlour,
+  onCancel,
+}: {
+  booking: SavedBooking
+  now: Date
+  tooLate: boolean
+  parlour: ParlourContact
+  onCancel: () => void
+}) {
+  if (booking.status !== 'requested' && booking.status !== 'confirmed') return null
+  const start = new Date(`${booking.date}T${booking.start}:00+05:30`)
+  if (now >= start && !tooLate) return null
+  const cutoff = start.getTime() - parlour.cancelCutoffHours * 3_600_000
+  if (!tooLate && (booking.status === 'requested' || now.getTime() <= cutoff))
+    return (
+      <Button variant="secondary" block onClick={onCancel}>
+        Cancel booking
+      </Button>
+    )
+  const hours = `${String(parlour.cancelCutoffHours)} hour${parlour.cancelCutoffHours === 1 ? '' : 's'}`
+  return (
+    <div className="flex flex-col gap-2 rounded-control bg-info-soft p-3 text-info">
+      <p>
+        {`It's less than ${hours} before your appointment, so it can't be cancelled here. Please call the parlour${
+          parlour.phone ? ':' : '.'
+        }`}
+      </p>
+      {parlour.phone ? (
+        <a
+          href={`tel:${parlour.phone.replace(/[^+\d]/g, '')}`}
+          aria-label={`Call ${parlour.phone}`}
+          className="font-semibold underline"
+        >
+          {parlour.phone}
+        </a>
+      ) : null}
     </div>
   )
 }
