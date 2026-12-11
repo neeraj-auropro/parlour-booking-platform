@@ -137,4 +137,30 @@ describe('cancel a booking (BKG-012)', () => {
     setup(statusStore(BOOKING, new Date('2026-12-16T08:30:00Z')))
     expect(await screen.findByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
   })
+
+  it('a cancel the server refuses as too late shows the number to call, not a connection problem', async () => {
+    const store = statusStore({ ...BOOKING, status: 'confirmed' })
+    store.cancel = vi.fn(() =>
+      Promise.reject(Object.assign(new Error('late'), { code: 'permission-denied' })),
+    )
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel booking' }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, cancel' }),
+    )
+    expect(await screen.findByRole('link', { name: 'Call +91 90000 00000' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('without a number she is still told to call, and the sentence ends cleanly', async () => {
+    const store = statusStore({ ...BOOKING, status: 'confirmed' }, new Date('2026-12-16T08:30:00Z'))
+    store.watchParlour = (cb) => {
+      cb({ cancelCutoffHours: 3, phone: '' })
+      return () => undefined
+    }
+    setup(store)
+    expect(
+      await screen.findByText(/so it can't be cancelled here\. Please call the parlour\.$/),
+    ).toBeInTheDocument()
+  })
 })

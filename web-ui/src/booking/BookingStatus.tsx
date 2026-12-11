@@ -22,6 +22,19 @@ export default function BookingStatus() {
   const [asking, setAsking] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [cancelFailed, setCancelFailed] = useState(false)
+  // The server refused: the cut-off (or her time) has passed by its clock — she calls instead.
+  const [tooLate, setTooLate] = useState(false)
+  const [, setTick] = useState(0)
+
+  // Re-check every minute, so the page moves into the cut-off on its own while it is open.
+  useEffect(() => {
+    const t = setInterval(() => {
+      setTick((n) => n + 1)
+    }, 60_000)
+    return () => {
+      clearInterval(t)
+    }
+  }, [])
 
   useEffect(
     () =>
@@ -37,8 +50,9 @@ export default function BookingStatus() {
     try {
       await store.cancel(id)
       setAsking(false)
-    } catch {
-      setCancelFailed(true)
+    } catch (e) {
+      if ((e as { code?: unknown }).code === 'permission-denied') setTooLate(true)
+      else setCancelFailed(true)
       setAsking(false)
     } finally {
       setCancelling(false)
@@ -147,6 +161,7 @@ export default function BookingStatus() {
         <CancelArea
           booking={b}
           now={store.now()}
+          tooLate={tooLate}
           parlour={parlour}
           onCancel={() => {
             setAsking(true)
@@ -200,19 +215,21 @@ export default function BookingStatus() {
 function CancelArea({
   booking,
   now,
+  tooLate,
   parlour,
   onCancel,
 }: {
   booking: SavedBooking
   now: Date
+  tooLate: boolean
   parlour: ParlourContact
   onCancel: () => void
 }) {
   if (booking.status !== 'requested' && booking.status !== 'confirmed') return null
   const start = new Date(`${booking.date}T${booking.start}:00+05:30`)
-  if (now >= start) return null
+  if (now >= start && !tooLate) return null
   const cutoff = start.getTime() - parlour.cancelCutoffHours * 3_600_000
-  if (booking.status === 'requested' || now.getTime() <= cutoff)
+  if (!tooLate && (booking.status === 'requested' || now.getTime() <= cutoff))
     return (
       <Button variant="secondary" block onClick={onCancel}>
         Cancel booking
@@ -221,7 +238,11 @@ function CancelArea({
   const hours = `${String(parlour.cancelCutoffHours)} hour${parlour.cancelCutoffHours === 1 ? '' : 's'}`
   return (
     <div className="flex flex-col gap-2 rounded-control bg-info-soft p-3 text-info">
-      <p>{`It's less than ${hours} before your appointment, so it can't be cancelled here. Please call the parlour:`}</p>
+      <p>
+        {`It's less than ${hours} before your appointment, so it can't be cancelled here. Please call the parlour${
+          parlour.phone ? ':' : '.'
+        }`}
+      </p>
       {parlour.phone ? (
         <a
           href={`tel:${parlour.phone.replace(/[^+\d]/g, '')}`}

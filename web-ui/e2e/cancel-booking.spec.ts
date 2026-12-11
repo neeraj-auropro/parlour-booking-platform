@@ -59,11 +59,11 @@ test('AC-1: cancelling a booking more than the cutoff away makes it Cancelled an
     .click()
   await expect(page.getByRole('heading', { name: 'Booking cancelled' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Book again' })).toBeVisible()
-  // The time is free again for everyone.
+  // The time is free again for everyone…
   const visitor = await browser.newContext({ ...test.info().project.use })
   try {
-    const free = await times(await visitor.newPage())
-    await expect(free.getByRole('button', { name: timeLabel(TIME), exact: true })).toBeEnabled()
+    // …and someone else can request it straight away (later requests on that day still pass the rules).
+    await request(await visitor.newPage())
   } finally {
     await visitor.close()
   }

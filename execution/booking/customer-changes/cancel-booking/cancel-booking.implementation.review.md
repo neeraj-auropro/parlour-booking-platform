@@ -1,6 +1,6 @@
 # Implementation review: BKG-012 Cancel a booking
-**Status**: In progress
-**Branch**: story/BKG-012-cancel-booking  ·  **Issue**: #39  ·  **PR**: —
+**Status**: Done
+**Branch**: story/BKG-012-cancel-booking  ·  **Issue**: #39  ·  **PR**: #108
 
 ## Plan
 
@@ -67,3 +67,10 @@ booking's time is always right).
 ## Deviations
 - C-042 (market practice): unanswered requests can be withdrawn any time before they start.
 - The parlour's number is the placeholder `settings/parlour.whatsapp` until the person gives it (C-008).
+
+## Review fixes (PR #108 review: nothing must-fix)
+- The page re-checks every minute, so it moves into the cut-off on its own; a cancel the server refuses (too late
+  by its clock) shows the number to call, not a connection message (test).
+- With no number set, the sentence ends "Please call the parlour." (test).
+- e2e: after she cancels, another customer requests the same time successfully (proves later requests on that
+  day still pass the rules with `released` in the day's document).
