@@ -276,9 +276,14 @@ service cloud.firestore {
     function slotSteps() {
       return [5, 10, 15, 20, 30, 60];
     }
+    // BKG-014: customers served at the same time — a whole number 1–20, checked only when it changes.
+    function capacityOk() {
+      let c = request.resource.data.get('capacity', 1);
+      return (resource != null && resource.data.get('capacity', 1) == c) || (c is int && c >= 1 && c <= 20);
+    }
     match /settings/parlour {
       allow read: if true;
-      allow create, update: if isOwner() && hoursOk() && breaksOk() && rulesOk();
+      allow create, update: if isOwner() && hoursOk() && breaksOk() && rulesOk() && capacityOk();
       allow delete: if isOwner();
     }
     // SET-001: a category is { name: 1–40 characters, order: whole number ≥ 0 } — nothing else.

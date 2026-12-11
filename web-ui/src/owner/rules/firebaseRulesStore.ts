@@ -24,15 +24,18 @@ export function firebaseRulesStore(): RulesStore {
   return {
     watch(cb, onError) {
       let rules: BookingRules | undefined
+      let capacity = 1
       let services: Service[] | undefined
       const emit = () => {
-        if (rules && services) cb({ rules, services } satisfies RulesData)
+        if (rules && services) cb({ rules, capacity, services } satisfies RulesData)
       }
       const stops = [
         onSnapshot(
           parlour,
           (snap) => {
             rules = readRules(snap.get('rules'))
+            const c: unknown = snap.get('capacity')
+            capacity = typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= 20 ? c : 1
             emit()
           },
           onError,
@@ -59,6 +62,9 @@ export function firebaseRulesStore(): RulesStore {
           stop()
         })
       }
+    },
+    async saveCapacity(capacity) {
+      await setDoc(parlour, { capacity }, { mergeFields: ['capacity'] })
     },
     async save(rules) {
       // Only these five fields of `rules` are replaced; creates settings/parlour if missing.

@@ -150,3 +150,29 @@ describe('available slots', () => {
     expect(timeLabel('00:15')).toBe('12:15 AM')
   })
 })
+
+describe('customers at the same time (BKG-014)', () => {
+  const base = {
+    date: DAY,
+    now: EVE,
+    blocks: [] as Block[],
+    minutes: 60,
+    held: { r1: { start: '16:00', minutes: 60 } },
+  }
+  it('AC-1: with capacity 1, a booking at 16:00 makes 16:00 unavailable to everyone else', () => {
+    const r = daySlots({ ...base, settings: { ...SETTINGS, capacity: 1 } })
+    expect(r.times.find((t) => t.time === '16:00')?.full).toBe(true)
+  })
+
+  it('AC-2: with capacity 2, one booking at 16:00 leaves room for one more customer', () => {
+    const two = { ...SETTINGS, capacity: 2 }
+    expect(daySlots({ ...base, settings: two }).times.find((t) => t.time === '16:00')?.full).toBe(false)
+    // A second booking at 16:00 fills it.
+    const both = daySlots({
+      ...base,
+      settings: two,
+      held: { ...base.held, r2: { start: '16:00', minutes: 60 } },
+    })
+    expect(both.times.find((t) => t.time === '16:00')?.full).toBe(true)
+  })
+})
