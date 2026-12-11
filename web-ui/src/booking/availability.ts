@@ -80,6 +80,20 @@ export function daySlots(input: {
 }
 
 /** Parlour dates from today to the end of the booking window, at most 60 days ahead. */
+/** The `n` free start times nearest to `target` (BKG-005: offered when her time was just taken), in time order. */
+export function nearestFree(times: DaySlots['times'], target: string, n = 4): string[] {
+  const t = toMinutes(target)
+  return times
+    .filter((x) => !x.full && x.time !== target)
+    .sort(
+      (a, b) =>
+        Math.abs(toMinutes(a.time) - t) - Math.abs(toMinutes(b.time) - t) || (a.time < b.time ? -1 : 1),
+    )
+    .slice(0, n)
+    .map((x) => x.time)
+    .sort()
+}
+
 export function bookingDays(now: Date, rules: { windowDays: number }): string[] {
   const [y, m, d] = parlourDate(now).split('-').map(Number)
   const count = Math.min(Math.max(0, Math.floor(rules.windowDays)), 60)
