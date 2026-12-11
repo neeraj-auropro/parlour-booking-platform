@@ -1,6 +1,7 @@
 import { createContext } from 'react'
 import { packageView } from '../../booking/packages'
 import type { MenuData, SelectedItem } from '../../booking/selection'
+import type { Problem } from './confirm'
 
 /** A booking request waiting for the owner (BKG-006), with the customer's name from customers/{uid}. */
 export interface PendingRequest {
@@ -27,6 +28,11 @@ export interface RequestStore {
   now: () => Date
   /** Live requests (status Requested) and menu; calls onError if they cannot be read. Returns an unsubscribe. */
   watch: (cb: (data: RequestData) => void, onError: () => void) => () => void
+  /**
+   * BKG-007: confirms the request unless something stands in the way, which is returned instead (then nothing
+   * changes). Rejects if the server cannot be reached.
+   */
+  confirm: (r: PendingRequest) => Promise<Problem | null>
 }
 
 export const RequestStoreContext = createContext<RequestStore | null>(null)

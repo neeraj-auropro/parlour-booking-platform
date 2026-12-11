@@ -68,6 +68,7 @@ function memoryStore(initial: PendingRequest[]) {
     push: (requests) => {
       listener?.({ requests, menu: MENU })
     },
+    confirm: vi.fn(() => Promise.resolve(null)),
   }
   return store
 }
@@ -191,5 +192,55 @@ describe('pending requests', () => {
     setup(store)
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Sneha')).toBeInTheDocument()
+  })
+
+  it("AC-1: Confirm makes the booking Confirmed and the customer's status page updates immediately", async () => {
+    const store = memoryStore([request('r1')])
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm Sneha, Wed 16 Dec 4:00 PM' }))
+    expect(store.confirm).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Confirmed: Sneha, Wed 16 Dec · 4:00 PM')
+  })
+
+  it('V-1: an expired or cancelled request cannot be confirmed; the owner is told why', async () => {
+    const store = memoryStore([request('r1')])
+    store.confirm = vi.fn(() => Promise.resolve({ kind: 'cancelled' as const }))
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: /^Confirm Sneha/ }))
+    const card = screen.getByRole('article')
+    expect(await within(card).findByRole('alert')).toHaveTextContent('Sneha cancelled this request.')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('a confirm that cannot reach the server says so and can be tried again', async () => {
+    const store = memoryStore([request('r1')])
+    store.confirm = vi.fn(() => Promise.reject(new Error('offline')))
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: /^Confirm Sneha/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't confirm. Check your connection and try again.",
+    )
+    expect(screen.getByRole('button', { name: /^Confirm Sneha/ })).toBeEnabled()
+  })
+
+  it('V-1: a request that expires just before she taps Confirm stays a moment with the reason', async () => {
+    const store = memoryStore([request('r1', { createdAt: new Date(NOW.getTime() - 4 * 3_600_000 + 5_000) })])
+    store.confirm = vi.fn(() => {
+      store.at = new Date(NOW.getTime() + 10_000) // expired by the time the answer comes back
+      return Promise.resolve({ kind: 'expired' as const, at: new Date(NOW.getTime() + 5_000) })
+    })
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: /^Confirm Sneha/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "This request expired at 10:00 AM, so it can't be confirmed.",
+    )
+    // A minute later it leaves like any other expired request.
+    store.at = new Date(NOW.getTime() + 80_000)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000)
+    })
+    await waitFor(() => {
+      expect(screen.queryByText('Sneha')).not.toBeInTheDocument()
+    })
   })
 })

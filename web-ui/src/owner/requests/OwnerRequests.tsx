@@ -3,9 +3,16 @@ import { timeLabel } from '../../booking/availability'
 import { shortDate } from '../../booking/blocks'
 import { formatMinutes } from '../../booking/packages'
 import { rupees } from '../../booking/selection'
-import { EmptyState, ErrorState, Skeleton } from '../../ui'
+import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
+import { problemText } from './confirm'
 import { firebaseRequestStore } from './firebaseRequestStore'
-import { expiresAt, menuMinutes, RequestStoreContext, type RequestData } from './requestStore'
+import {
+  expiresAt,
+  menuMinutes,
+  RequestStoreContext,
+  type PendingRequest,
+  type RequestData,
+} from './requestStore'
 
 /** "2 hr 20 min" until `at` (at least 1 min). */
 function left(at: Date, now: Date): string {
@@ -24,6 +31,30 @@ export function OwnerRequests() {
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [, setTick] = useState(0)
+  // Per request: sending, or why it could not be confirmed.
+  const [busy, setBusy] = useState<string | null>(null)
+  // Why it could not be confirmed, and when she was told (the card stays a minute so she can read it).
+  const [refused, setRefused] = useState<Partial<Record<string, { text: string; at: number }>>>({})
+  const [toast, setToast] = useState('')
+
+  async function confirm(r: PendingRequest) {
+    setBusy(r.id)
+    setToast('')
+    setRefused((m) => ({ ...m, [r.id]: undefined }))
+    try {
+      const problem = await store.confirm(r)
+      if (problem)
+        setRefused((m) => ({ ...m, [r.id]: { text: problemText(problem, r), at: store.now().getTime() } }))
+      else setToast(`Confirmed: ${r.customerName}, ${shortDate(r.date)} · ${timeLabel(r.start)}`)
+    } catch {
+      setRefused((m) => ({
+        ...m,
+        [r.id]: { text: "Couldn't confirm. Check your connection and try again.", at: store.now().getTime() },
+      }))
+    } finally {
+      setBusy(null)
+    }
+  }
 
   useEffect(
     () =>
@@ -65,18 +96,28 @@ export function OwnerRequests() {
 
   const now = store.now()
   const waiting = data.requests
-    .filter((r) => expiresAt(r, now) > now)
+    // Expired requests leave (V-1) — except one she has just tapped, which stays for a minute with the reason.
+    .filter(
+      (r) =>
+        expiresAt(r, now) > now || busy === r.id || now.getTime() - (refused[r.id]?.at ?? -Infinity) < 60_000,
+    )
     .sort((a, b) => (a.createdAt ?? now).getTime() - (b.createdAt ?? now).getTime())
 
   return (
     <div data-area="owner-area" className="flex flex-col gap-4">
       {heading}
+      {toast && (
+        <p role="status" className="rounded-control bg-success-soft p-3 text-success">
+          {toast}
+        </p>
+      )}
       {waiting.length === 0 ? (
         <EmptyState title="All caught up" text="No requests waiting. New ones appear here straight away." />
       ) : (
         <ul className="flex flex-col gap-3">
           {waiting.map((r) => {
             const current = menuMinutes(r.items, data.menu)
+            const reason = refused[r.id]?.text
             return (
               <li key={r.id}>
                 <article
@@ -103,6 +144,19 @@ export function OwnerRequests() {
                   <p className="text-small text-muted">
                     Auto-declines in {left(expiresAt(r, now), now)} if not answered
                   </p>
+                  {reason && (
+                    <p role="alert" className="rounded-control bg-danger-soft p-2 text-small text-danger">
+                      {reason}
+                    </p>
+                  )}
+                  <Button
+                    block
+                    loading={busy === r.id}
+                    aria-label={`Confirm ${r.customerName}, ${shortDate(r.date)} ${timeLabel(r.start)}`}
+                    onClick={() => void confirm(r)}
+                  >
+                    Confirm
+                  </Button>
                 </article>
               </li>
             )
