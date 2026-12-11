@@ -25,8 +25,17 @@ export interface SavedBooking extends NewBooking {
   declineReason?: string
 }
 
+/** What her booking page needs from the parlour's settings (BKG-012). */
+export interface ParlourContact {
+  /** SET-011, default 3. */
+  cancelCutoffHours: number
+  /** settings/parlour.whatsapp — a placeholder until the person gives it (C-008). */
+  phone: string
+}
+
 /** Tests use an in-memory store; Firebase implements it. */
 export interface BookingStore {
+  now: () => Date
   newId: () => string
   /**
    * Creates bookings/{id} with its hold, in a transaction that first asks `stillFree` about the day's holds as
@@ -37,6 +46,9 @@ export interface BookingStore {
   find: (id: string) => Promise<SavedBooking | null>
   /** Her own booking, live; null if it doesn't exist (or isn't hers). */
   watch: (id: string, cb: (b: SavedBooking | null) => void, onError: () => void) => () => void
+  watchParlour: (cb: (p: ParlourContact) => void, onError: () => void) => () => void
+  /** BKG-012: cancels her booking and frees its time, in one transaction. Rejects if refused or offline. */
+  cancel: (id: string) => Promise<void>
 }
 
 export const BookingStoreContext = createContext<BookingStore | null>(null)

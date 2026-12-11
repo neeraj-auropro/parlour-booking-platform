@@ -1,7 +1,9 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
+import { axeViolations } from '../test/axe'
 import { BookingStoreContext, type BookingStore, type SavedBooking } from './bookingStore'
 
 const BOOKING: SavedBooking = {
@@ -16,72 +18,123 @@ const BOOKING: SavedBooking = {
   status: 'requested',
   createdAt: new Date('2026-12-12T04:00:00Z'),
 }
+// Saturday 12 Dec 2026, 10:00 in India: Wed 16 Dec 16:00 is days away.
+const NOW = new Date('2026-12-12T04:30:00Z')
+
+/** A store holding one booking, live; `push` changes it as the server would. */
+function statusStore(booking: SavedBooking, now = NOW) {
+  let listener: ((b: SavedBooking | null) => void) | undefined
+  const store: BookingStore & { push: (b: SavedBooking | null) => void } = {
+    now: () => now,
+    newId: () => 'x',
+    request: vi.fn(),
+    find: vi.fn(),
+    watch: (_id, cb) => {
+      listener = cb
+      cb(booking)
+      return () => undefined
+    },
+    watchParlour: (cb) => {
+      cb({ cancelCutoffHours: 3, phone: '+91 90000 00000' })
+      return () => undefined
+    },
+    cancel: vi.fn(() => {
+      listener?.({ ...booking, status: 'cancelled' })
+      return Promise.resolve()
+    }),
+    push: (b) => {
+      listener?.(b)
+    },
+  }
+  return store
+}
+
+function setup(store: BookingStore) {
+  const router = createMemoryRouter(routes, { initialEntries: ['/booking/b1'] })
+  render(
+    <BookingStoreContext.Provider value={store}>
+      <RouterProvider router={router} />
+    </BookingStoreContext.Provider>,
+  )
+}
 
 describe('booking status page', () => {
   it("AC-1: Confirm makes the booking Confirmed and the customer's status page updates immediately", async () => {
-    let push: ((b: SavedBooking | null) => void) | undefined
-    const store: BookingStore = {
-      newId: () => 'x',
-      request: vi.fn(),
-      find: vi.fn(),
-      watch: (_id, cb) => {
-        push = cb
-        cb(BOOKING)
-        return () => undefined
-      },
-    }
-    const router = createMemoryRouter(routes, { initialEntries: ['/booking/b1'] })
-    render(
-      <BookingStoreContext.Provider value={store}>
-        <RouterProvider router={router} />
-      </BookingStoreContext.Provider>,
-    )
+    const store = statusStore(BOOKING)
+    setup(store)
     expect(
       await screen.findByRole('heading', { name: 'Waiting for the parlour to confirm' }),
     ).toBeInTheDocument()
     act(() => {
-      push?.({ ...BOOKING, status: 'confirmed' })
+      store.push({ ...BOOKING, status: 'confirmed' })
     })
     expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
     expect(screen.getByText(/See you on Wed 16 Dec at 4:00 PM/)).toBeInTheDocument()
   })
 
   it('AC-1: declining with a reason reopens the slot and the customer sees the reason and a Book again button', async () => {
-    const store: BookingStore = {
-      newId: () => 'x',
-      request: vi.fn(),
-      find: vi.fn(),
-      watch: (_id, cb) => {
-        cb({ ...BOOKING, status: 'declined', declineReason: 'The parlour is closed then' })
-        return () => undefined
-      },
-    }
-    const router = createMemoryRouter(routes, { initialEntries: ['/booking/b1'] })
-    render(
-      <BookingStoreContext.Provider value={store}>
-        <RouterProvider router={router} />
-      </BookingStoreContext.Provider>,
-    )
+    setup(statusStore({ ...BOOKING, status: 'declined', declineReason: 'The parlour is closed then' }))
     expect(await screen.findByRole('heading', { name: 'Request declined' })).toBeInTheDocument()
     expect(screen.getByText('Reason: The parlour is closed then')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
   })
 
   it('a decline without a stored reason still explains itself', async () => {
-    const store: BookingStore = {
-      newId: () => 'x',
-      request: vi.fn(),
-      find: vi.fn(),
-      watch: (_id, cb) => {
-        cb({ ...BOOKING, status: 'declined', declineReason: '' })
-        return () => undefined
-      },
-    }
-    render(
-      <BookingStoreContext.Provider value={store}>
-        <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/booking/b1'] })} />
-      </BookingStoreContext.Provider>,
-    )
+    setup(statusStore({ ...BOOKING, status: 'declined', declineReason: '' }))
     expect(await screen.findByText('The parlour could not take this booking.')).toBeInTheDocument()
+  })
+})
+
+describe('cancel a booking (BKG-012)', () => {
+  it('AC-1: cancelling a booking more than the cutoff away makes it Cancelled and reopens the slot', async () => {
+    const store = statusStore({ ...BOOKING, status: 'confirmed' })
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel booking' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel your booking?' })
+    expect(within(dialog).getByText(/Wed 16 Dec at 4:00 PM/)).toBeInTheDocument()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, cancel' }))
+    expect(store.cancel).toHaveBeenCalledWith('b1')
+    expect(await screen.findByRole('heading', { name: 'Booking cancelled' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+
+  it('Keep booking changes nothing; a failed cancel says so', async () => {
+    const store = statusStore({ ...BOOKING, status: 'confirmed' })
+    store.cancel = vi.fn(() => Promise.reject(new Error('offline')))
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel booking' }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep booking' }),
+    )
+    expect(store.cancel).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, cancel' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't cancel. Check your connection and try again.",
+    )
+  })
+
+  it("AC-2: inside the cutoff she is shown the parlour's phone number to call instead", async () => {
+    // 14:00 on the day: two hours before her 16:00 confirmed booking, inside the 3-hour cut-off.
+    setup(statusStore({ ...BOOKING, status: 'confirmed' }, new Date('2026-12-16T08:30:00Z')))
+    expect(
+      await screen.findByText(
+        "It's less than 3 hours before your appointment, so it can't be cancelled here. Please call the parlour:",
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call +91 90000 00000' })).toHaveAttribute(
+      'href',
+      'tel:+919000000000',
+    )
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+
+  it('a request not yet answered can be withdrawn even inside the cut-off (C-042)', async () => {
+    setup(statusStore(BOOKING, new Date('2026-12-16T08:30:00Z')))
+    expect(await screen.findByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
   })
 })

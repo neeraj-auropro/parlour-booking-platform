@@ -72,8 +72,25 @@ service cloud.firestore {
       // only the status and the time of confirming change (C-031, C-037).
       // BKG-008: or declines it with a short reason the customer reads.
       allow update: if isOwner()
-        && (confirming(resource.data, request.resource.data) || declining(resource.data, request.resource.data));
+        && (confirming(resource.data, request.resource.data) || declining(resource.data, request.resource.data))
+        // BKG-012: or she cancels her own booking (C-042: a request any time before it starts; a confirmed
+        // booking only until the cut-off, by the server's clock).
+        || signedIn() && cancelling(resource.data, request.resource.data);
       allow delete: if false;
+    }
+    function cancelling(before, after) {
+      let start = timestamp.date(int(before.date[0:4]), int(before.date[5:7]), int(before.date[8:10]))
+        + duration.value(minutesOf(before.start) - 330, 'm');
+      return before.customerId == request.auth.uid
+        && (before.status == 'requested' || before.status == 'confirmed') && after.status == 'cancelled'
+        && after.diff(before).affectedKeys().hasOnly(['status', 'cancelledAt'])
+        && after.cancelledAt == request.time
+        && request.time < start
+        && (before.status == 'requested'
+            || request.time <= start - duration.value(parlourRules().get('cancelCutoffHours', 3), 'h'));
+    }
+    function parlourRules() {
+      return parlour().get('rules', {});
     }
     function declining(before, after) {
       return before.status == 'requested' && after.status == 'declined'
@@ -186,7 +203,8 @@ service cloud.firestore {
     // request for that date will be refused.
     function newHoldOnly(before, after, date) {
       let added = after.get('holds', {}).diff(before.get('holds', {}));
-      return after.keys().hasOnly(['holds', 'lastHold']) && after.holds is map && after.lastHold is string
+      return after.keys().hasOnly(['holds', 'lastHold', 'released']) && after.holds is map && after.lastHold is string
+        && after.get('released', '') == before.get('released', '')
         && added.affectedKeys() == [after.lastHold].toSet()
         && added.addedKeys() == [after.lastHold].toSet()
         && holdOfNewBooking(after.lastHold, date);
@@ -196,6 +214,14 @@ service cloud.firestore {
     function holdOfNewBooking(id, date) {
       return !exists(/databases/$(database)/documents/bookings/$(id))
         && getAfter(/databases/$(database)/documents/bookings/$(id)).data.date == date;
+    }
+    function releasingCancelled(before, after) {
+      let holds = after.get('holds', {}).diff(before.get('holds', {}));
+      let id = after.get('released', '');
+      return after.diff(before).affectedKeys().hasOnly(['holds', 'released'])
+        && id is string && holds.removedKeys() == [id].toSet()
+        && holds.addedKeys().size() == 0 && holds.changedKeys().size() == 0
+        && getAfter(/databases/$(database)/documents/bookings/$(id)).data.status == 'cancelled';
     }
     function holdsRemovedOnly(before, after) {
       let holds = after.get('holds', {}).diff(before.get('holds', {}));
@@ -207,7 +233,9 @@ service cloud.firestore {
       allow create: if signedIn() && newHoldOnly({}, request.resource.data, date);
       allow update: if signedIn() && newHoldOnly(resource.data, request.resource.data, date)
         // BKG-008/011/012: the owner frees time by removing holds — never adds or changes one.
-        || isOwner() && holdsRemovedOnly(resource.data, request.resource.data);
+        || isOwner() && holdsRemovedOnly(resource.data, request.resource.data)
+        // BKG-012: the hold of a cancelled booking (named in `released`) is freed; only she can cancel her own.
+        || signedIn() && releasingCancelled(resource.data, request.resource.data);
     }
 
     // ACC-006: the parlour's public data — settings, menu, offers and closed dates — is readable by

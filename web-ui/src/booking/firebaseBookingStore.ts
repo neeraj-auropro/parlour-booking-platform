@@ -1,5 +1,9 @@
 import {
   collection,
+  deleteField,
+  FieldPath,
+  runTransaction,
+  serverTimestamp,
   doc,
   getDocFromServer,
   onSnapshot,
@@ -54,7 +58,35 @@ const refused = (e: unknown) => (e as { code?: unknown }).code === 'permission-d
 export function firebaseBookingStore(): BookingStore {
   const { db } = getFirebase()
   return {
+    now: () => new Date(),
     newId: () => doc(collection(db, 'bookings')).id,
+    watchParlour: (cb, onError) =>
+      onSnapshot(
+        doc(db, 'settings', 'parlour'),
+        (snap) => {
+          const rules = (snap.get('rules') ?? {}) as Record<string, unknown>
+          const cut = rules.cancelCutoffHours
+          cb({
+            cancelCutoffHours:
+              typeof cut === 'number' && Number.isInteger(cut) && cut >= 0 && cut <= 72 ? cut : 3,
+            phone: str(snap.get('whatsapp')),
+          })
+        },
+        onError,
+      ),
+    // BKG-012: the booking is cancelled and its hold removed together (the hold is named in `released` so the
+    // rules can check it is hers).
+    async cancel(id) {
+      const ref = doc(db, 'bookings', id)
+      await runTransaction(db, async (tx) => {
+        const booking = await tx.get(ref)
+        const slotRef = doc(db, 'slots', str(booking.get('date')))
+        const holds: unknown = (await tx.get(slotRef)).get('holds')
+        tx.update(ref, { status: 'cancelled', cancelledAt: serverTimestamp() })
+        if (holds && typeof holds === 'object' && id in holds)
+          tx.update(slotRef, new FieldPath('holds', id), deleteField(), 'released', id)
+      })
+    },
     // The booking and its hold in one transaction that re-checks the time first (BKG-004/005, C-040).
     request: (id, booking, stillFree) => requestBooking(db, id, booking, stillFree),
     async find(id) {

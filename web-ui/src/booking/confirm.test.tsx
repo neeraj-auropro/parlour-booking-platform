@@ -89,6 +89,12 @@ function bookingStore(overrides: Partial<BookingStore> = {}, serverHeld: Held = 
   const saved = new Map<string, SavedBooking>()
   let n = 0
   const store: BookingStore = {
+    now: () => NOW,
+    watchParlour: (cb) => {
+      cb({ cancelCutoffHours: 3, phone: '+91 90000 00000' })
+      return () => undefined
+    },
+    cancel: vi.fn(() => Promise.resolve()),
     newId: vi.fn(() => `b${String(++n)}`),
     request: vi.fn(async (id: string, b: NewBooking, stillFree?: (held: Held) => boolean) => {
       await Promise.resolve()
