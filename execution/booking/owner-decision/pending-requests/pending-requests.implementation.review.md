@@ -35,3 +35,34 @@ later), notifications (NTF).
 
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007) and the 2026-12-11 instruction. Plan written 2026-12-12.
+
+## Built
+- `src/owner/requests/OwnerRequests.tsx` (route `/owner/requests`, owner chunk): heading Requests; one card per
+  waiting request, oldest first — name, "Wed 16 Dec · 4:00 PM · 1 hr 15 min", services and total, "Auto-declines
+  in 2 hr 20 min if not answered", and "Length differs from the menu (now …)" when it does (C-039); "All caught
+  up" when empty; skeleton; error with Try again. Re-checks every 30 s, so expired requests leave within a minute.
+- `requestStore.ts` (`PendingRequest`, `menuMinutes`, `expiresAt`) and `firebaseRequestStore.ts` (live query
+  `status == 'requested'`, sorted on the phone so no index is needed; a live listener per customer name; menu).
+- `src/app/shell.test.tsx` now opens Calendar (Requests loads Firebase).
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | screen `src/owner/requests/requests.test.tsx`, rules `tests/rules/pending-requests.test.ts` (owner's query and customer names allowed; visitors, guests and customers refused), e2e `e2e/pending-requests.spec.ts` — "AC-1: each request shows the customer's name, services, date, time and how long until it expires, oldest first" | pass |
+| AC-2 | screen and e2e "AC-2: a new request appears in the list without a refresh" | pass |
+| V-1 | screen (fake clock) and e2e "V-1: requests that have expired or been cancelled leave the list within one minute" (one expiring 20 s after opening, one cancelled while open) | pass |
+
+Tests failed before the implementation (module missing). **Mutations** (each failed a test): newest first;
+expired not hidden; re-check every 10 minutes; length check off.
+
+## Verified
+| Item | Evidence |
+|---|---|
+| ui: prototype `#owner-requests` | `screenshots/` two requests, Android and iPhone; the prototype's Confirm / Decline / Suggest buttons come with BKG-007/008/009 |
+| ui: states / a11y | loading, empty ("All caught up"), error + retry, list; each card an article named by customer and time; axe on the page |
+| data | reads only; no rules change; rules test for every identity on the owner's query |
+| process: checks | `npm run check` 233 tests; build ok (owner `pages` chunk); `npm run test:rules` 81 tests; requests e2e 6/6 on both phones |
+
+## Deviations
+- Locally, `owner-sign-in.spec.ts` "stays signed in after reloading" failed on iPhone (WebKit network message
+  "Send failed since rewinding of the data stream failed") both with and without this change; CI is the judge.
