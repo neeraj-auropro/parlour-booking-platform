@@ -27,6 +27,10 @@ vi.mock('firebase/firestore', () => {
     collection: () => ({ path: 'bookings' }),
     where: () => ({}),
     query: (c: { path: string }) => c,
+    getDoc: () => Promise.resolve({ get: () => undefined }),
+    getDocs: () => Promise.resolve({ docs: [] }),
+    serverTimestamp: () => 'server-time',
+    runTransaction: () => Promise.reject(Object.assign(new Error('denied'), { code: 'permission-denied' })),
     doc: (_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` }),
     onSnapshot: (ref: { path: string }, next: (s: unknown) => void, error: () => void) => {
       const l: Listener = { next, error, stopped: false }
@@ -98,5 +102,20 @@ describe('firebase request store', () => {
     requests(booking('r2', 'u2'))
     expect(u1?.stopped).toBe(true)
     expect(listeners.get('customers/u2')?.stopped).toBe(false)
+  })
+
+  it('V-1: a confirm the server refuses (expired by its clock) is reported as expired, not as a connection problem', async () => {
+    const problem = await firebaseRequestStore().confirm({
+      id: 'r1',
+      customerName: 'Sneha',
+      date: '2026-12-16',
+      start: '16:00',
+      minutes: 60,
+      items: [],
+      totalPrice: 900,
+      createdAt: new Date(Date.now() - 4 * 3_600_000 + 1_000),
+      expiryHours: 4,
+    })
+    expect(problem?.kind).toBe('expired')
   })
 })

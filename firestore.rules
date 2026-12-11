@@ -68,7 +68,16 @@ service cloud.firestore {
       // tap cannot duplicate or overwrite it (V-1). Owner decisions and cancelling arrive in later stories.
       // BKG-004: never without its hold, written in the same batch (C-040).
       allow create: if signedIn() && validRequest(request.resource.data) && holdWritten(id, request.resource.data);
-      allow update, delete: if false;
+      // BKG-007: the owner confirms a request that is still waiting and has not expired by the server's clock;
+      // only the status and the time of confirming change (C-031, C-037).
+      allow update: if isOwner() && confirming(resource.data, request.resource.data);
+      allow delete: if false;
+    }
+    function confirming(before, after) {
+      return before.status == 'requested' && after.status == 'confirmed'
+        && after.diff(before).affectedKeys().hasOnly(['status', 'confirmedAt'])
+        && after.confirmedAt == request.time
+        && request.time < before.createdAt + duration.value(before.expiryHours, 'h');
     }
 
     // BKG-003 request checks. Everything is decided by the server: its clock (C-030, C-031) and the live menu

@@ -1,8 +1,22 @@
-import { collection, doc, onSnapshot, query, Timestamp, where, type Unsubscribe } from 'firebase/firestore'
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  query,
+  runTransaction,
+  serverTimestamp,
+  Timestamp,
+  where,
+  type Unsubscribe,
+} from 'firebase/firestore'
+import type { Block } from '../../booking/blocks'
 import { firebaseMenuStore } from '../../booking/firebaseMenuStore'
 import type { MenuData, SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
-import type { PendingRequest, RequestStore } from './requestStore'
+import { confirmProblem, type DayBooking } from './confirm'
+import { expiresAt, type PendingRequest, type RequestStore } from './requestStore'
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0)
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -27,6 +41,52 @@ export function firebaseRequestStore(): RequestStore {
   const { db } = getFirebase()
   return {
     now: () => new Date(),
+    // BKG-007: read what the decision needs once, then confirm in a transaction that re-reads the booking, so a
+    // request cancelled or answered meanwhile is refused with the reason. The rules re-check status and expiry.
+    async confirm(r) {
+      const [settings, blockSnap, daySnap] = await Promise.all([
+        getDoc(doc(db, 'settings', 'parlour')),
+        getDocs(collection(db, 'blocks')),
+        getDocs(query(collection(db, 'bookings'), where('date', '==', r.date))),
+      ])
+      const blocks: Block[] = blockSnap.docs.map((d) => ({
+        id: d.id,
+        from: str(d.get('from')),
+        to: str(d.get('to')),
+        start: typeof d.get('start') === 'string' ? str(d.get('start')) : null,
+        end: typeof d.get('end') === 'string' ? str(d.get('end')) : null,
+        reason: str(d.get('reason')),
+      }))
+      const confirmedThatDay = daySnap.docs.filter((d) => d.id !== r.id && d.get('status') === 'confirmed')
+      const sameDay: DayBooking[] = await Promise.all(
+        confirmedThatDay.map(async (d) => ({
+          id: d.id,
+          start: str(d.get('start')),
+          minutes: num(d.get('minutes')),
+          status: 'confirmed',
+          customerName: await getDoc(doc(db, 'customers', str(d.get('customerId'))))
+            .then((c) => str(c.get('name')) || 'a customer')
+            .catch(() => 'a customer'),
+        })),
+      )
+      const raw: unknown = settings.get('capacity')
+      const capacity = typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 20 ? raw : 1
+      const ref = doc(db, 'bookings', r.id)
+      try {
+        return await runTransaction(db, async (tx) => {
+          const status = str((await tx.get(ref)).get('status'))
+          const problem = confirmProblem(r, { now: new Date(), status, blocks, sameDay, capacity })
+          if (!problem) tx.update(ref, { status: 'confirmed', confirmedAt: serverTimestamp() })
+          return problem
+        })
+      } catch (e) {
+        // The rules judge expiry by the server's clock: a refusal in the last seconds (or with her phone's clock
+        // behind) means it expired, which retrying can't fix (V-1).
+        if ((e as { code?: unknown }).code === 'permission-denied')
+          return { kind: 'expired' as const, at: expiresAt(r, new Date()) }
+        throw e
+      }
+    },
     watch(cb, onError) {
       let raw: Raw[] | undefined
       let menu: MenuData | undefined

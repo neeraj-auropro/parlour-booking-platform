@@ -57,7 +57,11 @@ export default function BookingStatus() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="font-heading text-heading">
-        {b.status === 'requested' ? 'Waiting for the parlour to confirm' : 'Your booking'}
+        {b.status === 'requested'
+          ? 'Waiting for the parlour to confirm'
+          : b.status === 'confirmed'
+            ? "You're booked!"
+            : 'Your booking'}
       </h1>
       {b.status === 'requested' && (
         <p className="text-muted">
@@ -65,6 +69,11 @@ export default function BookingStatus() {
             ? `The parlour will answer by ${answerBy(b.createdAt, b.expiryHours)}.`
             : 'Sending your request…'}{' '}
           You don&apos;t need to do anything now.
+        </p>
+      )}
+      {b.status === 'confirmed' && (
+        <p className="text-muted">
+          See you on {shortDate(b.date)} at {timeLabel(b.start)}. Pay at the parlour after your visit.
         </p>
       )}
       <section
