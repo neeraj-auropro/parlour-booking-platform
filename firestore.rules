@@ -66,7 +66,8 @@ service cloud.firestore {
       allow list: if signedIn() && (resource.data.customerId == request.auth.uid || isOwner());
       // BKG-003: a signed-in customer (guest or Google) creates her own request — never an update, so a second
       // tap cannot duplicate or overwrite it (V-1). Owner decisions and cancelling arrive in later stories.
-      allow create: if signedIn() && validRequest(request.resource.data);
+      // BKG-004: never without its hold, written in the same batch (C-040).
+      allow create: if signedIn() && validRequest(request.resource.data) && holdWritten(id, request.resource.data);
       allow update, delete: if false;
     }
 
@@ -156,11 +157,33 @@ service cloud.firestore {
         && offeredTime(s, r, midnight.dayOfWeek(), st, st + b.minutes);
     }
 
-    // ACC-007: availability is public and holds busy counts only (held: { "10:00": 1 }). No client
-    // writes it; the booking transaction (BKG-003) must keep this shape — no names or numbers (V-2).
+    // ACC-007: availability is public and holds busy times only — booking ids, starts and lengths, never names or
+    // numbers (V-2). BKG-004 (C-040): slots/{date}.holds[bookingId] = { start, minutes }, lastHold = the newest id. A customer may only add
+    // the hold of the booking she is creating in the same write; releasing holds comes with BKG-008/011/012.
+    function holdWritten(id, b) {
+      return getAfter(/databases/$(database)/documents/slots/$(b.date)).data.get('holds', {}).get(id, null)
+        == {'start': b.start, 'minutes': b.minutes};
+    }
+    // Rules cannot read a key out of a set, so the write names the booking it holds for in `lastHold`.
+    // A slot document may hold only these two fields: a story that adds another must widen this rule, or every
+    // request for that date will be refused.
+    function newHoldOnly(before, after, date) {
+      let added = after.get('holds', {}).diff(before.get('holds', {}));
+      return after.keys().hasOnly(['holds', 'lastHold']) && after.holds is map && after.lastHold is string
+        && added.affectedKeys() == [after.lastHold].toSet()
+        && added.addedKeys() == [after.lastHold].toSet()
+        && holdOfNewBooking(after.lastHold, date);
+    }
+    // The booking must be created in this same write and be on this day; its own create rule checks that it is
+    // hers, Requested, and that this day's hold matches its start and length (holdWritten).
+    function holdOfNewBooking(id, date) {
+      return !exists(/databases/$(database)/documents/bookings/$(id))
+        && getAfter(/databases/$(database)/documents/bookings/$(id)).data.date == date;
+    }
     match /slots/{date} {
       allow read: if true;
-      allow write: if false;
+      allow create: if signedIn() && newHoldOnly({}, request.resource.data, date);
+      allow update: if signedIn() && newHoldOnly(resource.data, request.resource.data, date);
     }
 
     // ACC-006: the parlour's public data — settings, menu, offers and closed dates — is readable by

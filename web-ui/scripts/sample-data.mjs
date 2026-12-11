@@ -57,4 +57,10 @@ export const packages = [
 export const offers = [{ id: 'o1', title: 'Festive offer: 15% off facials', daysLeft: 7, visible: true }]
 
 // ACC-007: public availability — busy counts per start time only, never names or numbers.
-export const slots = [{ id: '2026-12-20', held: { '10:00': 1, '11:30': 2 } }]
+// Holds by booking id (C-040): times and lengths only, never names or numbers.
+export const slots = [
+  {
+    id: '2026-12-20',
+    holds: { sample1: { start: '10:00', minutes: 30 }, sample2: { start: '11:30', minutes: 60 } },
+  },
+]

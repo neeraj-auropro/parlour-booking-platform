@@ -4,8 +4,8 @@ import {
   getDocFromServer,
   onSnapshot,
   serverTimestamp,
-  setDoc,
   Timestamp,
+  writeBatch,
   type DocumentSnapshot,
 } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
@@ -55,8 +55,17 @@ export function firebaseBookingStore(): BookingStore {
   const { db } = getFirebase()
   return {
     newId: () => doc(collection(db, 'bookings')).id,
+    // The booking and its hold in one write (BKG-004, C-040): the rules refuse either one alone, so the time is
+    // never requested without being held, nor held without a request.
     async request(id, booking) {
-      await setDoc(doc(db, 'bookings', id), { ...booking, status: 'requested', createdAt: serverTimestamp() })
+      const batch = writeBatch(db)
+      batch.set(doc(db, 'bookings', id), { ...booking, status: 'requested', createdAt: serverTimestamp() })
+      batch.set(
+        doc(db, 'slots', booking.date),
+        { holds: { [id]: { start: booking.start, minutes: booking.minutes } }, lastHold: id },
+        { merge: true },
+      )
+      await batch.commit()
     },
     async find(id) {
       try {

@@ -33,7 +33,7 @@ beforeAll(async () => {
     await db
       .doc('blocks/b1')
       .set({ from: '2026-12-20', to: '2026-12-20', start: null, end: null, reason: 'Holiday' })
-    await db.doc('slots/2026-12-16').set({ held: { '16:00': 1 } })
+    await db.doc('slots/2026-12-16').set({ holds: { b1: { start: '16:00', minutes: 60 } } })
   })
 })
 
@@ -48,14 +48,19 @@ describe('available slots rules', () => {
     await h.expect((db) => db.collection('blocks').get(), EVERYONE)
     await h.expect((db) => db.doc('slots/2026-12-16').get(), EVERYONE)
     await h.allowed('signedOut', async (db) => {
-      expect((await db.doc('slots/2026-12-16').get()).get('held')).toEqual({ '16:00': 1 })
+      expect((await db.doc('slots/2026-12-16').get()).get('holds')).toEqual({
+        b1: { start: '16:00', minutes: 60 },
+      })
     })
   })
 
   it('AC-2: a slot that becomes full greys out without a refresh', async () => {
-    // Holds change only through the booking transaction (BKG-004): no client can mark slots free or full.
-    await h.expect((db) => db.doc('slots/2026-12-16').set({ held: {} }), NOBODY)
-    await h.expect((db) => db.doc('slots/2026-12-17').set({ held: { '10:00': 9 } }), NOBODY)
+    // Holds change only together with a new booking (BKG-004): no client can mark slots free or full.
+    await h.expect((db) => db.doc('slots/2026-12-16').set({ holds: {} }), NOBODY)
+    await h.expect(
+      (db) => db.doc('slots/2026-12-17').set({ holds: { x: { start: '10:00', minutes: 600 } } }),
+      NOBODY,
+    )
   })
 
   it('V-1: a slot that fits only until closing time minus 10 minutes is not offered for a 15-minute service', async () => {

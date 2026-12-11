@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
 import { axeViolations } from '../test/axe'
-import type { ParlourSettings } from './availability'
+import type { Held, ParlourSettings } from './availability'
 import { readSlot, SlotStoreContext, type SlotData, type SlotStore } from './slotStore'
 
 const SETTINGS: ParlourSettings = {
@@ -50,15 +50,15 @@ const DATA: SlotData = {
 // "Now" is Monday 14 Dec 2026, 20:00 in India: the strip shows Mon 14 (no times left) … Thu 17.
 const NOW = new Date('2026-12-14T14:30:00Z')
 
-function memoryStore(held: Record<string, Record<string, number>> = {}) {
-  const listeners = new Map<string, (h: Record<string, number>) => void>()
-  const store: SlotStore & { hold: (date: string, h: Record<string, number>) => void } = {
+function memoryStore(held: Record<string, Held> = {}) {
+  const listeners = new Map<string, (h: Held) => void>()
+  const store: SlotStore & { hold: (date: string, h: Held) => void } = {
     now: () => NOW,
     watch: vi.fn((cb: (d: SlotData) => void) => {
       cb(DATA)
       return () => undefined
     }),
-    watchHeld: vi.fn((date: string, cb: (h: Record<string, number>) => void) => {
+    watchHeld: vi.fn((date: string, cb: (h: Held) => void) => {
       listeners.set(date, cb)
       cb(held[date] ?? {})
       return () => {
@@ -92,7 +92,7 @@ beforeEach(() => {
 
 describe('pick a time', () => {
   it('AC-1: only start times where the whole duration fits are shown, and full times appear greyed out', async () => {
-    const router = setup(memoryStore({ '2026-12-16': { '10:30': 1 } }))
+    const router = setup(memoryStore({ '2026-12-16': { a: { start: '10:30', minutes: 30 } } }))
     expect(await screen.findByRole('heading', { name: 'Pick a time', level: 1 })).toBeInTheDocument()
     // Tuesday is closed; today has no times left, so Wednesday is chosen first.
     expect(within(days()).getByRole('button', { name: 'Tue 15 Dec, closed' })).toBeInTheDocument()
@@ -134,7 +134,7 @@ describe('pick a time', () => {
     )
     // Another customer takes 11:30 while she is looking.
     act(() => {
-      store.hold('2026-12-16', { '11:30': 1 })
+      store.hold('2026-12-16', { other: { start: '11:30', minutes: 30 } })
     })
     await waitFor(() => {
       expect(within(free()).getByRole('button', { name: '11:00 AM full' })).toBeDisabled()
@@ -149,7 +149,7 @@ describe('pick a time', () => {
   })
 
   it('AC-1: another day shows its own times; a fully booked day says so', async () => {
-    setup(memoryStore({ '2026-12-16': { '10:00': 1, '10:30': 1, '11:00': 1, '11:30': 1 } }))
+    setup(memoryStore({ '2026-12-16': { a: { start: '10:00', minutes: 120 } } }))
     expect(await screen.findByText('Fully booked this day')).toBeInTheDocument()
     await userEvent.setup().click(within(days()).getByRole('button', { name: 'Thu 17 Dec' }))
     expect(within(free()).getByRole('button', { name: '7:00 PM' })).toBeEnabled()
@@ -190,7 +190,7 @@ describe('pick a time', () => {
     )
     await user.click(within(days()).getByRole('button', { name: 'Thu 17 Dec' }))
     act(() => {
-      store.hold('2026-12-16', { '11:00': 1 })
+      store.hold('2026-12-16', { other: { start: '11:00', minutes: 30 } })
     })
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('11:00 AM was just taken.')

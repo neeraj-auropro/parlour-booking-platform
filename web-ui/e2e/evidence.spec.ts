@@ -380,11 +380,21 @@ for (const scheme of ['light', 'dark'] as const) {
     const day = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString('en-CA', {
       timeZone: 'Asia/Kolkata',
     })
-    await fetch(`${DOCS}/slots/${day}?updateMask.fieldPaths=held`, {
+    await fetch(`${DOCS}/slots/${day}?updateMask.fieldPaths=holds`, {
       method: 'PATCH',
       headers: ADMIN,
       body: JSON.stringify({
-        fields: { held: { mapValue: { fields: { '11:00': { integerValue: '1' } } } } },
+        fields: {
+          holds: {
+            mapValue: {
+              fields: {
+                e1: {
+                  mapValue: { fields: { start: { stringValue: '11:00' }, minutes: { integerValue: '15' } } },
+                },
+              },
+            },
+          },
+        },
       }),
     })
     try {
@@ -451,5 +461,55 @@ for (const scheme of ['light', 'dark'] as const) {
     await shot('3-waiting')
     const id = new URL(page.url()).pathname.split('/').pop() ?? ''
     await fetch(`${DOCS}/bookings/${id}`, { method: 'DELETE', headers: ADMIN })
+  })
+
+  test(`BKG-004 held time screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'BKG-004', 'EVIDENCE_STORY=BKG-004')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    // 3 or 4 days ahead, never a Tuesday (the seeded weekly day off).
+    const day =
+      [3, 4]
+        .map((n) =>
+          new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+        )
+        .find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 2) ?? ''
+    // Someone else's Requested booking holds 16:00–17:00.
+    await fetch(`${DOCS}/slots/${day}?updateMask.fieldPaths=holds`, {
+      method: 'PATCH',
+      headers: ADMIN,
+      body: JSON.stringify({
+        fields: {
+          holds: {
+            mapValue: {
+              fields: {
+                r1: {
+                  mapValue: { fields: { start: { stringValue: '16:00' }, minutes: { integerValue: '60' } } },
+                },
+              },
+            },
+          },
+        },
+      }),
+    })
+    try {
+      await page.goto('/menu')
+      await page.getByRole('button', { name: /^Fruit facial/ }).click()
+      await page.getByRole('link', { name: 'Pick a time' }).click()
+      const [w, n] = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
+        .formatToParts(new Date(`${day}T00:00:00Z`))
+        .filter((p) => p.type !== 'literal')
+        .map((p) => p.value)
+      await page
+        .getByRole('group', { name: 'Day' })
+        .getByRole('button', { name: `${w} ${n}` })
+        .click()
+      await expect(page.getByRole('button', { name: '4:00 PM full' })).toBeDisabled()
+      await page.getByRole('button', { name: '4:00 PM full' }).scrollIntoViewIfNeeded()
+      await shot('1-held-time')
+    } finally {
+      await fetch(`${DOCS}/slots/${day}`, { method: 'DELETE', headers: ADMIN })
+    }
   })
 }

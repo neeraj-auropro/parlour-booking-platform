@@ -29,11 +29,19 @@ const everyDay = (open: string, close: string) =>
     hours: { mapValue: { fields: Object.fromEntries(DAYS.map((d) => [d, hhmm(open, close)])) } },
     breaks: { arrayValue: {} },
   })
+// Holds by booking (C-040): `n` bookings each holding one 15-minute step from that time.
 const hold = (date: string, held: Record<string, number>) =>
   patch(`slots/${date}`, {
-    held: {
+    holds: {
       mapValue: {
-        fields: Object.fromEntries(Object.entries(held).map(([t, n]) => [t, { integerValue: String(n) }])),
+        fields: Object.fromEntries(
+          Object.entries(held).flatMap(([t, n]) =>
+            Array.from({ length: n }, (_, i) => [
+              `test-${t.replace(':', '')}-${String(i)}`,
+              { mapValue: { fields: { start: { stringValue: t }, minutes: { integerValue: '15' } } } },
+            ]),
+          ),
+        ),
       },
     },
   })

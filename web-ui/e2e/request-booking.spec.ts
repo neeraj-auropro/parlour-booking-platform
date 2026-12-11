@@ -61,6 +61,7 @@ async function reachReview(page: Page) {
 test.afterEach(async () => {
   for (const d of await bookingsOn(DAY))
     await fetch(`${DOCS}/${d.name.split('/documents/')[1]}`, { method: 'DELETE', headers: ADMIN })
+  await fetch(`${DOCS}/slots/${DAY}`, { method: 'DELETE', headers: ADMIN }) // their holds (BKG-004)
 })
 
 test('AC-1: a request creates a booking with status Requested and shows that it is waiting for confirmation', async ({

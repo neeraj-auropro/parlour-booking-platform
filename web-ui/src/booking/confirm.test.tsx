@@ -6,7 +6,7 @@ import { routes } from '../app/routes'
 import { AuthBackendContext } from '../auth/backend'
 import { axeViolations } from '../test/axe'
 import { fakeAuth } from '../test/fakeAuth'
-import type { ParlourSettings } from './availability'
+import type { Held, ParlourSettings } from './availability'
 import { BookingStoreContext, type BookingStore, type NewBooking, type SavedBooking } from './bookingStore'
 import { CustomerStoreContext, type CustomerStore } from './customerStore'
 import { writeSelection } from './selection'
@@ -63,7 +63,7 @@ const DATA: SlotData = {
 // Monday 14 Dec 2026, 10:00 in India; the chosen time is Wednesday 16 Dec, 11:00.
 const NOW = new Date('2026-12-14T04:30:00Z')
 
-function slotStore(held: Record<string, number> = {}) {
+function slotStore(held: Held = {}) {
   let listener: ((d: SlotData) => void) | undefined
   const store: SlotStore & { at: Date; push: (d: SlotData) => void } = {
     at: NOW,
@@ -326,7 +326,7 @@ describe('review & request', () => {
   })
 
   it('a time that was taken meanwhile cannot be requested', async () => {
-    const { bookings } = setup({ slots: slotStore({ '11:00': 1 }) })
+    const { bookings } = setup({ slots: slotStore({ other: { start: '11:00', minutes: 30 } }) })
     expect(await screen.findByText(/no longer available/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Pick another time' })).toHaveAttribute('href', '/book/slots')
     expect(screen.queryByRole('button', { name: 'Request booking' })).not.toBeInTheDocument()

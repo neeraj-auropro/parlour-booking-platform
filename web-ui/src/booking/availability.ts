@@ -21,11 +21,13 @@ export interface ParlourSettings {
   capacity: number
 }
 
-/**
- * slots/{date}.held: how many bookings occupy the step that starts at each "HH:MM" (C-035). A booking covers
- * every step of its duration, so BKG-004 must count it on each.
- */
-export type Held = Record<string, number>
+/** One pending or confirmed booking's time: slots/{date}.holds[bookingId] (C-040). */
+export interface Hold {
+  start: string
+  minutes: number
+}
+/** The day's holds by booking id (C-040). */
+export type Held = Record<string, Hold>
 
 export interface DaySlots {
   /** Why the whole day is closed (weekly day off or a whole-day block), or null. */
@@ -57,14 +59,18 @@ export function daySlots(input: {
   const fits = startTimes(date, settings.hours, step, minutes, settings.breaks)
   const offered = withinBookingWindow(date, openTimes(date, fits, minutes, blocks), now, settings.rules)
   const capacity = Math.max(1, settings.capacity)
-  // A hold at "HH:MM" occupies [HH:MM, HH:MM + step). Checked by overlap, so holds written under an earlier
-  // opening time or step (C-035) still count.
-  const holds = Object.entries(held)
-    .filter(([k, n]) => /^([01]\d|2[0-3]):[0-5]\d$/.test(k) && n >= capacity)
-    .map(([k]) => toMinutes(k))
+  const holds = Object.values(held)
+    .filter((h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(h.start) && Number.isInteger(h.minutes) && h.minutes > 0)
+    .map((h) => ({ start: toMinutes(h.start), end: toMinutes(h.start) + h.minutes }))
+  // Full when, at some moment of the visit, the holds at that moment reach the capacity. The busiest moment
+  // inside a window always begins where a hold (or the window) begins, so only those moments are counted.
   const isFull = (t: string) => {
     const start = toMinutes(t)
-    return holds.some((h) => h < start + minutes && h + step > start)
+    const end = start + minutes
+    const inside = holds.filter((h) => h.start < end && h.end > start)
+    return [start, ...inside.map((h) => h.start)]
+      .filter((m) => m >= start && m < end)
+      .some((m) => inside.filter((h) => h.start <= m && h.end > m).length >= capacity)
   }
   return {
     closed: null,
