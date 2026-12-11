@@ -4,7 +4,7 @@ import { Button, ErrorState, Select, Skeleton, TextField } from '../../ui'
 import { firebaseRulesStore } from './firebaseRulesStore'
 import { RulesStoreContext, SLOT_STEPS, type BookingRules, type RulesData } from './rulesStore'
 
-type Key = keyof BookingRules
+type Key = keyof BookingRules | 'capacity'
 
 const plural = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? '' : 's'}`
 
@@ -60,12 +60,20 @@ const CARDS: {
         ? 'Customers can cancel any time before their appointment.'
         : `Customers can cancel up to ${plural(n, 'hour')} before.`,
   },
+  {
+    key: 'capacity',
+    title: 'Customers at the same time',
+    shows: (n) => (n === 1 ? 'One at a time' : `Up to ${String(n)} at once`),
+    label: 'Customers at once',
+    check: { min: 1, max: 20, error: 'Enter a whole number from 1 to 20.' },
+    done: (n) => (n === 1 ? 'One customer at a time.' : `Up to ${String(n)} customers at the same time.`),
+  },
 ]
 
 /**
  * Owner → Settings → Booking rules (SET-010; prototype `#owner-rules`): how far ahead and how soon customers
  * can book, how far apart start times are (SET-010), how long a request waits and how late customers can
- * cancel (SET-011). Capacity (BKG-014) adds its card here later.
+ * cancel (SET-011), and how many customers she serves at the same time (BKG-014).
  */
 export function OwnerRules() {
   const injected = useContext(RulesStoreContext)
@@ -110,6 +118,7 @@ export function OwnerRules() {
     )
   if (!data) return <Skeleton label="Loading" />
   const { rules, services } = data
+  const values: Record<Key, number> = { ...rules, capacity: data.capacity }
   const step = rules.slotStepMinutes
   const misfits = services.filter((s) => s.minutes % step !== 0)
 
@@ -127,9 +136,14 @@ export function OwnerRules() {
     // All the rules are written together from what is on screen (repairs a broken saved value); sent
     // without waiting for the server (offline-safe); only a refusal is reported.
     setFailed('')
-    store.save({ ...rules, [card.key]: n }).catch(() => {
+    const saving = card.key === 'capacity' ? store.saveCapacity(n) : store.save({ ...rules, [card.key]: n })
+    saving.catch(() => {
       setNotice('')
-      setFailed("Couldn't save the booking rules. Try again.")
+      setFailed(
+        card.key === 'capacity'
+          ? "Couldn't save how many customers at the same time. Try again."
+          : "Couldn't save the booking rules. Try again.",
+      )
     })
     setNotice(card.done(n))
     close(card.key)
@@ -169,7 +183,7 @@ export function OwnerRules() {
               <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <h2 className="font-semibold">{card.title}</h2>
-                  {!isEditing && <p className="text-small text-muted">{card.shows(rules[card.key])}</p>}
+                  {!isEditing && <p className="text-small text-muted">{card.shows(values[card.key])}</p>}
                 </div>
                 {!isEditing && (
                   <Button
@@ -179,7 +193,7 @@ export function OwnerRules() {
                     onClick={() => {
                       setNotice('')
                       setError('')
-                      setEditing({ key: card.key, value: String(rules[card.key]) })
+                      setEditing({ key: card.key, value: String(values[card.key]) })
                     }}
                   >
                     Change
@@ -195,6 +209,11 @@ export function OwnerRules() {
                     Services
                   </Link>
                   .
+                </p>
+              )}
+              {card.key === 'capacity' && (
+                <p className="text-small text-muted">
+                  Lowering it never cancels bookings already made; it only affects new requests.
                 </p>
               )}
               {isEditing && (

@@ -30,6 +30,7 @@ function memoryStore(
 ) {
   let data: RulesData = {
     rules,
+    capacity: 1,
     services: [svc('s1', 'Upper lip', 15), svc('s2', 'Fruit facial', 60), svc('s3', 'Full legs', 45)],
   }
   let listener: ((d: RulesData) => void) | undefined
@@ -40,6 +41,11 @@ function memoryStore(
       return () => {
         listener = undefined
       }
+    }),
+    saveCapacity: vi.fn((n: number) => {
+      data = { ...data, capacity: n }
+      listener?.(data)
+      return Promise.resolve()
     }),
     save: vi.fn((next: BookingRules) => {
       data = { ...data, rules: next }
@@ -247,5 +253,43 @@ describe('booking window', () => {
     setup(memoryStore(), '/owner/settings')
     await userEvent.setup().click(await screen.findByRole('link', { name: /Booking rules/ }))
     expect(await screen.findByRole('heading', { name: 'Booking rules', level: 1 })).toBeInTheDocument()
+  })
+})
+
+describe('customers at the same time (BKG-014)', () => {
+  it('AC-2: the owner sets capacity 2 (a whole number from 1 to 20), saving only the capacity', async () => {
+    const store = setup()
+    const user = userEvent.setup()
+    expect(
+      await screen.findByRole('heading', { name: 'Customers at the same time', level: 2 }),
+    ).toBeInTheDocument()
+    expect(within(card('Customers at the same time')).getByText('One at a time')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Change customers at the same time' }))
+    for (const bad of ['0', '21', '1.5']) {
+      await user.clear(screen.getByLabelText('Customers at once'))
+      await user.type(screen.getByLabelText('Customers at once'), bad)
+      await user.click(screen.getByRole('button', { name: 'Save customers at the same time' }))
+      expect(screen.getByLabelText('Customers at once')).toHaveAccessibleDescription(
+        'Enter a whole number from 1 to 20.',
+      )
+    }
+    expect(store.saveCapacity).not.toHaveBeenCalled()
+    await user.clear(screen.getByLabelText('Customers at once'))
+    await user.type(screen.getByLabelText('Customers at once'), '2')
+    await user.click(screen.getByRole('button', { name: 'Save customers at the same time' }))
+    expect(store.saveCapacity).toHaveBeenCalledWith(2)
+    expect(store.save).not.toHaveBeenCalled()
+    expect(await screen.findByText('Up to 2 customers at the same time.')).toBeInTheDocument()
+    expect(within(card('Customers at the same time')).getByText('Up to 2 at once')).toBeInTheDocument()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+  })
+
+  it('V-1: the owner is told that lowering capacity never cancels existing bookings', async () => {
+    setup()
+    expect(
+      await screen.findByText(
+        'Lowering it never cancels bookings already made; it only affects new requests.',
+      ),
+    ).toBeInTheDocument()
   })
 })
