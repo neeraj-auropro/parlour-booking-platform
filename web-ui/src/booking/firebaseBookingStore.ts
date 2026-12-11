@@ -44,6 +44,7 @@ function read(snap: DocumentSnapshot): SavedBooking | null {
     expiryHours: num(d.expiryHours),
     status: str(d.status),
     createdAt: d.createdAt instanceof Timestamp ? d.createdAt.toDate() : null,
+    declineReason: str(d.declineReason),
   }
 }
 

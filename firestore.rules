@@ -70,8 +70,16 @@ service cloud.firestore {
       allow create: if signedIn() && validRequest(request.resource.data) && holdWritten(id, request.resource.data);
       // BKG-007: the owner confirms a request that is still waiting and has not expired by the server's clock;
       // only the status and the time of confirming change (C-031, C-037).
-      allow update: if isOwner() && confirming(resource.data, request.resource.data);
+      // BKG-008: or declines it with a short reason the customer reads.
+      allow update: if isOwner()
+        && (confirming(resource.data, request.resource.data) || declining(resource.data, request.resource.data));
       allow delete: if false;
+    }
+    function declining(before, after) {
+      return before.status == 'requested' && after.status == 'declined'
+        && after.diff(before).affectedKeys().hasOnly(['status', 'declinedAt', 'declineReason'])
+        && after.declinedAt == request.time
+        && after.declineReason is string && after.declineReason.size() >= 1 && after.declineReason.size() <= 200;
     }
     function confirming(before, after) {
       return before.status == 'requested' && after.status == 'confirmed'
@@ -189,10 +197,17 @@ service cloud.firestore {
       return !exists(/databases/$(database)/documents/bookings/$(id))
         && getAfter(/databases/$(database)/documents/bookings/$(id)).data.date == date;
     }
+    function holdsRemovedOnly(before, after) {
+      let holds = after.get('holds', {}).diff(before.get('holds', {}));
+      return after.diff(before).affectedKeys().hasOnly(['holds'])
+        && holds.addedKeys().size() == 0 && holds.changedKeys().size() == 0;
+    }
     match /slots/{date} {
       allow read: if true;
       allow create: if signedIn() && newHoldOnly({}, request.resource.data, date);
-      allow update: if signedIn() && newHoldOnly(resource.data, request.resource.data, date);
+      allow update: if signedIn() && newHoldOnly(resource.data, request.resource.data, date)
+        // BKG-008/011/012: the owner frees time by removing holds — never adds or changes one.
+        || isOwner() && holdsRemovedOnly(resource.data, request.resource.data);
     }
 
     // ACC-006: the parlour's public data — settings, menu, offers and closed dates — is readable by

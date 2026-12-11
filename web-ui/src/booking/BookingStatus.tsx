@@ -61,7 +61,9 @@ export default function BookingStatus() {
           ? 'Waiting for the parlour to confirm'
           : b.status === 'confirmed'
             ? "You're booked!"
-            : 'Your booking'}
+            : b.status === 'declined'
+              ? 'Request declined'
+              : 'Your booking'}
       </h1>
       {b.status === 'requested' && (
         <p className="text-muted">
@@ -70,6 +72,19 @@ export default function BookingStatus() {
             : 'Sending your request…'}{' '}
           You don&apos;t need to do anything now.
         </p>
+      )}
+      {b.status === 'declined' && (
+        <div className="flex flex-col gap-3">
+          <p className="rounded-control bg-danger-soft p-3 text-danger">
+            {b.declineReason ? `Reason: ${b.declineReason}` : 'The parlour could not take this booking.'}
+          </p>
+          <Link
+            to="/menu"
+            className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
+          >
+            Book again
+          </Link>
+        </div>
       )}
       {b.status === 'confirmed' && (
         <p className="text-muted">

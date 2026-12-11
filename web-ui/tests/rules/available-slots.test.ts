@@ -55,8 +55,9 @@ describe('available slots rules', () => {
   })
 
   it('AC-2: a slot that becomes full greys out without a refresh', async () => {
-    // Holds change only together with a new booking (BKG-004): no client can mark slots free or full.
-    await h.expect((db) => db.doc('slots/2026-12-16').set({ holds: {} }), NOBODY)
+    // Holds are added only together with a new booking (BKG-004); only the owner can free time, by removing a
+    // hold when she declines (BKG-008). No customer can mark slots free or full.
+    await h.expect((db) => db.doc('slots/2026-12-16').set({ holds: {} }), { ...NOBODY, owner: 'allowed' })
     await h.expect(
       (db) => db.doc('slots/2026-12-17').set({ holds: { x: { start: '10:00', minutes: 600 } } }),
       NOBODY,

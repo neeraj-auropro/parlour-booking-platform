@@ -69,6 +69,7 @@ function memoryStore(initial: PendingRequest[]) {
       listener?.({ requests, menu: MENU })
     },
     confirm: vi.fn(() => Promise.resolve(null)),
+    decline: vi.fn(() => Promise.resolve(null)),
   }
   return store
 }
@@ -265,5 +266,56 @@ describe('pending requests', () => {
     // Ritu's is still sending: another tap does nothing.
     await userEvent.click(screen.getByRole('button', { name: /^Confirm Ritu/ }))
     expect(store.confirm).toHaveBeenCalledTimes(2)
+  })
+
+  it('AC-1: declining with a reason reopens the slot and the customer sees the reason and a Book again button', async () => {
+    const store = memoryStore([request('r1')])
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: 'Decline Sneha, Wed 16 Dec 4:00 PM' }))
+    const dialog = await screen.findByRole('dialog', { name: "Decline Sneha's request?" })
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'The parlour is closed then' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Decline request' }))
+    expect(store.decline).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'r1' }),
+      'The parlour is closed then',
+    )
+    expect(await screen.findByRole('status')).toHaveTextContent('Declined: Sneha, Wed 16 Dec · 4:00 PM')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('declining in her own words needs some words; Keep it changes nothing', async () => {
+    const store = memoryStore([request('r1')])
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: /^Decline Sneha/ }))
+    let dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Something else' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Decline request' }))
+    expect(within(dialog).getByText('Write a short reason for her.')).toBeInTheDocument()
+    expect(store.decline).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Decline Sneha/ }))
+    dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Something else' }))
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Bridal booking that whole day')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Decline request' }))
+    expect(store.decline).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'r1' }),
+      'Bridal booking that whole day',
+    )
+  })
+
+  it('a decline that is refused says why on the card', async () => {
+    const store = memoryStore([request('r1')])
+    store.decline = vi.fn(() => Promise.resolve({ kind: 'cancelled' as const }))
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: /^Decline Sneha/ }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'That time is no longer free' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Decline request' }))
+    expect(await within(screen.getByRole('article')).findByRole('alert')).toHaveTextContent(
+      'Sneha cancelled this request.',
+    )
   })
 })

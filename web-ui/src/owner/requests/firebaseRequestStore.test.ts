@@ -30,6 +30,10 @@ vi.mock('firebase/firestore', () => {
     getDoc: () => Promise.resolve({ get: () => undefined }),
     getDocs: () => Promise.resolve({ docs: [] }),
     serverTimestamp: () => 'server-time',
+    deleteField: () => 'delete',
+    FieldPath: function FieldPath() {
+      return {}
+    },
     runTransaction: () => Promise.reject(Object.assign(new Error('denied'), { code: 'permission-denied' })),
     doc: (_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` }),
     onSnapshot: (ref: { path: string }, next: (s: unknown) => void, error: () => void) => {

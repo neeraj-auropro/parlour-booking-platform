@@ -45,4 +45,25 @@ describe('booking status page', () => {
     expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
     expect(screen.getByText(/See you on Wed 16 Dec at 4:00 PM/)).toBeInTheDocument()
   })
+
+  it('AC-1: declining with a reason reopens the slot and the customer sees the reason and a Book again button', async () => {
+    const store: BookingStore = {
+      newId: () => 'x',
+      request: vi.fn(),
+      find: vi.fn(),
+      watch: (_id, cb) => {
+        cb({ ...BOOKING, status: 'declined', declineReason: 'The parlour is closed then' })
+        return () => undefined
+      },
+    }
+    const router = createMemoryRouter(routes, { initialEntries: ['/booking/b1'] })
+    render(
+      <BookingStoreContext.Provider value={store}>
+        <RouterProvider router={router} />
+      </BookingStoreContext.Provider>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Request declined' })).toBeInTheDocument()
+    expect(screen.getByText('Reason: The parlour is closed then')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+  })
 })

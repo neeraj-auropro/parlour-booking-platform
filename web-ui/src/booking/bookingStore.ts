@@ -21,6 +21,8 @@ export interface SavedBooking extends NewBooking {
   status: string
   /** null until the server has set it. */
   createdAt: Date | null
+  /** Why the parlour declined it (BKG-008). */
+  declineReason?: string
 }
 
 /** Tests use an in-memory store; Firebase implements it. */
