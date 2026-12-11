@@ -110,11 +110,12 @@ describe('app shell', () => {
   })
 
   it('customer layout has the prototype tab bar with the current tab marked', async () => {
-    renderAt('/menu')
+    // A placeholder screen, so no data loads (the menu has its own tests, BKG-001).
+    renderAt('/bookings')
     const nav = await screen.findByRole('navigation', { name: 'Main' })
     for (const name of ['Home', 'Services', 'Bookings', 'Me'])
       expect(nav).toContainElement(screen.getByRole('link', { name }))
-    expect(screen.getByRole('link', { name: 'Services' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Bookings' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('main')).toBeInTheDocument()
     expect(await axeViolations(document.body, { page: true })).toEqual([])
   })

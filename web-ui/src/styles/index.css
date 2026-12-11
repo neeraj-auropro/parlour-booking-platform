@@ -84,6 +84,10 @@
 }
 
 @layer base {
+  /* Focused rows scroll clear of the sticky selection bar and the tab bar (WCAG 2.4.11). */
+  html {
+    scroll-padding-bottom: calc(var(--spacing-above-tabbar) + var(--tap) + var(--space-6));
+  }
   html,
   body {
     background: var(--bg);
