@@ -29,6 +29,26 @@ const EVE = new Date('2026-12-15T14:30:00Z') // 20:00 in India on the 15th
 const times = (r: ReturnType<typeof daySlots>) => r.times.map((t) => t.time)
 const full = (r: ReturnType<typeof daySlots>) => r.times.filter((t) => t.full).map((t) => t.time)
 
+describe('hold the slot (BKG-004)', () => {
+  const base = { date: DAY, now: EVE, settings: SETTINGS, blocks: [] as Block[], minutes: 60 }
+  it('AC-1: a Requested booking at 16:00 makes 16:00 unavailable to everyone else', () => {
+    const r = daySlots({ ...base, held: { req1: { start: '16:00', minutes: 60 } } })
+    // 60 minutes from 16:00: every start that overlaps 16:00–17:00 is full; 17:00 is free again.
+    expect(full(r)).toEqual(['15:30', '16:00', '16:30'])
+    expect(r.times.find((t) => t.time === '17:00')?.full).toBe(false)
+  })
+
+  it('capacity counts holds at the same moment, not holds anywhere in the window', () => {
+    const two = { ...SETTINGS, capacity: 2 }
+    // 16:00–16:30 and 16:30–17:00 never overlap each other: a 60-minute start at 16:00 meets one at a time.
+    const apart = { a: { start: '16:00', minutes: 30 }, b: { start: '16:30', minutes: 30 } }
+    expect(full(daySlots({ ...base, settings: two, held: apart }))).toEqual([])
+    // Two holds overlapping 16:15–16:30 fill that moment, so every start covering it is full.
+    const together = { a: { start: '16:00', minutes: 30 }, b: { start: '16:15', minutes: 30 } }
+    expect(full(daySlots({ ...base, settings: two, held: together }))).toEqual(['15:30', '16:00'])
+  })
+})
+
 describe('available slots', () => {
   it('AC-1: only start times where the whole duration fits are shown, and full times appear greyed out', () => {
     const base = { date: DAY, now: EVE, settings: SETTINGS, blocks: [] as Block[], held: {} }
@@ -54,15 +74,26 @@ describe('available slots', () => {
     ])
     expect(r.closed).toBeNull()
     // A booking holds 16:00–16:30 (capacity 1): every start whose hour covers it is full.
-    const held = daySlots({ ...base, minutes: 60, held: { '16:00': 1 } })
+    const held = daySlots({ ...base, minutes: 60, held: { b1: { start: '16:00', minutes: 30 } } })
     expect(full(held)).toEqual(['15:30', '16:00'])
     // Capacity 2: one hold leaves room.
     expect(
-      full(daySlots({ ...base, minutes: 60, held: { '16:00': 1 }, settings: { ...SETTINGS, capacity: 2 } })),
+      full(
+        daySlots({
+          ...base,
+          minutes: 60,
+          held: { b1: { start: '16:00', minutes: 30 } },
+          settings: { ...SETTINGS, capacity: 2 },
+        }),
+      ),
     ).toEqual([])
-    // Holds written before the owner changed the step (15 → 30) still count. A hold is read as lasting one
-    // current step, so 10:15 blocks both 10:00 and 10:30 — erring towards busy, never showing a taken time free.
-    expect(full(daySlots({ ...base, minutes: 30, held: { '10:15': 1 } }))).toEqual(['10:00', '10:30'])
+    // A hold lasts its booking's whole length, whatever the step: 10:15 for 45 minutes covers 10:00–11:00 starts.
+    expect(full(daySlots({ ...base, minutes: 30, held: { b1: { start: '10:15', minutes: 45 } } }))).toEqual([
+      '10:00',
+      '10:30',
+    ])
+    // Broken entries are ignored rather than closing the day.
+    expect(full(daySlots({ ...base, minutes: 30, held: { x: { start: 'later', minutes: 30 } } }))).toEqual([])
     // A time-range block removes those times and gives its reason; a whole-day block closes the day.
     const blocked = daySlots({
       ...base,

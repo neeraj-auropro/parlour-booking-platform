@@ -1,7 +1,7 @@
 // BKG-003: creating a booking request. Rules only — runs inside the emulators: npm run test:rules
 import { serverTimestamp } from 'firebase/firestore'
 import { afterAll, beforeAll, describe, it } from 'vitest'
-import { rulesHarness, UID, type Harness } from './harness'
+import { rulesHarness, UID, type Db, type Harness } from './harness'
 
 let h: Harness
 const ahead = (days: number) =>
@@ -35,6 +35,18 @@ function booking(
     expiryHours: 4,
     createdAt: serverTimestamp(),
   }
+}
+
+/** A request as the app sends it: the booking and its hold in one write (BKG-004, C-040). */
+function request(db: Db, id: string, b: Record<string, unknown>) {
+  const batch = db.batch()
+  batch.set(db.doc(`bookings/${id}`), b)
+  batch.set(
+    db.doc(`slots/${String(b.date)}`),
+    { holds: { [id]: { start: b.start, minutes: b.minutes } }, lastHold: id },
+    { merge: true },
+  )
+  return batch.commit()
 }
 
 beforeAll(async () => {
@@ -99,58 +111,42 @@ afterAll(async () => {
 
 describe('request a booking', () => {
   it('AC-1: a request creates a booking with status Requested and shows that it is waiting for confirmation', async () => {
-    await h.allowed('guest', (db) => db.doc('bookings/r-guest').set(booking(UID.guest)))
-    await h.allowed('customer', (db) => db.doc('bookings/r-cust').set(booking(UID.customer)))
-    await h.denied('signedOut', (db) => db.doc('bookings/r-anon').set(booking('nobody')))
+    await h.allowed('guest', (db) => request(db, 'r-guest', booking(UID.guest)))
+    await h.allowed('customer', (db) => request(db, 'r-cust', booking(UID.customer)))
+    await h.denied('signedOut', (db) => request(db, 'r-anon', booking('nobody')))
     // Never in someone else's name, never already decided, never with personal or extra fields.
-    await h.denied('customer', (db) => db.doc('bookings/r-x').set(booking(UID.otherCustomer)))
+    await h.denied('customer', (db) => request(db, 'r-x', booking(UID.otherCustomer)))
+    await h.denied('customer', (db) => request(db, 'r-x', { ...booking(UID.customer), status: 'confirmed' }))
+    await h.denied('customer', (db) => request(db, 'r-x', { ...booking(UID.customer), phone: '9876543210' }))
     await h.denied('customer', (db) =>
-      db.doc('bookings/r-x').set({ ...booking(UID.customer), status: 'confirmed' }),
-    )
-    await h.denied('customer', (db) =>
-      db.doc('bookings/r-x').set({ ...booking(UID.customer), phone: '9876543210' }),
-    )
-    await h.denied('customer', (db) =>
-      db.doc('bookings/r-x').set({ ...booking(UID.customer), note: 'x'.repeat(301) }),
+      request(db, 'r-x', { ...booking(UID.customer), note: 'x'.repeat(301) }),
     )
     // The server's clock decides: no phone-made timestamps, the current expiry rule, inside the booking window.
     await h.denied('customer', (db) =>
-      db.doc('bookings/r-x').set({ ...booking(UID.customer), createdAt: new Date() }),
+      request(db, 'r-x', { ...booking(UID.customer), createdAt: new Date() }),
     )
-    await h.denied('customer', (db) =>
-      db.doc('bookings/r-x').set({ ...booking(UID.customer), expiryHours: 72 }),
-    )
-    await h.denied('customer', (db) =>
-      db.doc('bookings/r-x').set({ ...booking(UID.customer), date: ahead(-1) }),
-    )
-    await h.denied('customer', (db) =>
-      db.doc('bookings/r-x').set({ ...booking(UID.customer), date: ahead(20) }),
-    )
-    await h.denied('customer', (db) =>
-      db.doc('bookings/r-x').set({ ...booking(UID.customer), start: '25:00' }),
-    )
+    await h.denied('customer', (db) => request(db, 'r-x', { ...booking(UID.customer), expiryHours: 72 }))
+    await h.denied('customer', (db) => request(db, 'r-x', { ...booking(UID.customer), date: ahead(-1) }))
+    await h.denied('customer', (db) => request(db, 'r-x', { ...booking(UID.customer), date: ahead(20) }))
+    await h.denied('customer', (db) => request(db, 'r-x', { ...booking(UID.customer), start: '25:00' }))
     // Notice and window boundaries: tomorrow (or the day after) at 11:00 is fine with 2 hours' notice, refused with
     // 72; 15 days ahead is past the 14-day window.
     const near = [1, 2].map(ahead).find((d) => weekday(d) !== 2) ?? ahead(1)
-    await h.allowed('customer', (db) => db.doc('bookings/n-ok').set(booking(UID.customer, [BROW], near)))
+    await h.allowed('customer', (db) => request(db, 'n-ok', booking(UID.customer, [BROW], near)))
     await h.seed((db) => db.doc('settings/parlour').set({ rules: { minNoticeHours: 72 } }, { merge: true }))
     try {
-      await h.denied('customer', (db) => db.doc('bookings/n-bad').set(booking(UID.customer, [BROW], near)))
+      await h.denied('customer', (db) => request(db, 'n-bad', booking(UID.customer, [BROW], near)))
     } finally {
       await h.seed((db) => db.doc('settings/parlour').set({ rules: { minNoticeHours: 2 } }, { merge: true }))
     }
-    await h.denied('customer', (db) => db.doc('bookings/r-x').set(booking(UID.customer, [BROW], ahead(15))))
+    await h.denied('customer', (db) => request(db, 'r-x', booking(UID.customer, [BROW], ahead(15))))
     // The owner books through her own screens later; as a customer request she is held to the same checks.
-    await h.denied('owner', (db) => db.doc('bookings/r-x').set(booking(UID.customer)))
+    await h.denied('owner', (db) => request(db, 'r-x', booking(UID.customer)))
   })
 
   it('AC-1: only times the parlour offers can be requested (hours, day off, break, slot step)', async () => {
-    await h.allowed('customer', (db) =>
-      db.doc('bookings/h-ok').set(booking(UID.customer, [BROW], DAY, '19:45')),
-    )
-    await h.allowed('customer', (db) =>
-      db.doc('bookings/h-ok2').set(booking(UID.customer, [BROW], DAY, '14:00')),
-    )
+    await h.allowed('customer', (db) => request(db, 'h-ok', booking(UID.customer, [BROW], DAY, '19:45')))
+    await h.allowed('customer', (db) => request(db, 'h-ok2', booking(UID.customer, [BROW], DAY, '14:00')))
     const refused: [string, string, Record<string, unknown>[]][] = [
       [DAY, '09:45', [BROW]], // before opening
       [DAY, '19:30', [FACIAL]], // ends after closing
@@ -161,29 +157,27 @@ describe('request a booking', () => {
       [TUESDAY, '11:00', [BROW]], // weekly day off
     ]
     for (const [date, start, items] of refused)
-      await h.denied('customer', (db) =>
-        db.doc('bookings/h-bad').set(booking(UID.customer, items, date, start)),
-      )
+      await h.denied('customer', (db) => request(db, 'h-bad', booking(UID.customer, items, date, start)))
   })
 
   it('V-1: tapping the button twice creates one booking, not two', async () => {
-    await h.allowed('customer', (db) => db.doc('bookings/once').set(booking(UID.customer)))
+    await h.allowed('customer', (db) => request(db, 'once', booking(UID.customer)))
     // The same request sent again (a second tap, or a retry after a lost reply) cannot overwrite or duplicate it.
-    await h.denied('customer', (db) => db.doc('bookings/once').set(booking(UID.customer)))
+    await h.denied('customer', (db) => request(db, 'once', booking(UID.customer)))
     await h.denied('customer', (db) => db.doc('bookings/once').update({ note: 'again' }))
   })
 
   it('V-2: the price and services are stored on the booking at request time', async () => {
     // Items must match the live menu exactly, and the totals must add up.
-    await h.allowed('customer', (db) => db.doc('bookings/v2-ok').set(booking(UID.customer, [GLOW])))
+    await h.allowed('customer', (db) => request(db, 'v2-ok', booking(UID.customer, [GLOW])))
     // Four items from three categories plus a package stay within the rules' lookup limit, and so do four
     // services from four categories (the worst case: settings + 4 services + 4 categories).
     await h.allowed('customer', (db) =>
-      db.doc('bookings/v2-four').set(booking(UID.customer, [FACIAL, LIP, WAX, GLOW], DAY, '14:00')),
+      request(db, 'v2-four', booking(UID.customer, [FACIAL, LIP, WAX, GLOW], DAY, '14:00')),
     )
     const HAIR = { kind: 'service', id: 's4', name: 'Hair spa', minutes: 45, price: 700 }
     await h.allowed('customer', (db) =>
-      db.doc('bookings/v2-worst').set(booking(UID.customer, [FACIAL, BROW, WAX, HAIR], DAY, '14:00')),
+      request(db, 'v2-worst', booking(UID.customer, [FACIAL, BROW, WAX, HAIR], DAY, '14:00')),
     )
     const wrong = [
       [{ ...FACIAL, price: 1 }],
@@ -197,12 +191,8 @@ describe('request a booking', () => {
       [FACIAL, FACIAL], // the same item twice
     ]
     for (const items of wrong)
-      await h.denied('customer', (db) => db.doc('bookings/v2-bad').set(booking(UID.customer, items)))
-    await h.denied('customer', (db) =>
-      db.doc('bookings/v2-bad').set({ ...booking(UID.customer), totalPrice: 1 }),
-    )
-    await h.denied('customer', (db) =>
-      db.doc('bookings/v2-bad').set({ ...booking(UID.customer), minutes: 15 }),
-    )
+      await h.denied('customer', (db) => request(db, 'v2-bad', booking(UID.customer, items)))
+    await h.denied('customer', (db) => request(db, 'v2-bad', { ...booking(UID.customer), totalPrice: 1 }))
+    await h.denied('customer', (db) => request(db, 'v2-bad', { ...booking(UID.customer), minutes: 15 }))
   })
 })

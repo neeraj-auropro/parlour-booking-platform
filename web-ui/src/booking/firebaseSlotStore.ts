@@ -102,10 +102,14 @@ export function firebaseSlotStore(): SlotStore {
       onSnapshot(
         doc(db, 'slots', date),
         (snap) => {
-          const raw = snap.get('held') as unknown
+          // slots/{date}.holds[bookingId] = { start, minutes } (C-040); anything malformed is skipped.
+          const raw = snap.get('holds') as unknown
           const held: Held = {}
           if (raw && typeof raw === 'object')
-            for (const [t, n] of Object.entries(raw)) if (HHMM.test(t) && typeof n === 'number') held[t] = n
+            for (const [id, h] of Object.entries(raw as Record<string, unknown>)) {
+              const { start, minutes } = (h ?? {}) as { start?: unknown; minutes?: unknown }
+              if (isTime(start) && typeof minutes === 'number') held[id] = { start, minutes }
+            }
           cb(held)
         },
         onError,

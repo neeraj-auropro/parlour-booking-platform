@@ -18,7 +18,7 @@ beforeAll(async () => {
     await db
       .doc('bookings/o1')
       .set({ customerId: UID.otherCustomer, phone: '9988776655', status: 'confirmed' })
-    await db.doc('slots/2026-12-20').set({ held: { '10:00': 1, '11:30': 2 } })
+    await db.doc('slots/2026-12-20').set({ holds: { c1: { start: '10:00', minutes: 30 } } })
   })
 })
 
@@ -57,24 +57,31 @@ describe('own bookings only', () => {
     )
   })
 
-  it('AC-2: anyone can read slot availability, which holds busy counts only', async () => {
+  it('AC-2: anyone can read slot availability, which holds busy times only', async () => {
     await h.expect((db) => db.doc('slots/2026-12-20').get(), all('allowed'))
     await h.expect((db) => db.collection('slots').get(), all('allowed'))
     await h.allowed('signedOut', async (db) => {
       const snap = await db.doc('slots/2026-12-20').get()
-      expect(snap.data()).toEqual({ held: { '10:00': 1, '11:30': 2 } })
+      expect(snap.data()).toEqual({ holds: { c1: { start: '10:00', minutes: 30 } } })
     })
   })
 
   it('V-2: availability holds no personal fields, and no client can write to it', async () => {
-    await h.expect((db) => db.doc('slots/2026-12-21').set({ held: { '10:00': 1 } }), all('denied'))
     await h.expect(
-      (db) => db.doc('slots/2026-12-20').set({ held: { '10:00': 1 }, name: 'Priya', phone: '9876543210' }),
+      (db) => db.doc('slots/2026-12-21').set({ holds: { x: { start: '10:00', minutes: 30 } } }),
+      all('denied'),
+    )
+    await h.expect(
+      (db) =>
+        db
+          .doc('slots/2026-12-20')
+          .set({ holds: { c1: { start: '10:00', minutes: 30 } }, name: 'Priya', phone: '9876543210' }),
       all('denied'),
     )
     for (const day of sample.slots) {
-      expect(Object.keys(day).sort()).toEqual(['held', 'id'])
-      for (const n of Object.values(day.held)) expect(typeof n).toBe('number')
+      expect(Object.keys(day).sort()).toEqual(['holds', 'id'])
+      for (const hold of Object.values(day.holds))
+        expect(Object.keys(hold).sort()).toEqual(['minutes', 'start'])
     }
   })
 })
