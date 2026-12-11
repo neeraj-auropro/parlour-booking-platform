@@ -96,7 +96,9 @@ describe('choose services', () => {
     expect(within(bar()).getByText('₹50 · 15 min')).toBeInTheDocument()
 
     await user.click(within(bar()).getByRole('link', { name: 'Pick a time' }))
-    expect(router.state.location.pathname).toBe('/book/slots')
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/book/slots')
+    })
   })
 
   it('AC-1: packages are shown with what is included and the saving, and can be picked as one item', async () => {

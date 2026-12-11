@@ -38,7 +38,10 @@ export const routes: RouteObject[] = [
       // Me tab: sign in with Google (ACC-004); its own lazy chunk, like the booking flow.
       { path: 'me', lazy: async () => ({ Component: (await import('../account/MePage')).default }) },
       // Booking flow: its own lazy chunk, so Firebase never loads on the home page (ACC-003)
-      { path: 'book/slots', element: <Placeholder title="Pick a time" story="BKG-002" /> },
+      {
+        path: 'book/slots',
+        lazy: async () => ({ Component: (await import('../booking/SlotsPage')).default }),
+      },
       {
         path: 'book/details',
         lazy: async () => ({ Component: (await import('../booking/BookDetails')).default }),
