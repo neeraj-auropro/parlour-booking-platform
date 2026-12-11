@@ -355,4 +355,20 @@ for (const scheme of ['light', 'dark'] as const) {
         await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
     }
   })
+
+  test(`BKG-001 menu screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'BKG-001', 'EVIDENCE_STORY=BKG-001')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/menu')
+    await expect(page.getByRole('button', { name: /^Fruit facial/ })).toBeVisible()
+    await shot('1-menu')
+    await page.getByRole('button', { name: /^Fruit facial/ }).click()
+    await page.getByRole('button', { name: /^Eyebrow threading/ }).click()
+    await expect(page.getByRole('region', { name: 'Your selection' })).toContainText('2 selected')
+    await shot('2-selected')
+    await page.getByRole('button', { name: 'Facial', exact: true }).click()
+    await shot('3-category')
+  })
 }
