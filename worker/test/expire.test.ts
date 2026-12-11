@@ -1,0 +1,152 @@
+// BKG-011: the expiry job, against a fake Firestore REST API (the emulator test lives in web-ui/tests/rules).
+import { exportPKCS8, generateKeyPair, jwtVerify } from 'jose'
+import { describe, expect, it } from 'vitest'
+import { expireRequests, firestoreRest, serviceAccountToken } from '../src/expire'
+import { runExpiry } from '../src/index'
+
+const BASE = 'https://firestore.test/v1/projects/p/databases/(default)/documents'
+const HOUR = 3_600_000
+
+interface Call {
+  url: string
+  body: unknown
+}
+
+/** A fake Firestore REST API: answers runQuery with `docs` and records every commit. */
+function fakeFirestore(docs: unknown[]) {
+  const calls: Call[] = []
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    const body: unknown = JSON.parse(String(init?.body ?? '{}'))
+    calls.push({ url, body })
+    if (url.endsWith(':runQuery')) return new Response(JSON.stringify(docs.map((document) => ({ document }))))
+    return new Response('{}')
+  }) as typeof fetch
+  return { calls, fs: firestoreRest({ base: BASE, token: () => Promise.resolve('t'), fetch: fetcher }) }
+}
+
+const request = (id: string, createdAt: Date, expiryHours = 4, date = '2026-12-16') => ({
+  name: `projects/p/databases/(default)/documents/bookings/${id}`,
+  updateTime: '2026-12-12T00:00:00.000001Z',
+  fields: {
+    status: { stringValue: 'requested' },
+    date: { stringValue: date },
+    expiryHours: { integerValue: String(expiryHours) },
+    createdAt: { timestampValue: createdAt.toISOString() },
+  },
+})
+
+describe('expire unanswered requests', () => {
+  it('AC-1: a request older than the expiry setting becomes Expired, the slot reopens, and the customer is invited to book again', async () => {
+    const now = new Date('2026-12-12T10:00:00Z')
+    const { calls, fs } = fakeFirestore([
+      request('old', new Date(now.getTime() - 5 * HOUR)),
+      request('fresh', new Date(now.getTime() - 1 * HOUR)),
+    ])
+    expect(await expireRequests(fs, now)).toEqual(['old'])
+    // It asked only for requests still waiting.
+    expect(JSON.stringify(calls[0].body)).toContain('"requested"')
+    const commits = calls.filter((c) => c.url.endsWith(':commit'))
+    expect(commits).toHaveLength(1)
+    expect(commits[0].body).toEqual({
+      writes: [
+        {
+          update: {
+            name: 'projects/p/databases/(default)/documents/bookings/old',
+            fields: { status: { stringValue: 'expired' } },
+          },
+          updateMask: { fieldPaths: ['status'] },
+          updateTransforms: [{ fieldPath: 'expiredAt', setToServerValue: 'REQUEST_TIME' }],
+          // Only if nobody answered it meanwhile.
+          currentDocument: { updateTime: '2026-12-12T00:00:00.000001Z' },
+        },
+        {
+          update: { name: 'projects/p/databases/(default)/documents/slots/2026-12-16', fields: {} },
+          updateMask: { fieldPaths: ['holds.`old`'] },
+        },
+      ],
+    })
+  })
+
+  it("V-1: expiry is judged on server time, never the customer's phone clock", async () => {
+    // Exactly at createdAt + 4 h it expires; a second earlier it does not. "now" is the Worker's own clock.
+    const createdAt = new Date('2026-12-12T06:00:00Z')
+    const at = new Date(createdAt.getTime() + 4 * HOUR)
+    expect(await expireRequests(fakeFirestore([request('r', createdAt)]).fs, at)).toEqual(['r'])
+    expect(
+      await expireRequests(fakeFirestore([request('r', createdAt)]).fs, new Date(at.getTime() - 1000)),
+    ).toEqual([])
+    // The expiry setting stored with the request is used (C-037): 1 hour here.
+    expect(
+      await expireRequests(
+        fakeFirestore([request('r', createdAt, 1)]).fs,
+        new Date(createdAt.getTime() + HOUR),
+      ),
+    ).toEqual(['r'])
+  })
+
+  it('a request answered meanwhile is left alone, and the others still expire', async () => {
+    const now = new Date('2026-12-12T10:00:00Z')
+    const calls: string[] = []
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith(':runQuery'))
+        return new Response(
+          JSON.stringify(
+            [
+              request('a', new Date(now.getTime() - 5 * HOUR)),
+              request('b', new Date(now.getTime() - 5 * HOUR)),
+            ].map((document) => ({ document })),
+          ),
+        )
+      const body = String(init?.body)
+      calls.push(body)
+      // The owner confirmed "a" a moment ago: its precondition fails.
+      return body.includes('/bookings/a') ? new Response('{}', { status: 400 }) : new Response('{}')
+    }) as typeof fetch
+    const fs = firestoreRest({ base: BASE, token: () => Promise.resolve('t'), fetch: fetcher })
+    expect(await expireRequests(fs, now)).toEqual(['b'])
+    expect(calls).toHaveLength(2)
+  })
+
+  it('signs in as the service account with a short-lived token for Firestore', async () => {
+    const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: true })
+    const sa = {
+      client_email: 'expiry@p.iam.gserviceaccount.com',
+      private_key: await exportPKCS8(privateKey),
+    }
+    let assertion = ''
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://oauth2.googleapis.com/token')
+      const form = new URLSearchParams(String(init?.body))
+      expect(form.get('grant_type')).toBe('urn:ietf:params:oauth:grant-type:jwt-bearer')
+      assertion = form.get('assertion') ?? ''
+      return new Response(JSON.stringify({ access_token: 'access-1', expires_in: 3600 }))
+    }) as typeof fetch
+    expect(await serviceAccountToken(JSON.stringify(sa), fetcher)).toBe('access-1')
+    const { payload } = await jwtVerify(assertion, publicKey, {
+      audience: 'https://oauth2.googleapis.com/token',
+    })
+    expect(payload.iss).toBe(sa.client_email)
+    expect(payload.scope).toBe('https://www.googleapis.com/auth/datastore')
+  })
+
+  it('the cron job does nothing until it is configured, and uses the emulator in development', async () => {
+    const seen: string[] = []
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(`${String(input)} ${new Headers(init?.headers).get('authorization') ?? ''}`)
+      return new Response('[]')
+    }) as typeof fetch
+    expect(await runExpiry({ FIREBASE_PROJECT_ID: 'demo-parlour' }, fetcher)).toBe('not configured')
+    expect(seen).toEqual([])
+    expect(
+      await runExpiry(
+        { FIREBASE_PROJECT_ID: 'demo-parlour', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' },
+        fetcher,
+      ),
+    ).toEqual([])
+    expect(seen).toEqual([
+      'http://127.0.0.1:8080/v1/projects/demo-parlour/databases/(default)/documents:runQuery Bearer owner',
+    ])
+  })
+})

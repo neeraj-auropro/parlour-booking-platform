@@ -7,3 +7,7 @@ compatibility_date = "2026-11-25"
 
 [vars]
 FIREBASE_PROJECT_ID = "demo-parlour"
+
+# BKG-011: expire unanswered booking requests every 5 minutes (free plan allows cron triggers).
+[triggers]
+crons = ["*/5 * * * *"]

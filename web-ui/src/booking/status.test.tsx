@@ -179,3 +179,22 @@ describe('after the visit (BKG-010)', () => {
     expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
   })
 })
+
+describe('expired request (BKG-011)', () => {
+  it('AC-1: a request older than the expiry setting becomes Expired, the slot reopens, and the customer is invited to book again', async () => {
+    const store = statusStore(BOOKING)
+    setup(store)
+    expect(
+      await screen.findByRole('heading', { name: 'Waiting for the parlour to confirm' }),
+    ).toBeInTheDocument()
+    act(() => {
+      store.push({ ...BOOKING, status: 'expired' })
+    })
+    expect(await screen.findByRole('heading', { name: 'Request expired' })).toBeInTheDocument()
+    expect(
+      screen.getByText(/The parlour couldn't answer in time, so the time was released/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+})
