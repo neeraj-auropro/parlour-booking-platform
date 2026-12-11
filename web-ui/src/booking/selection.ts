@@ -23,6 +23,10 @@ export interface SelectedItem {
   minutes: number
 }
 
+/** At most this many services and packages in one booking: the rules' lookup limit (C-037). */
+export const MAX_ITEMS = 4
+export const FULL_NOTE = `You can book up to ${String(MAX_ITEMS)} items at a time. For more, make a second booking.`
+
 const KEY = 'parlour.selection'
 const EMPTY: Selection = { services: [], packages: [] }
 const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])

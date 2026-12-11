@@ -58,5 +58,18 @@ practice. Plan written 2026-12-11; implementation starts next session.
 - Done: booking-create rules (`firestore.rules` `validRequest`) with `tests/rules/request-booking.test.ts`
   (AC-1, V-1, V-2), seen failing first; all 74 rules tests pass. Mutations killed: phone timestamp accepted,
   total not checked, price not checked, hidden service allowed, notice ignored, update allowed.
-- Next: the Review & request screen and status page (unit tests first), the store, e2e, evidence; the menu
-  must cap the selection at 4 items to match C-037.
+- Done (afternoon): `ConfirmPage` (`/book/confirm`), `BookingStatus` (`/booking/:id`, waiting state only),
+  `bookingStore` (attempt id kept in sessionStorage as `parlour.request` until success) and
+  `firebaseBookingStore`; the menu refuses a fifth item with "You can book up to 4 items at a time…" (C-037).
+  Unit tests `src/booking/confirm.test.tsx` (AC-1, V-1 ×2, V-2, taken time, missing step) and the C-037 menu test
+  were seen failing first; 216 unit tests pass; tsc, eslint, prettier clean. E2E `e2e/request-booking.spec.ts`
+  (AC-1, V-1, V-2) passes on android and iphone; screenshots `test-results/evidence/BKG-003-{review,waiting}-*.png`.
+- Mutations killed: no service cap, no package cap, new id per retry, full time accepted, attempt id not cleared,
+  button not busy while sending (needed a slow-reply test). A ref-based double-tap lock survived and was removed
+  as redundant (the busy button and the create-only rule already cover V-1).
+- Related e2e (menu, time picker, details, Google sign-in, profile, request) 35/36 passed on the first run; the one
+  failure was `menu.spec.ts` AC-1 on iphone seeing the seeded ₹60 threading price mid-test (a timing flake in the
+  price-changing test, unrelated to this change); it passed on a rerun together with this story's e2e (10/10) and all
+  74 rules tests. Worth watching in CI.
+- Next: verification section (§9 evidence per item), `python tools/run.py generate`, PR, independent review,
+  merge.

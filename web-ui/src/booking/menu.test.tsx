@@ -247,4 +247,29 @@ describe('choose services', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('button', { name: /^Fruit facial/ })).toBeInTheDocument()
   })
+  it('C-037: at most 4 items per booking; a fifth is refused with a note', async () => {
+    const many = (n: number) => ({
+      id: `s${String(n)}`,
+      categoryId: 'face',
+      name: `Service ${String(n)}`,
+      minutes: 15,
+      price: 100,
+      order: 10 + n,
+      visible: true,
+    })
+    setup(memoryStore({ ...DATA, services: [...DATA.services, many(1), many(2), many(3), many(4)] }))
+    const user = userEvent.setup()
+    for (const n of [1, 2, 3, 4])
+      await user.click(await screen.findByRole('button', { name: new RegExp(`^Service ${String(n)}`) }))
+    expect(within(bar()).getByText('4 selected')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Fruit facial/ }))
+    expect(screen.getByRole('status')).toHaveTextContent('You can book up to 4 items at a time.')
+    expect(screen.getByRole('button', { name: /^Fruit facial/ })).toHaveAttribute('aria-pressed', 'false')
+    await user.click(screen.getByRole('button', { name: /^Glow/ }))
+    expect(within(bar()).getByText('4 selected')).toBeInTheDocument()
+    // Removing one makes room again.
+    await user.click(screen.getByRole('button', { name: /^Service 4/ }))
+    await user.click(screen.getByRole('button', { name: /^Fruit facial/ }))
+    expect(within(bar()).getByText('4 selected')).toBeInTheDocument()
+  })
 })

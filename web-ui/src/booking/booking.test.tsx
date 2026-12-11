@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -41,7 +41,9 @@ describe('guest details', () => {
     expect(screen.getByText(/No account needed/)).toBeInTheDocument()
     expect(await axeViolations(document.body, { page: true })).toEqual([])
     await fill('Sneha', '98765 43210')
-    expect(await screen.findByRole('heading', { name: 'Review & request' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/book/confirm')
+    })
     expect(auth.signInGuest).toHaveBeenCalledTimes(1)
     expect(store.saveDetails).toHaveBeenCalledWith('guest-new', {
       name: 'Sneha',
@@ -52,10 +54,12 @@ describe('guest details', () => {
   })
 
   it('AC-1: an existing session is reused instead of signing in again', async () => {
-    const { auth, store } = setup()
+    const { auth, store, router } = setup()
     auth.emit({ uid: 'guest-1', email: null, isAnonymous: true })
     await fill('Sneha', '9876543210')
-    await screen.findByRole('heading', { name: 'Review & request' })
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/book/confirm')
+    })
     expect(auth.signInGuest).not.toHaveBeenCalled()
     expect(store.saveDetails).toHaveBeenCalledWith('guest-1', {
       name: 'Sneha',
@@ -101,10 +105,12 @@ describe('guest details', () => {
     expect(router.state.location.pathname).toBe('/book/details')
   })
   it('AC-1: a signed-in account is reused as it is — never replaced by an anonymous guest — and saved with guest: false', async () => {
-    const { auth, store } = setup()
+    const { auth, store, router } = setup()
     auth.emit({ uid: 'priya-google', email: 'priya@example.com' })
     await fill('Priya', '9876543210')
-    await screen.findByRole('heading', { name: 'Review & request' })
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/book/confirm')
+    })
     expect(auth.signInGuest).not.toHaveBeenCalled()
     expect(store.saveDetails).toHaveBeenCalledWith('priya-google', {
       name: 'Priya',
