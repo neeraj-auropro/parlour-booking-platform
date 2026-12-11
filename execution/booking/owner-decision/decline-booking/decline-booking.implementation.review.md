@@ -26,3 +26,34 @@ Suggesting another time (BKG-009), expiry (BKG-011), notifications (NTF).
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007) and the 2026-12-11 instruction (decline reasons by
 market practice: recorded as C-041). Plan written 2026-12-12.
+
+## Built
+- Requests screen: **Confirm** and **Decline** side by side on each card. Decline opens "Decline Sneha's request?"
+  with three quick reasons or "Something else" (her words, required, up to 200 characters), **Decline request**
+  and **Keep it**; afterwards "Declined: Sneha, Wed 16 Dec · 4:00 PM". A refusal shows on the card.
+- `firebaseRequestStore.decline`: one transaction re-reads the booking (cancelled / already answered are
+  refused), sets `status: 'declined', declinedAt: server time, declineReason`, and removes its hold.
+- Customer status page: "Request declined", "Reason: …", **Book again** (to the menu).
+- `firestore.rules`: `declining` (owner only; Requested → Declined; only status, declinedAt = server time and a
+  1–200 character reason); `holdsRemovedOnly` lets the owner free time on `slots` but never add or change a hold.
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | screen `requests.test.tsx` (reason chosen, own words required, Keep it, refusal on the card), customer `status.test.tsx` (reason and Book again), rules `tests/rules/decline-booking.test.ts` (booking declined and hold freed in one write: owner only, every identity; reason required and short; no other field; server time; only a waiting request; owner can't add or change holds; customers can't free time), e2e `e2e/decline-booking.spec.ts` (customer requests 6:00 PM; owner declines with a reason; her page shows it with Book again; a new visitor sees 6:00 PM free) — "AC-1: declining with a reason reopens the slot and the customer sees the reason and a Book again button" | pass |
+
+Tests failed before the implementation (no decline in the store; no rules). **Mutations** (each failed a test):
+any status declined, other fields, phone time, empty reason, long reason, owner adding holds, owner changing
+other fields on a day, anyone freeing time. The BKG-002 rules test that said no client can free time now allows
+the owner (by design).
+
+## Verified
+| Item | Evidence |
+|---|---|
+| ui: prototype `#owner-requests` / `#booking-status` | `screenshots/` decline reason dialog; customer declined page; Android and iPhone |
+| ui: states / a11y | dialog (focus kept inside, Escape closes), radio group with a legend, required own words, busy, refusal on the card, axe on the dialog |
+| data | rules updated in this PR; rules tests for every identity; one transaction for the booking and its hold |
+| process: checks | `npm run check` 252 tests; build ok; `npm run test:rules` 84 tests; decline, confirm, requests, slot and request e2e pass |
+
+## Deviations
+- C-041 (market practice): the three quick decline reasons.
