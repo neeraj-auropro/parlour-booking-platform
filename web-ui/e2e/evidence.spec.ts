@@ -409,4 +409,43 @@ for (const scheme of ['light', 'dark'] as const) {
       await fetch(`${DOCS}/slots/${day}`, { method: 'DELETE', headers: ADMIN })
     }
   })
+
+  test(`BKG-003 review & request screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'BKG-003', 'EVIDENCE_STORY=BKG-003')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const day = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString('en-CA', {
+      timeZone: 'Asia/Kolkata',
+    })
+    await page.goto('/book/confirm')
+    await expect(page.getByRole('link', { name: 'Choose services' })).toBeVisible()
+    await shot('1-nothing-picked')
+    await page.goto('/menu')
+    await page.getByRole('button', { name: /^Fruit facial/ }).click()
+    await page.getByRole('button', { name: /^Eyebrow threading/ }).click()
+    await page.getByRole('link', { name: 'Pick a time' }).click()
+    const [w, n] = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
+      .formatToParts(new Date(`${day}T00:00:00Z`))
+      .filter((p) => p.type !== 'literal')
+      .map((p) => p.value)
+    await page
+      .getByRole('group', { name: 'Day' })
+      .getByRole('button', { name: `${w} ${n}` })
+      .click()
+    await page.getByRole('button', { name: '4:00 PM' }).click()
+    await page.getByRole('link', { name: 'Continue' }).click()
+    await page.getByLabel('Name').fill('Sneha')
+    await page.getByLabel('Phone (WhatsApp)').fill('98765 43210')
+    await page.getByLabel('Note for the parlour (optional)').fill('Sensitive skin, please use mild products')
+    await page.getByRole('button', { name: 'Review booking' }).click()
+    await expect(page.getByRole('button', { name: 'Request booking' })).toBeVisible()
+    await shot('2-review')
+    await page.getByRole('button', { name: 'Request booking' }).click()
+    await expect(page.getByRole('heading', { name: 'Waiting for the parlour to confirm' })).toBeVisible()
+    await expect(page.getByText(/will answer by/)).toBeVisible()
+    await shot('3-waiting')
+    const id = new URL(page.url()).pathname.split('/').pop() ?? ''
+    await fetch(`${DOCS}/bookings/${id}`, { method: 'DELETE', headers: ADMIN })
+  })
 }

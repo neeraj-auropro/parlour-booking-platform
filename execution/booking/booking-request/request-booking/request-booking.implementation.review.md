@@ -1,6 +1,6 @@
 # Implementation review: BKG-003 Request a booking
 **Status**: In progress
-**Branch**: story/BKG-003-request-booking  ·  **Issue**: #30  ·  **PR**: —
+**Branch**: story/BKG-003-request-booking  ·  **Issue**: #30  ·  **PR**: (to be raised)
 
 ## Plan
 
@@ -73,3 +73,41 @@ practice. Plan written 2026-12-11; implementation starts next session.
   74 rules tests. Worth watching in CI.
 - Next: verification section (§9 evidence per item), `python tools/run.py generate`, PR, independent review,
   merge.
+
+## Built
+- `src/booking/ConfirmPage.tsx` (route `/book/confirm`, lazy): When / Services (each item, "Total (pay at the
+  parlour)") / Your details (name, number, note, Change details) cards, "This is a request" banner, the customer
+  rules (C-031), **Request booking** (busy while sending; "Couldn't send your request…" keeps the screen). The
+  chosen time is re-checked live against holds, hours, blocks, rules and duration; a taken time shows "… is no
+  longer available" with Pick another time. Missing services, time or details explain themselves and link back.
+- `src/booking/BookingStatus.tsx` (route `/booking/:id`, lazy): "Waiting for the parlour to confirm", when the
+  parlour will answer by (`createdAt + expiryHours`, India time, `answerBy.ts`), the stored items and total.
+- `bookingStore.ts` (`attemptId`/`clearAttempt`: one id per attempt in sessionStorage `parlour.request`) and
+  `firebaseBookingStore.ts` (create with `serverTimestamp`; live read of her own booking). `ItemList.tsx` shared.
+- Menu: a fifth item (service or package) is refused with "You can book up to 4 items at a time…" (C-037).
+- Rules: `bookings` create validated by `validRequest` (see Plan); updates and deletes closed.
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | screen `src/booking/confirm.test.tsx`, rules `tests/rules/request-booking.test.ts`, e2e `e2e/request-booking.spec.ts` — "AC-1: a request creates a booking with status Requested and shows that it is waiting for confirmation" (exact booking written; waiting page; signed-out, other customer, decided status, extra fields, phone timestamps, wrong expiry, outside the window all refused) | pass |
+| V-1 | screen "V-1: tapping the button twice creates one booking, not two" (slow reply, double tap → one send) and "V-1: a retry after a failed send reuses the same booking id"; rules (second create and update refused); e2e (double click → exactly one booking in Firestore) | pass |
+| V-2 | screen, rules (items must equal the live menu; totals must add up; 1–4 items), e2e "V-2: the price and services are stored on the booking at request time" (items and total read back from Firestore) | pass |
+
+Tests failed before the implementation (modules missing; rules denied). **Mutations** (each failed a test): phone
+timestamp accepted, total not checked, price not checked, hidden service allowed, notice ignored, update allowed
+(rules); no service cap, no package cap, new id per retry, full time accepted, attempt id not cleared, button not
+busy while sending (screen). A ref-based double-tap lock survived and was removed as redundant.
+
+## Verified
+| Item | Evidence |
+|---|---|
+| ui: prototype `#book-confirm` | `screenshots/` nothing picked; review; waiting page; light/dark; Android/iPhone (C-038 for the differences) |
+| ui: states / a11y | loading skeleton, error + retry, missing services/time/details, time taken, sending (busy), refused/offline (alert, screen kept), success; axe on the review and waiting pages |
+| data | rules in this PR; rules tests for signed out, guest, customer, other customer; server timestamp only; no name or number on the booking (kept in `customers/{uid}`); a single create (no read-then-write, so no transaction needed — the rules check the live menu and settings) |
+| process: checks | `npm run check` 218 tests; build ok (ConfirmPage 5.0 kB, BookingStatus 2.2 kB chunks); `npm run test:rules` 74 tests; request e2e 6/6 on android and iphone; neighbouring e2e (menu, slots, details, Google, profile) pass |
+
+## Deviations
+- **C-037**: at most 4 items per booking; `expiryHours` stored instead of an expiry time.
+- **C-038 (market practice)**: button wording per the story; waiting page only (full status page is CX-009);
+  selection cleared after a successful request; missing steps explained.
