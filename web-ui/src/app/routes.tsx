@@ -46,7 +46,14 @@ export const routes: RouteObject[] = [
         path: 'book/details',
         lazy: async () => ({ Component: (await import('../booking/BookDetails')).default }),
       },
-      { path: 'book/confirm', element: <Placeholder title="Review & request" story="BKG-003" /> },
+      {
+        path: 'book/confirm',
+        lazy: async () => ({ Component: (await import('../booking/ConfirmPage')).default }),
+      },
+      {
+        path: 'booking/:id',
+        lazy: async () => ({ Component: (await import('../booking/BookingStatus')).default }),
+      },
       { path: '*', element: <NotFound /> },
     ],
   },

@@ -12,6 +12,8 @@ import {
   writeSelection,
   type MenuData,
   type Selection,
+  MAX_ITEMS,
+  FULL_NOTE,
 } from './selection'
 
 const ROW = 'flex min-h-tap w-full items-center gap-3 border-b border-line bg-transparent px-1 py-3 text-left'
@@ -113,6 +115,10 @@ export default function MenuPage() {
       setNotice(`${nameOf(id)} is already included in ${inside.p.name}.`)
       return
     }
+    if (count >= MAX_ITEMS) {
+      setNotice(FULL_NOTE)
+      return
+    }
     save({ ...selection, services: [...selection.services, id] })
   }
 
@@ -123,6 +129,10 @@ export default function MenuPage() {
     }
     const pkg = packages.find(({ p }) => p.id === id)?.p
     const covered = selection.services.filter((s) => pkg?.serviceIds.includes(s))
+    if (count - covered.length + 1 > MAX_ITEMS) {
+      setNotice(FULL_NOTE)
+      return
+    }
     save(
       {
         services: selection.services.filter((s) => !covered.includes(s)),

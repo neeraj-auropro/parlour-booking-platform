@@ -64,7 +64,96 @@ service cloud.firestore {
       // ACC-007: a customer (Google or guest) may list bookings only with a query that asks for her
       // own (where customerId == her uid); any other query is refused, never answered empty (V-1).
       allow list: if signedIn() && (resource.data.customerId == request.auth.uid || isOwner());
-      allow write: if false;
+      // BKG-003: a signed-in customer (guest or Google) creates her own request — never an update, so a second
+      // tap cannot duplicate or overwrite it (V-1). Owner decisions and cancelling arrive in later stories.
+      allow create: if signedIn() && validRequest(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // BKG-003 request checks. Everything is decided by the server: its clock (C-030, C-031) and the live menu
+    // (C-023, C-024). No names or numbers on the booking (C-017).
+    function parlour() {
+      return get(/databases/$(database)/documents/settings/parlour).data;
+    }
+    // A booking rule as customers see it: the owner's value if it is a whole number in range, else the default.
+    function ruleOr(r, k, lo, hi, fallback) {
+      let v = r.get(k, fallback);
+      return v is int && v >= lo && v <= hi ? v : fallback;
+    }
+    function minutesOf(t) {
+      return int(t[0:2]) * 60 + int(t[3:5]);
+    }
+    // C-026: only times the time picker offers — open that weekday, the whole visit inside the opening hours, on the
+    // slot-step grid from opening time, and not touching the break (startTimes in src/booking/slots.ts). Hours and
+    // the break were validated when the owner saved them (SET-006, SET-007).
+    function offeredTime(s, r, weekday, st, end) {
+      // The step was validated when saved (SET-010): one of 5/10/15/20/30/60, default 15.
+      let h = s.get('hours', {}).get(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'][weekday - 1], null);
+      let br = s.get('breaks', []);
+      // A closed day (null) fails to evaluate, which refuses the request.
+      return openFor(minutesOf(h.open), minutesOf(h.close), st, end, r.get('slotStepMinutes', 15))
+        && (br.size() == 0 || st >= minutesOf(br[0].end) || end <= minutesOf(br[0].start));
+    }
+    function openFor(open, close, st, end, step) {
+      return st >= open && end <= close && (st - open) % step == 0;
+    }
+    function serviceItemOk(it) {
+      let s = get(/databases/$(database)/documents/services/$(it.id)).data;
+      return s.visible == true && exists(/databases/$(database)/documents/categories/$(s.categoryId))
+        && it == {'kind': 'service', 'id': it.id, 'name': s.name, 'minutes': s.minutes, 'price': s.price};
+    }
+    function packageItemOk(it) {
+      let p = get(/databases/$(database)/documents/packages/$(it.id)).data;
+      return p.visible == true && it.minutes is int && it.minutes > 0
+        && it == {'kind': 'package', 'id': it.id, 'name': p.name, 'minutes': it.minutes, 'price': p.price};
+    }
+    function itemOk(it) {
+      // A missing service or package makes get() fail, which refuses the request (no separate exists()).
+      return it is map && it.get('id', null) is string
+        && ((it.get('kind', null) == 'service' && serviceItemOk(it))
+            || (it.get('kind', null) == 'package' && packageItemOk(it)));
+    }
+    // Rules have no loops, so the (at most 4, C-037) items are checked and added up one by one.
+    function itemsOk(items) {
+      return items is list && items.size() >= 1 && items.size() <= 4
+        && itemOk(items[0])
+        && (items.size() < 2 || itemOk(items[1]))
+        && (items.size() < 3 || itemOk(items[2]))
+        && (items.size() < 4 || itemOk(items[3]));
+    }
+    function sumOf(items, k) {
+      return items[0][k]
+        + (items.size() > 1 ? items[1][k] : 0)
+        + (items.size() > 2 ? items[2][k] : 0)
+        + (items.size() > 3 ? items[3][k] : 0);
+    }
+    function validRequest(b) {
+      let s = parlour();
+      let r = s.get('rules', {});
+      return b.keys().size() == 10
+        && b.keys().hasOnly(['customerId', 'date', 'start', 'minutes', 'items', 'totalPrice', 'status', 'note', 'expiryHours', 'createdAt'])
+        && b.customerId == request.auth.uid
+        && b.status == 'requested'
+        && b.createdAt == request.time
+        && b.expiryHours == ruleOr(r, 'requestExpiryHours', 1, 72, 4)
+        && b.note is string && b.note.size() <= 300
+        && b.date is string && b.date.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && validTime(b.start)
+        && itemsOk(b.items)
+        // C-034: no item twice (identical items; any other difference already fails the menu check).
+        && b.items.toSet().size() == b.items.size()
+        && b.minutes == sumOf(b.items, 'minutes')
+        && b.totalPrice == sumOf(b.items, 'price')
+        && requestTimeOk(b, s, r, timestamp.date(int(b.date[0:4]), int(b.date[5:7]), int(b.date[8:10])), minutesOf(b.start));
+    }
+    // The start as a real instant (the parlour date at midnight UTC, plus the time, minus India's +05:30) must be
+    // inside the notice and window by the server's clock (C-030), and a time the picker offers (C-026).
+    function requestTimeOk(b, s, r, midnight, st) {
+      let at = midnight + duration.value(st - 330, 'm');
+      // Notice and window were validated when saved (SET-010); missing values use the defaults.
+      return at >= request.time + duration.value(r.get('minNoticeHours', 2), 'h')
+        && at <= request.time + duration.value(r.get('windowDays', 14) * 24, 'h')
+        && offeredTime(s, r, midnight.dayOfWeek(), st, st + b.minutes);
     }
 
     // ACC-007: availability is public and holds busy counts only (held: { "10:00": 1 }). No client
