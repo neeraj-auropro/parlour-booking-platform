@@ -29,3 +29,34 @@ person's Cloudflare and Firebase accounts — C-044).
 
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12-12.
+
+## Built
+- `worker/src/expire.ts`: `firestoreRest` (runQuery / commit over Firestore's REST API), `expireRequests(fs, now)`
+  (requests whose `createdAt + expiryHours` ≤ the Worker's `now` → one commit each: Expired + `expiredAt` request
+  time, guarded by the booking's `updateTime`, and its hold removed from `slots/{date}`), `serviceAccountToken`
+  (Google's JWT-bearer flow, Firestore scope only).
+- `worker/src/index.ts`: `runExpiry(env)` and the `scheduled` handler; `wrangler.toml` cron every 5 minutes. Env:
+  `FIREBASE_SERVICE_ACCOUNT` secret, or `FIRESTORE_EMULATOR_HOST` in development; otherwise "not configured".
+- Customer booking page: "Request expired", "The parlour couldn't answer in time, so the time was released.
+  Please choose another time." and **Book again**.
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | worker `test/expire.test.ts` (only the old request; exact commit: status, server time, updateTime guard, hold removed; an answer that arrived first is left alone), emulator `web-ui/tests/rules/auto-expire.test.ts` (old → Expired with expiredAt; fresh and confirmed untouched; only its hold removed, lastHold kept; second run changes nothing), screen `status.test.tsx`, e2e `web-ui/e2e/auto-expire.spec.ts` (her open page turns "Request expired" with Book again; the time is free again) | pass |
+| V-1 | worker (exactly at createdAt + expiryHours it expires, a second before it doesn't; the request's own expiry setting is used), emulator (3 h 59 min vs 4 h by the server's clock) | pass |
+
+Worker tests failed first (module missing); the emulator test was written after the module and is backed by
+mutations. **Mutations** (each failed a test): boundary `>=`, no updateTime guard, hold not removed. Cron
+wiring: not configured → nothing; emulator → admin calls to the emulator.
+
+## Verified
+| Item | Evidence |
+|---|---|
+| ui: prototype `#booking-status` | `screenshots/` "Request expired" with Book again, Android and iPhone |
+| data | no rules change (the job writes as a service account); one commit per booking with an updateTime guard |
+| process: checks | web-ui `npm run check` 274 tests, build ok, rules 94 tests; worker `npm run check` 20 tests; expiry and requests e2e 8/8 |
+
+## Deviations
+- C-044 (open, needs the person): going live needs the real Firebase project, a service-account key stored as
+  the Worker secret, and the Cloudflare account. Nothing is deployed by this story.
