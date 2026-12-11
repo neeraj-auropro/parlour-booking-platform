@@ -165,6 +165,8 @@ service cloud.firestore {
         == {'start': b.start, 'minutes': b.minutes};
     }
     // Rules cannot read a key out of a set, so the write names the booking it holds for in `lastHold`.
+    // A slot document may hold only these two fields: a story that adds another must widen this rule, or every
+    // request for that date will be refused.
     function newHoldOnly(before, after, date) {
       let added = after.get('holds', {}).diff(before.get('holds', {}));
       return after.keys().hasOnly(['holds', 'lastHold']) && after.holds is map && after.lastHold is string

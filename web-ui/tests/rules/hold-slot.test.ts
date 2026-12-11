@@ -1,5 +1,5 @@
 // BKG-004: a request holds its time. Rules only — runs inside the emulators: npm run test:rules
-import { serverTimestamp } from 'firebase/firestore'
+import { deleteField, serverTimestamp } from 'firebase/firestore'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { rulesHarness, UID, type Db, type Harness } from './harness'
 
@@ -74,7 +74,9 @@ afterAll(async () => {
 })
 
 describe('hold the slot', () => {
-  it('AC-1: a Requested booking at 16:00 makes 16:00 unavailable to everyone else', async () => {
+  // The time picker greys a held time out (availability.test.ts, e2e/hold-slot.spec.ts). The rules' part of AC-1 is that
+  // every request carries its hold and everyone can read it; refusing a second overlapping request is BKG-005.
+  it('AC-1: a Requested booking at 16:00 is written with its hold, which everyone can read and no one can remove', async () => {
     // The request and its hold are written together; afterwards everyone, signed in or not, can see the hold.
     await h.allowed('customer', async (db) => {
       await write(db, { id: 'mine', booking: booking(UID.customer), slot: { holds: { mine: hold() } } })
@@ -151,6 +153,17 @@ describe('hold the slot', () => {
       }),
     )
     await h.denied('customer', (db) => db.doc(`slots/${DAY}`).update({ 'holds.theirs': null }))
+    await h.denied('customer', (db) =>
+      db.doc(`slots/${DAY}`).update({ 'holds.theirs': deleteField(), lastHold: 'theirs' }),
+    )
+    // Rewriting the whole day (no merge) with only her own new hold would drop theirs.
+    const rewrite = fresh()
+    await h.denied('customer', async (db) => {
+      const batch = db.batch()
+      batch.set(db.doc(`bookings/${rewrite}`), booking(UID.customer))
+      batch.set(db.doc(`slots/${DAY}`), { lastHold: rewrite, holds: { [rewrite]: hold() } })
+      await batch.commit()
+    })
     await h.denied('customer', (db) => db.doc(`slots/${DAY}`).delete())
     // An existing booking cannot be given another hold.
     await h.denied('otherCustomer', (db) =>

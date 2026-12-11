@@ -92,6 +92,10 @@ describe('available slots', () => {
       '10:00',
       '10:30',
     ])
+    // A hold that starts before opening still counts where it runs into the day: 09:45 for 30 minutes fills 10:00.
+    expect(full(daySlots({ ...base, minutes: 30, held: { b1: { start: '09:45', minutes: 30 } } }))).toEqual([
+      '10:00',
+    ])
     // Broken entries are ignored rather than closing the day.
     expect(full(daySlots({ ...base, minutes: 30, held: { x: { start: 'later', minutes: 30 } } }))).toEqual([])
     // A time-range block removes those times and gives its reason; a whole-day block closes the day.

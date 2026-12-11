@@ -23,8 +23,11 @@ async function openTimes(page: Page) {
   return page.getByRole('group', { name: 'Free times' })
 }
 
+let created = ''
 test.afterEach(async () => {
   await fetch(`${DOCS}/slots/${DAY}`, { method: 'DELETE', headers: ADMIN })
+  if (created) await fetch(`${DOCS}/bookings/${created}`, { method: 'DELETE', headers: ADMIN })
+  created = ''
 })
 
 test('AC-1: a Requested booking at 16:00 makes 16:00 unavailable to everyone else', async ({
@@ -34,25 +37,28 @@ test('AC-1: a Requested booking at 16:00 makes 16:00 unavailable to everyone els
   test.slow()
   // Someone else is already looking at the same day.
   const other = await browser.newContext({ ...test.info().project.use })
-  const theirs = await other.newPage()
-  const theirTimes = await openTimes(theirs)
-  await expect(theirTimes.getByRole('button', { name: timeLabel(TIME), exact: true })).toBeEnabled()
+  const visiting = await browser.newContext({ ...test.info().project.use })
+  try {
+    const theirTimes = await openTimes(await other.newPage())
+    await expect(theirTimes.getByRole('button', { name: timeLabel(TIME), exact: true })).toBeEnabled()
 
-  // She requests 16:00.
-  const free = await openTimes(page)
-  await free.getByRole('button', { name: timeLabel(TIME), exact: true }).click()
-  await page.getByRole('link', { name: 'Continue' }).click()
-  await page.getByLabel('Name').fill('Sneha')
-  await page.getByLabel('Phone (WhatsApp)').fill('98765 43210')
-  await page.getByRole('button', { name: 'Review booking' }).click()
-  await page.getByRole('button', { name: 'Request booking' }).click()
-  await expect(page.getByRole('heading', { name: 'Waiting for the parlour to confirm' })).toBeVisible()
+    // She requests 16:00.
+    const free = await openTimes(page)
+    await free.getByRole('button', { name: timeLabel(TIME), exact: true }).click()
+    await page.getByRole('link', { name: 'Continue' }).click()
+    await page.getByLabel('Name').fill('Sneha')
+    await page.getByLabel('Phone (WhatsApp)').fill('98765 43210')
+    await page.getByRole('button', { name: 'Review booking' }).click()
+    await page.getByRole('button', { name: 'Request booking' }).click()
+    await expect(page.getByRole('heading', { name: 'Waiting for the parlour to confirm' })).toBeVisible()
+    created = new URL(page.url()).pathname.split('/').pop() ?? ''
 
-  // The other customer's screen greys 16:00 out without a refresh, and a new visitor sees it taken too.
-  await expect(theirTimes.getByRole('button', { name: `${timeLabel(TIME)} full` })).toBeDisabled()
-  const visitor = await (await browser.newContext({ ...test.info().project.use })).newPage()
-  await expect(
-    (await openTimes(visitor)).getByRole('button', { name: `${timeLabel(TIME)} full` }),
-  ).toBeDisabled()
-  await other.close()
+    // The other customer's screen greys 16:00 out without a refresh, and a new visitor sees it taken too.
+    await expect(theirTimes.getByRole('button', { name: `${timeLabel(TIME)} full` })).toBeDisabled()
+    const visitor = await openTimes(await visiting.newPage())
+    await expect(visitor.getByRole('button', { name: `${timeLabel(TIME)} full` })).toBeDisabled()
+  } finally {
+    await other.close()
+    await visiting.close()
+  }
 })

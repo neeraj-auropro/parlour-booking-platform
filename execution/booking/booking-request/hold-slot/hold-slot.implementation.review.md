@@ -1,6 +1,6 @@
 # Implementation review: BKG-004 Hold the slot while pending
 **Status**: In progress
-**Branch**: story/BKG-004-hold-slot  ·  **Issue**: #31  ·  **PR**: —
+**Branch**: story/BKG-004-hold-slot  ·  **Issue**: #31  ·  **PR**: #102
 
 ## Plan
 
@@ -74,3 +74,13 @@ as redundant. A harness note: `allowed`/`denied` do not reset data, so each refu
 ## Deviations
 - **C-040**: holds stored per booking with `lastHold` naming the newest (rules cannot read a key out of a set);
   replaces the C-035 counts. Rules cannot prove two holds don't overlap: BKG-005's transaction re-checks.
+
+## Review fixes (PR #102 review: nothing must-fix)
+- The rules test is titled for what rules enforce (every request carries its hold; everyone reads it; no one
+  removes it); refusing a second overlapping request is BKG-005. New refused cases: removing a hold with
+  `deleteField`, and rewriting the whole day without merge (which would drop others' holds).
+- Unit test: a hold starting before opening still fills the time it runs into.
+- e2e closes both extra browsers and deletes the booking it made, even on failure.
+- Rule comment: slot documents hold only `holds` and `lastHold`; a story adding a field must widen the rule.
+- Package minutes can still be inflated by someone calling Firestore directly, now visible publicly as a hold:
+  recorded in C-040 as an accepted risk with the owner-side checks (BKG-006/008) and the fix if it is ever abused.
