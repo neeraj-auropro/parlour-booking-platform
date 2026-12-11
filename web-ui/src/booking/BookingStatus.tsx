@@ -105,7 +105,11 @@ export default function BookingStatus() {
               ? 'Request declined'
               : b.status === 'cancelled'
                 ? 'Booking cancelled'
-                : 'Your booking'}
+                : b.status === 'done'
+                  ? 'Thanks for visiting!'
+                  : b.status === 'no-show'
+                    ? 'Missed appointment'
+                    : 'Your booking'}
       </h1>
       {b.status === 'requested' && (
         <p className="text-muted">
@@ -114,6 +118,30 @@ export default function BookingStatus() {
             : 'Sending your request…'}{' '}
           You don&apos;t need to do anything now.
         </p>
+      )}
+      {b.status === 'done' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-muted">We hope you loved it. A short review helps the parlour a lot.</p>
+          <Link
+            to={`/booking/${id}/review`}
+            className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
+          >
+            Leave a review
+          </Link>
+        </div>
+      )}
+      {b.status === 'no-show' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-muted">
+            The parlour marked this appointment as missed. You're welcome to book again.
+          </p>
+          <Link
+            to="/menu"
+            className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
+          >
+            Book again
+          </Link>
+        </div>
       )}
       {b.status === 'cancelled' && (
         <div className="flex flex-col gap-3">

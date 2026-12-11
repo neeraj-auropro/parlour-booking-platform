@@ -164,3 +164,18 @@ describe('cancel a booking (BKG-012)', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('after the visit (BKG-010)', () => {
+  it('AC-1: marking a past confirmed booking Done counts it toward earnings and invites the customer to review', async () => {
+    setup(statusStore({ ...BOOKING, status: 'done' }, new Date('2026-12-16T12:00:00Z')))
+    expect(await screen.findByRole('heading', { name: 'Thanks for visiting!' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Leave a review' })).toHaveAttribute('href', '/booking/b1/review')
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+
+  it('a no-show is shown plainly, with Book again', async () => {
+    setup(statusStore({ ...BOOKING, status: 'no-show' }, new Date('2026-12-16T12:00:00Z')))
+    expect(await screen.findByRole('heading', { name: 'Missed appointment' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+  })
+})

@@ -45,6 +45,16 @@ service cloud.firestore {
         && d.guest == (request.auth.token.firebase.sign_in_provider == 'anonymous')
         && d.updatedAt == request.time;
     }
+    // The count itself (+1) is checked by the booking's own rule (closing). Owner-only: that it is this customer's
+    // booking is left to her app, which always pairs them (C-043, accepted like freeing holds).
+    function noShowCounted(uid, before, after) {
+      let id = after.get('lastNoShow', '');
+      return after.diff(before).affectedKeys().hasOnly(['noShows', 'lastNoShow'])
+        && id is string
+        // The named booking turns No-show in this very write (so the count can't be rewritten on its own).
+        && get(/databases/$(database)/documents/bookings/$(id)).data.status == 'confirmed'
+        && getAfter(/databases/$(database)/documents/bookings/$(id)).data.status == 'no-show';
+    }
     match /customers/{uid} {
       allow get: if isSelf(uid) || isOwner();
       allow list: if isOwner();
@@ -53,7 +63,10 @@ service cloud.firestore {
         && validDetails(request.resource.data);
       allow update: if isSelf(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'guest', 'updatedAt'])
-        && validDetails(request.resource.data);
+        && validDetails(request.resource.data)
+        // BKG-010: the owner adds exactly one no-show, naming (in lastNoShow) her booking marked No-show in the
+        // same write.
+        || isOwner() && noShowCounted(uid, resource.data, request.resource.data);
       allow delete: if false;
     }
 
@@ -72,11 +85,27 @@ service cloud.firestore {
       // only the status and the time of confirming change (C-031, C-037).
       // BKG-008: or declines it with a short reason the customer reads.
       allow update: if isOwner()
-        && (confirming(resource.data, request.resource.data) || declining(resource.data, request.resource.data))
+        && (confirming(resource.data, request.resource.data) || declining(resource.data, request.resource.data)
+            // BKG-010: after its start time, Done or No-show.
+            || closing(resource.data, request.resource.data, id))
         // BKG-012: or she cancels her own booking (C-042: a request any time before it starts; a confirmed
         // booking only until the cut-off, by the server's clock).
         || signedIn() && cancelling(resource.data, request.resource.data);
       allow delete: if false;
+    }
+    function startOf(b) {
+      return timestamp.date(int(b.date[0:4]), int(b.date[5:7]), int(b.date[8:10]))
+        + duration.value(minutesOf(b.start) - 330, 'm');
+    }
+    // A no-show must add exactly one to her count in the same write (checked on customers/{uid}).
+    function closing(before, after, id) {
+      return before.status == 'confirmed' && request.time >= startOf(before)
+        && ((after.status == 'done' && after.diff(before).affectedKeys().hasOnly(['status', 'doneAt'])
+             && after.doneAt == request.time)
+          || (after.status == 'no-show' && after.diff(before).affectedKeys().hasOnly(['status', 'noShowAt'])
+             && after.noShowAt == request.time
+             && getAfter(/databases/$(database)/documents/customers/$(before.customerId)).data.get('noShows', 0)
+                == get(/databases/$(database)/documents/customers/$(before.customerId)).data.get('noShows', 0) + 1));
     }
     function cancelling(before, after) {
       let start = timestamp.date(int(before.date[0:4]), int(before.date[5:7]), int(before.date[8:10]))

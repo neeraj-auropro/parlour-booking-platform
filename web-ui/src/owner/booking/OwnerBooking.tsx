@@ -1,0 +1,168 @@
+import { useContext, useEffect, useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { timeLabel } from '../../booking/availability'
+import { shortDate } from '../../booking/blocks'
+import { ItemList } from '../../booking/ItemList'
+import { formatMinutes } from '../../booking/packages'
+import { formatPhone } from '../../booking/phone'
+import { rupees } from '../../booking/selection'
+import { Button, ErrorState, Skeleton } from '../../ui'
+import { firebaseOwnerBookingStore } from './firebaseOwnerBookingStore'
+import { OwnerBookingStoreContext, type OwnerBookingData } from './ownerBookingStore'
+
+const STATUS: Record<string, string> = {
+  requested: 'Requested',
+  confirmed: 'Confirmed',
+  declined: 'Declined',
+  cancelled: 'Cancelled',
+  done: 'Done',
+  'no-show': 'No-show',
+}
+
+/**
+ * Prototype `#owner-booking` (BKG-010): one booking — who, when, what, a WhatsApp link — and, once its start time
+ * has passed, Mark done (counts toward earnings) or No-show (recorded against the customer). Today (ADM-001)
+ * opens it (C-043).
+ */
+export function OwnerBooking() {
+  const { id = '' } = useParams()
+  const injected = useContext(OwnerBookingStoreContext)
+  const store = useMemo(() => injected ?? firebaseOwnerBookingStore(), [injected])
+  const [data, setData] = useState<{ id: string; d: OwnerBookingData | null } | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [saveFailed, setSaveFailed] = useState(false)
+  // Refused by the server: not past the start by its clock yet, or the booking changed meanwhile.
+  const [refusedNow, setRefusedNow] = useState(false)
+  const [, setTick] = useState(0)
+
+  useEffect(
+    () =>
+      store.watch(
+        id,
+        (d) => {
+          setData({ id, d })
+        },
+        () => {
+          setFailed(true)
+        },
+      ),
+    [store, id, attempt],
+  )
+  // Re-check every minute, so the buttons appear once the start time passes on an open screen.
+  useEffect(() => {
+    const t = setInterval(() => {
+      setTick((n) => n + 1)
+    }, 60_000)
+    return () => {
+      clearInterval(t)
+    }
+  }, [])
+
+  async function mark(done: boolean, customerId: string) {
+    setBusy(true)
+    setSaveFailed(false)
+    try {
+      if (done) await store.markDone(id)
+      else await store.markNoShow(id, customerId)
+      setMessage(done ? 'Marked done.' : 'Marked as a no-show.')
+    } catch (e) {
+      setSaveFailed(true)
+      setRefusedNow((e as { code?: unknown }).code === 'permission-denied')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const back = (
+    <Link to="/owner" className="text-primary underline">
+      Back to Today
+    </Link>
+  )
+  if (failed)
+    return (
+      <div data-area="owner-area" className="flex flex-col gap-4">
+        <ErrorState
+          message="Couldn't load this booking. Check your connection."
+          onRetry={() => {
+            setFailed(false)
+            setAttempt((n) => n + 1)
+          }}
+        />
+      </div>
+    )
+  if (data?.id !== id) return <Skeleton label="Loading the booking" />
+  if (!data.d)
+    return (
+      <div data-area="owner-area" className="flex flex-col gap-4">
+        <h1 className="font-heading text-display">Booking not found</h1>
+        {back}
+      </div>
+    )
+  const { booking: b, customer } = data.d
+  const start = new Date(`${b.date}T${b.start}:00+05:30`)
+  const started = store.now() >= start
+  const digits = customer.phone.replace(/\D/g, '')
+
+  return (
+    <div data-area="owner-area" className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-heading text-display">{customer.name}</h1>
+        <span className="rounded-round bg-surface-2 px-3 py-1 text-small font-semibold">
+          {STATUS[b.status] ?? b.status}
+        </span>
+      </div>
+      {message && (
+        <p role="status" className="rounded-control bg-success-soft p-3 text-success">
+          {message}
+        </p>
+      )}
+      <section
+        aria-label="Booking"
+        className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4"
+      >
+        <p className="font-semibold">
+          {shortDate(b.date)} · {timeLabel(b.start)} · {formatMinutes(b.minutes)}
+        </p>
+        <ItemList items={b.items} />
+        <p className="flex justify-between gap-3 border-t border-line pt-3 font-semibold">
+          <span>Total</span>
+          <span>{rupees(b.totalPrice)}</span>
+        </p>
+        {b.note && <p className="text-muted">Note: {b.note}</p>}
+        {digits && (
+          <a
+            href={`https://wa.me/${digits.length === 10 ? `91${digits}` : digits}`}
+            aria-label={`WhatsApp ${customer.name}`}
+            className="inline-flex min-h-tap items-center justify-center rounded-round border border-line px-5 font-semibold"
+          >
+            WhatsApp {formatPhone(customer.phone)}
+          </a>
+        )}
+      </section>
+      {saveFailed && (
+        <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
+          {refusedNow
+            ? "This booking can't be marked yet, or it has just changed. Try again in a minute."
+            : "Couldn't save. Check your connection and try again."}
+        </p>
+      )}
+      {b.status === 'confirmed' &&
+        (started ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="success" loading={busy} onClick={() => void mark(true, b.customerId)}>
+              Mark done
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => void mark(false, b.customerId)}>
+              No-show
+            </Button>
+          </div>
+        ) : (
+          <p className="text-muted">You can mark it from {timeLabel(b.start)}.</p>
+        ))}
+      {back}
+    </div>
+  )
+}

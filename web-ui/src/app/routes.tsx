@@ -17,7 +17,8 @@ const ownerPage =
       | 'OwnerHours'
       | 'OwnerBlocks'
       | 'OwnerPackages'
-      | 'OwnerRules',
+      | 'OwnerRules'
+      | 'OwnerBooking',
   ) =>
   async () => {
     const pages = await import('../owner/pages')
@@ -54,6 +55,8 @@ export const routes: RouteObject[] = [
         path: 'booking/:id',
         lazy: async () => ({ Component: (await import('../booking/BookingStatus')).default }),
       },
+      // The review form is CX-012 (C-043): the invitation already links here.
+      { path: 'booking/:id/review', element: <Placeholder title="Leave a review" story="CX-012" /> },
       { path: '*', element: <NotFound /> },
     ],
   },
@@ -67,6 +70,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, lazy: ownerPage('OwnerToday') },
       { path: 'requests', lazy: ownerPage('OwnerRequests') },
+      { path: 'booking/:id', lazy: ownerPage('OwnerBooking') },
       { path: 'calendar', lazy: ownerPage('OwnerCalendar') },
       { path: 'settings', lazy: ownerPage('OwnerSettings') },
       { path: 'settings/categories', lazy: ownerPage('OwnerCategories') },
