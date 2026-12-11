@@ -415,9 +415,13 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     const shot = (name: string) =>
       page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
-    const day = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString('en-CA', {
-      timeZone: 'Asia/Kolkata',
-    })
+    // 3 or 4 days ahead, never a Tuesday (the seeded weekly day off).
+    const day =
+      [3, 4]
+        .map((n) =>
+          new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+        )
+        .find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 2) ?? ''
     await page.goto('/book/confirm')
     await expect(page.getByRole('link', { name: 'Choose services' })).toBeVisible()
     await shot('1-nothing-picked')

@@ -6,7 +6,11 @@ import { shortDate } from '../src/booking/blocks'
 import { parlourDate } from '../src/booking/slots'
 import { ADMIN, DOCS } from './support'
 
-const DAY = parlourDate(new Date(Date.now() + 3 * 86_400_000))
+// 3 or 4 days ahead, never a Tuesday (the seeded weekly day off), whatever time the test runs.
+const DAY =
+  [3, 4]
+    .map((n) => parlourDate(new Date(Date.now() + n * 86_400_000)))
+    .find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 2) ?? ''
 
 interface Value {
   stringValue?: string
