@@ -75,7 +75,6 @@ Defects that pass casual review. Each needs its own test.
 | [SET-006](../../../parlour-setup/opening-hours/weekly-hours/weekly-hours.story.md) | Set weekly opening hours | Cross-module | S2 |
 | [SET-007](../../../parlour-setup/opening-hours/daily-breaks/daily-breaks.story.md) | Set breaks | Cross-module | S2 |
 | [SET-008](../../../parlour-setup/opening-hours/block-dates/block-dates.story.md) | Block holidays and busy days | Cross-module | S2 |
-| [SET-009](../../../parlour-setup/booking-rules/set-capacity/set-capacity.story.md) | Set how many customers per slot | Cross-module | S2 |
 | [SET-010](../../../parlour-setup/booking-rules/set-booking-window/set-booking-window.story.md) | Set the booking window and slot step | Cross-module | S2 |
 
 **Module prerequisites (fully merged):** `accounts-access`, `parlour-setup`

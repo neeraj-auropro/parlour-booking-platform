@@ -13,4 +13,4 @@ Everything the owner configures: services, prices, timings and booking rules.
 |---|---|:--:|
 | [Service Catalogue](service-catalogue/service-catalogue.frd.md) | The services the parlour offers, with price and duration. | 5 |
 | [Opening Hours](opening-hours/opening-hours.frd.md) | When the parlour takes bookings. | 3 |
-| [Booking Rules](booking-rules/booking-rules.frd.md) | The owner's settings that control how booking behaves. | 3 |
+| [Booking Rules](booking-rules/booking-rules.frd.md) | The owner's settings that control how booking behaves. | 2 |

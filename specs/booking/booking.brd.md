@@ -15,3 +15,4 @@ The request → confirm journey, with real slot availability and no double booki
 | [Booking Request](booking-request/booking-request.frd.md) | Creates the request and holds the slot while the owner decides. | 3 |
 | [Owner Decision](owner-decision/owner-decision.frd.md) | The owner confirms, declines or proposes another time. | 6 |
 | [Customer Changes](customer-changes/customer-changes.frd.md) | Cancellations and reschedules within the owner's rules. | 2 |
+| [Slot Capacity](slot-capacity/slot-capacity.frd.md) | How many customers the parlour can serve at the same time. | 1 |

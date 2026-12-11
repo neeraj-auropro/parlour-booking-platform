@@ -32,7 +32,6 @@ Slots aren't held forever and late cancellations are controlled. Without this st
 
 **Out of scope** — anything §4 does not require. Related work lives in its own stories:
 
-- SET-009 Set how many customers per slot — separate story
 - SET-010 Set the booking window and slot step — separate story
 
 If the work seems to need something outside this scope, **stop** and raise a clarification

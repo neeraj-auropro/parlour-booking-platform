@@ -74,6 +74,7 @@ Defects that pass casual review. Each needs its own test.
 | [BKG-005](../../../booking/booking-request/prevent-double-booking/prevent-double-booking.story.md) | Prevent double bookings | S3 |
 | [BKG-006](../../../booking/owner-decision/pending-requests/pending-requests.story.md) | See pending requests | S3 |
 | [BKG-011](../../../booking/owner-decision/auto-expire/auto-expire.story.md) | Expire unanswered requests | S3 |
+| [BKG-014](../../../booking/slot-capacity/set-capacity/set-capacity.story.md) | Set how many customers per slot | S3 |
 
 Check readiness: `make check-deps TIER=S3` — must show `READY` for `BKG-004`.
 

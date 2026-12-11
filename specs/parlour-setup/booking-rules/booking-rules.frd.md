@@ -11,7 +11,6 @@ The owner's settings that control how booking behaves.
 
 | Key | Story | Priority | Depends on |
 |---|---|:--:|---|
-| SET-009 | [Set how many customers per slot](set-capacity/set-capacity.story.md) | P1 | ACC-006 |
 | SET-010 | [Set the booking window and slot step](set-booking-window/set-booking-window.story.md) | P2 | ACC-006 |
 | SET-011 | [Set request expiry and cancellation cutoff](set-request-rules/set-request-rules.story.md) | P1 | ACC-006 |
 
