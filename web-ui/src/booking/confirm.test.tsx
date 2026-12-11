@@ -133,7 +133,9 @@ describe('review & request', () => {
     expect(await screen.findByRole('heading', { name: 'Review & request' })).toBeInTheDocument()
     expect(await screen.findByText('Wed 16 Dec · 11:00 AM')).toBeInTheDocument()
     expect(screen.getByText('Fruit facial')).toBeInTheDocument()
-    expect(screen.getByText('₹860 · 1 hr 15 min')).toBeInTheDocument()
+    expect(screen.getByText('Total (pay at the parlour)')).toBeInTheDocument()
+    expect(screen.getByText('₹860')).toBeInTheDocument()
+    expect(screen.getByText('1 hr 15 min')).toBeInTheDocument()
     expect(await screen.findByText(/Sneha/)).toBeInTheDocument()
     expect(screen.getByText(/The parlour answers within 4 hours/)).toBeInTheDocument()
     expect(await axeViolations(document.body, { page: true })).toEqual([])
@@ -229,6 +231,25 @@ describe('review & request', () => {
     writeSelection({ services: [], packages: [] })
     setup()
     expect(await screen.findByRole('link', { name: 'Choose services' })).toHaveAttribute('href', '/menu')
+    expect(screen.getByText(/Nothing picked yet/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Request booking' })).not.toBeInTheDocument()
+  })
+  it('no time chosen sends her to pick one', async () => {
+    writeSlot(null)
+    setup()
+    expect(await screen.findByRole('link', { name: 'Pick a time' })).toHaveAttribute('href', '/book/slots')
+  })
+
+  it('no saved details sends her to Your details', async () => {
+    customers.loadDetails = () => Promise.resolve(null)
+    try {
+      setup()
+      expect(await screen.findByRole('link', { name: 'Add your details' })).toHaveAttribute(
+        'href',
+        '/book/details',
+      )
+    } finally {
+      customers.loadDetails = () => Promise.resolve({ name: 'Sneha', phone: '9876543210', guest: true })
+    }
   })
 })

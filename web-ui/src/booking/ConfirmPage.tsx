@@ -13,17 +13,23 @@ import { firebaseSlotStore } from './firebaseSlotStore'
 import { ItemList } from './ItemList'
 import { formatPhone } from './phone'
 import { rulesForCustomers } from './requestRules'
-import { readSelection, selectionTotals, writeSelection } from './selection'
+import { formatMinutes } from './packages'
+import { readSelection, rupees, selectionTotals, writeSelection } from './selection'
 import { readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
 
+const CARD = 'flex flex-col gap-2 rounded-card border border-line bg-surface p-4'
+const EYEBROW = 'text-small font-semibold text-muted uppercase'
 const LINK =
   'inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink'
 
-function Back({ to, children }: { to: string; children: string }) {
+function Back({ to, children, why }: { to: string; children: string; why: string }) {
   return (
-    <Link to={to} className={LINK}>
-      {children}
-    </Link>
+    <>
+      <p className="text-muted">{why}</p>
+      <Link to={to} className={LINK}>
+        {children}
+      </Link>
+    </>
   )
 }
 
@@ -111,9 +117,24 @@ export default function ConfirmPage() {
     )
   else if (!data || !totals || user === undefined || (uid && !mine))
     body = <Skeleton label="Loading your booking" />
-  else if (!totals.items.length) body = <Back to="/menu">Choose services</Back>
-  else if (!slot) body = <Back to="/book/slots">Pick a time</Back>
-  else if (!uid || !mine || 'missing' in mine) body = <Back to="/book/details">Add your details</Back>
+  else if (!totals.items.length)
+    body = (
+      <Back to="/menu" why="Nothing picked yet. Choose at least one service first.">
+        Choose services
+      </Back>
+    )
+  else if (!slot)
+    body = (
+      <Back to="/book/slots" why="Pick a time for your visit first.">
+        Pick a time
+      </Back>
+    )
+  else if (!uid || !mine || 'missing' in mine)
+    body = (
+      <Back to="/book/details" why="Add your name and number first, so the parlour can reach you.">
+        Add your details
+      </Back>
+    )
   else if (held?.date !== slot.date) body = <Skeleton label="Checking your time" />
   else {
     const day = daySlots({
@@ -132,7 +153,9 @@ export default function ConfirmPage() {
           <p role="status" className="rounded-control bg-danger-soft p-3 text-danger">
             {when} is no longer available. Please pick another time.
           </p>
-          <Back to="/book/slots">Pick another time</Back>
+          <Link to="/book/slots" className={LINK}>
+            Pick another time
+          </Link>
         </>
       )
     else {
@@ -162,18 +185,27 @@ export default function ConfirmPage() {
       }
       body = (
         <>
-          <section
-            aria-label="Your booking"
-            className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4"
-          >
+          <section aria-labelledby="when" className={CARD}>
+            <h2 id="when" className={EYEBROW}>
+              When
+            </h2>
             <p className="font-semibold">{when}</p>
-            <ItemList items={totals.items} />
-            <p className="font-semibold">{totals.label}</p>
+            <p className="text-small text-muted">{formatMinutes(totals.minutes)}</p>
           </section>
-          <section
-            aria-label="Your details"
-            className="flex flex-col gap-1 rounded-card border border-line bg-surface p-4"
-          >
+          <section aria-labelledby="services" className={CARD}>
+            <h2 id="services" className={EYEBROW}>
+              Services
+            </h2>
+            <ItemList items={totals.items} />
+            <p className="flex justify-between gap-3 border-t border-line pt-3 font-semibold">
+              <span>Total (pay at the parlour)</span>
+              <span>{rupees(totals.price)}</span>
+            </p>
+          </section>
+          <section aria-labelledby="you" className={CARD}>
+            <h2 id="you" className={EYEBROW}>
+              Your details
+            </h2>
             <p>
               {mine.name} · {formatPhone(mine.phone)}
             </p>
@@ -182,7 +214,10 @@ export default function ConfirmPage() {
               Change details
             </Link>
           </section>
-          <ul className="list-disc pl-5 text-muted">
+          <p className="rounded-control bg-info-soft p-3 text-info">
+            This is a <b>request</b>. Nothing is booked until the parlour confirms.
+          </p>
+          <ul className="list-disc pl-5 text-small text-muted">
             {rulesForCustomers(data.settings.rules).map((r) => (
               <li key={r}>{r}</li>
             ))}
@@ -195,7 +230,6 @@ export default function ConfirmPage() {
           <Button block loading={busy} onClick={() => void request()}>
             Request booking
           </Button>
-          <p className="text-muted">Nothing to pay now. The parlour confirms your time first.</p>
         </>
       )
     }
