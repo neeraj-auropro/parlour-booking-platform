@@ -1,5 +1,7 @@
 import {
   collection,
+  deleteField,
+  FieldPath,
   doc,
   getDoc,
   getDocs,
@@ -86,6 +88,22 @@ export function firebaseRequestStore(): RequestStore {
           return { kind: 'expired' as const, at: expiresAt(r, new Date()) }
         throw e
       }
+    },
+    // BKG-008: one transaction re-reads the booking, declines it and removes its hold, so the time is free at once.
+    async decline(r, reason) {
+      const ref = doc(db, 'bookings', r.id)
+      const slotRef = doc(db, 'slots', r.date)
+      return runTransaction(db, async (tx) => {
+        const [booking, slot] = [await tx.get(ref), await tx.get(slotRef)]
+        const status = str(booking.get('status'))
+        if (status === 'cancelled') return { kind: 'cancelled' as const }
+        if (status !== 'requested') return { kind: 'answered' as const }
+        tx.update(ref, { status: 'declined', declinedAt: serverTimestamp(), declineReason: reason })
+        const holds: unknown = slot.get('holds')
+        if (holds && typeof holds === 'object' && r.id in holds)
+          tx.update(slotRef, new FieldPath('holds', r.id), deleteField())
+        return null
+      })
     },
     watch(cb, onError) {
       let raw: Raw[] | undefined

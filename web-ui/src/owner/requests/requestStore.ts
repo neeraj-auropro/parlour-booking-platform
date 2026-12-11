@@ -33,6 +33,8 @@ export interface RequestStore {
    * changes). Rejects if the server cannot be reached.
    */
   confirm: (r: PendingRequest) => Promise<Problem | null>
+  /** BKG-008: declines a still-waiting request with the reason she gave and frees its time; else the problem. */
+  decline: (r: PendingRequest, reason: string) => Promise<Problem | null>
 }
 
 export const RequestStoreContext = createContext<RequestStore | null>(null)

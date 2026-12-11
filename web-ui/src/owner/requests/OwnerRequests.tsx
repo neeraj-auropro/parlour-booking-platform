@@ -5,6 +5,7 @@ import { formatMinutes } from '../../booking/packages'
 import { rupees } from '../../booking/selection'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
 import { problemText } from './confirm'
+import { DeclineDialog } from './DeclineDialog'
 import { firebaseRequestStore } from './firebaseRequestStore'
 import {
   expiresAt,
@@ -37,19 +38,26 @@ export function OwnerRequests() {
   const [refused, setRefused] = useState<Partial<Record<string, { text: string; at: number }>>>({})
   const [toast, setToast] = useState('')
 
-  async function confirm(r: PendingRequest) {
+  const [declining, setDeclining] = useState<PendingRequest | null>(null)
+
+  /** Confirm (BKG-007) or decline (BKG-008): busy per card, a reason on the card if it is refused. */
+  async function answer(r: PendingRequest, decline?: string) {
     setBusy((b) => new Set(b).add(r.id))
     setToast('')
     setRefused((m) => ({ ...m, [r.id]: undefined }))
+    const verb = decline === undefined ? 'confirm' : 'decline'
     try {
-      const problem = await store.confirm(r)
+      const problem = decline === undefined ? await store.confirm(r) : await store.decline(r, decline)
       if (problem)
         setRefused((m) => ({ ...m, [r.id]: { text: problemText(problem, r), at: store.now().getTime() } }))
-      else setToast(`Confirmed: ${r.customerName}, ${shortDate(r.date)} · ${timeLabel(r.start)}`)
+      else
+        setToast(
+          `${decline === undefined ? 'Confirmed' : 'Declined'}: ${r.customerName}, ${shortDate(r.date)} · ${timeLabel(r.start)}`,
+        )
     } catch {
       setRefused((m) => ({
         ...m,
-        [r.id]: { text: "Couldn't confirm. Check your connection and try again.", at: store.now().getTime() },
+        [r.id]: { text: `Couldn't ${verb}. Check your connection and try again.`, at: store.now().getTime() },
       }))
     } finally {
       setBusy((b) => {
@@ -57,6 +65,8 @@ export function OwnerRequests() {
         next.delete(r.id)
         return next
       })
+      // Close only this card's dialog (she may have opened another meanwhile).
+      if (decline !== undefined) setDeclining((d) => (d?.id === r.id ? null : d))
     }
   }
 
@@ -155,19 +165,42 @@ export function OwnerRequests() {
                       {reason}
                     </p>
                   )}
-                  <Button
-                    block
-                    loading={busy.has(r.id)}
-                    aria-label={`Confirm ${r.customerName}, ${shortDate(r.date)} ${timeLabel(r.start)}`}
-                    onClick={() => void confirm(r)}
-                  >
-                    Confirm
-                  </Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="success"
+                      loading={busy.has(r.id)}
+                      aria-label={`Confirm ${r.customerName}, ${shortDate(r.date)} ${timeLabel(r.start)}`}
+                      onClick={() => void answer(r)}
+                    >
+                      Confirm
+                    </Button>
+                    <Button
+                      variant="danger"
+                      disabled={busy.has(r.id)}
+                      aria-label={`Decline ${r.customerName}, ${shortDate(r.date)} ${timeLabel(r.start)}`}
+                      onClick={() => {
+                        setDeclining(r)
+                      }}
+                    >
+                      Decline
+                    </Button>
+                  </div>
                 </article>
               </li>
             )
           })}
         </ul>
+      )}
+      {declining && (
+        <DeclineDialog
+          customerName={declining.customerName}
+          busy={busy.has(declining.id)}
+          onDecline={(reason) => void answer(declining, reason)}
+          onClose={() => {
+            // While the decline is being sent it can't be called off: the dialog stays until it is done.
+            if (!busy.has(declining.id)) setDeclining(null)
+          }}
+        />
       )}
     </div>
   )
