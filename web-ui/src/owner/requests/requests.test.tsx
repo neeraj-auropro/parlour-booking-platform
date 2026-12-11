@@ -1,0 +1,181 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '../../app/routes'
+import { AuthBackendContext } from '../../auth/backend'
+import type { MenuData } from '../../booking/selection'
+import { axeViolations } from '../../test/axe'
+import { signedInOwner } from '../../test/fakeAuth'
+import { RequestStoreContext, type PendingRequest, type RequestData, type RequestStore } from './requestStore'
+
+const MENU: MenuData = {
+  categories: [{ id: 'face', name: 'Facial', order: 1 }],
+  services: [
+    {
+      id: 'facial',
+      categoryId: 'face',
+      name: 'Fruit facial',
+      minutes: 60,
+      price: 900,
+      order: 1,
+      visible: true,
+    },
+    {
+      id: 'brow',
+      categoryId: 'face',
+      name: 'Eyebrow threading',
+      minutes: 15,
+      price: 60,
+      order: 2,
+      visible: true,
+    },
+  ],
+  packages: [],
+}
+// "Now" is Saturday 12 Dec 2026, 10:00 in India.
+const NOW = new Date('2026-12-12T04:30:00Z')
+const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000)
+
+const request = (id: string, over: Partial<PendingRequest> = {}): PendingRequest => ({
+  id,
+  customerName: 'Sneha',
+  date: '2026-12-16',
+  start: '16:00',
+  minutes: 75,
+  items: [
+    { kind: 'service', id: 'facial', name: 'Fruit facial', minutes: 60, price: 900 },
+    { kind: 'service', id: 'brow', name: 'Eyebrow threading', minutes: 15, price: 60 },
+  ],
+  totalPrice: 960,
+  createdAt: ago(30),
+  expiryHours: 4,
+  ...over,
+})
+
+function memoryStore(initial: PendingRequest[]) {
+  let listener: ((d: RequestData) => void) | undefined
+  const store: RequestStore & { push: (r: PendingRequest[]) => void; at: Date } = {
+    at: NOW,
+    now: () => store.at,
+    watch: vi.fn((cb: (d: RequestData) => void) => {
+      listener = cb
+      cb({ requests: initial, menu: MENU })
+      return () => {
+        listener = undefined
+      }
+    }),
+    push: (requests) => {
+      listener?.({ requests, menu: MENU })
+    },
+  }
+  return store
+}
+
+function setup(store: RequestStore) {
+  const router = createMemoryRouter(routes, { initialEntries: ['/owner/requests'] })
+  render(
+    <AuthBackendContext.Provider value={signedInOwner()}>
+      <RequestStoreContext.Provider value={store}>
+        <RouterProvider router={router} />
+      </RequestStoreContext.Provider>
+    </AuthBackendContext.Provider>,
+  )
+}
+
+const cards = () => screen.getAllByRole('article')
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('pending requests', () => {
+  it("AC-1: each request shows the customer's name, services, date, time and how long until it expires, oldest first", async () => {
+    setup(
+      memoryStore([
+        request('new', { customerName: 'Priya', createdAt: ago(5), start: '11:00' }),
+        request('old', { customerName: 'Sneha', createdAt: ago(100) }),
+      ]),
+    )
+    expect(await screen.findByRole('heading', { name: 'Requests' })).toBeInTheDocument()
+    const [first, second] = await screen.findAllByRole('article')
+    expect(within(first).getByText('Sneha')).toBeInTheDocument()
+    expect(within(first).getByText('Wed 16 Dec · 4:00 PM · 1 hr 15 min')).toBeInTheDocument()
+    expect(within(first).getByText('Fruit facial, Eyebrow threading · ₹960')).toBeInTheDocument()
+    // 4 hours from 08:20 → 12:20; it is 10:00, so 2 hr 20 min are left.
+    expect(within(first).getByText('Auto-declines in 2 hr 20 min if not answered')).toBeInTheDocument()
+    expect(within(second).getByText('Priya')).toBeInTheDocument()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+  })
+
+  it('AC-2: a new request appears in the list without a refresh', async () => {
+    const store = memoryStore([request('a')])
+    setup(store)
+    expect(await screen.findByText('Sneha')).toBeInTheDocument()
+    act(() => {
+      store.push([request('a'), request('b', { customerName: 'Meena', createdAt: ago(1) })])
+    })
+    expect(await screen.findByText('Meena')).toBeInTheDocument()
+    expect(cards()).toHaveLength(2)
+  })
+
+  it('V-1: requests that have expired or been cancelled leave the list within one minute', async () => {
+    // One request expires 30 seconds from now; another is cancelled (it leaves the query).
+    const store = memoryStore([
+      request('soon', { customerName: 'Asha', createdAt: new Date(NOW.getTime() - 4 * 3_600_000 + 30_000) }),
+      request('stays', { customerName: 'Ritu' }),
+      request('cancelled', { customerName: 'Kavya' }),
+    ])
+    setup(store)
+    expect(await screen.findByText('Asha')).toBeInTheDocument()
+    act(() => {
+      store.push([
+        request('soon', {
+          customerName: 'Asha',
+          createdAt: new Date(NOW.getTime() - 4 * 3_600_000 + 30_000),
+        }),
+        request('stays', { customerName: 'Ritu' }),
+      ])
+    })
+    expect(screen.queryByText('Kavya')).not.toBeInTheDocument()
+    // A minute later, on the same open screen, the expired one has gone too.
+    store.at = new Date(NOW.getTime() + 60_000)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000)
+    })
+    await waitFor(() => {
+      expect(screen.queryByText('Asha')).not.toBeInTheDocument()
+    })
+    expect(screen.getByText('Ritu')).toBeInTheDocument()
+  })
+
+  it('a request whose length no longer matches the menu is flagged (C-039)', async () => {
+    setup(memoryStore([request('odd', { minutes: 600 })]))
+    expect(await screen.findByText('Length differs from the menu (now 1 hr 15 min)')).toBeInTheDocument()
+  })
+
+  it('no requests: all caught up', async () => {
+    setup(memoryStore([]))
+    expect(await screen.findByText('All caught up')).toBeInTheDocument()
+  })
+
+  it('a failed load can be retried', async () => {
+    let fail = true
+    const store = memoryStore([request('a')])
+    const real = store.watch
+    store.watch = vi.fn((cb: (d: RequestData) => void, onError: () => void) => {
+      if (fail) {
+        fail = false
+        onError()
+        return () => undefined
+      }
+      return real(cb, onError)
+    })
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Sneha')).toBeInTheDocument()
+  })
+})
