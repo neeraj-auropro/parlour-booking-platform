@@ -14,7 +14,7 @@ import { ItemList } from './ItemList'
 import { formatPhone } from './phone'
 import { rulesForCustomers } from './requestRules'
 import { formatMinutes } from './packages'
-import { readSelection, rupees, selectionTotals, writeSelection } from './selection'
+import { FULL_NOTE, MAX_ITEMS, readSelection, rupees, selectionTotals, writeSelection } from './selection'
 import { readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
 
 const CARD = 'flex flex-col gap-2 rounded-card border border-line bg-surface p-4'
@@ -33,7 +33,10 @@ function Back({ to, children, why }: { to: string; children: string; why: string
   )
 }
 
-type Details = { uid: string; name: string; phone: string } | { uid: string; missing: true }
+type Details =
+  | { uid: string; name: string; phone: string }
+  | { uid: string; missing: true }
+  | { uid: string; failed: true }
 
 /**
  * Prototype `#book-confirm` (BKG-003): the chosen services, day and time, her details and the parlour's rules,
@@ -61,25 +64,38 @@ export default function ConfirmPage() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<'offline' | 'changed' | null>(null)
+  const [, setTick] = useState(0)
   const [slot] = useState(readSlot)
+
+  // Re-check every minute, so a time that enters the notice period stops being offered on an open screen.
+  useEffect(() => {
+    const id = setInterval(() => {
+      setTick((n) => n + 1)
+    }, 60_000)
+    return () => {
+      clearInterval(id)
+    }
+  }, [])
 
   useEffect(() => auth.watch(setUser), [auth])
   const uid = user?.uid ?? null
   useEffect(() => {
     if (!uid) return
     let live = true
-    void customers
-      .loadDetails(uid)
-      .catch(() => null)
-      .then((d) => {
+    void customers.loadDetails(uid).then(
+      (d) => {
         if (live)
           setDetails(d?.name && d.phone ? { uid, name: d.name, phone: d.phone } : { uid, missing: true })
-      })
+      },
+      () => {
+        if (live) setDetails({ uid, failed: true })
+      },
+    )
     return () => {
       live = false
     }
-  }, [customers, uid])
+  }, [customers, uid, attempt])
   useEffect(
     () =>
       slots.watch(setData, () => {
@@ -105,12 +121,13 @@ export default function ConfirmPage() {
   const mine = details?.uid === uid ? details : null
 
   let body: ReactNode
-  if (loadFailed)
+  if (loadFailed || (mine && 'failed' in mine))
     body = (
       <ErrorState
         message="Couldn't load your booking. Check your connection."
         onRetry={() => {
           setLoadFailed(false)
+          setDetails(null)
           setAttempt((n) => n + 1)
         }}
       />
@@ -121,6 +138,12 @@ export default function ConfirmPage() {
     body = (
       <Back to="/menu" why="Nothing picked yet. Choose at least one service first.">
         Choose services
+      </Back>
+    )
+  else if (totals.items.length > MAX_ITEMS)
+    body = (
+      <Back to="/menu" why={FULL_NOTE}>
+        Change services
       </Back>
     )
   else if (!slot)
@@ -137,15 +160,16 @@ export default function ConfirmPage() {
     )
   else if (held?.date !== slot.date) body = <Skeleton label="Checking your time" />
   else {
-    const day = daySlots({
-      date: slot.date,
-      now: slots.now(),
-      settings: data.settings,
-      blocks: data.blocks,
-      held: held.held,
-      minutes: totals.minutes,
-    })
-    const free = day.times.some((t) => t.time === slot.time && !t.full)
+    const isFree = (now: Date) =>
+      daySlots({
+        date: slot.date,
+        now,
+        settings: data.settings,
+        blocks: data.blocks,
+        held: held.held,
+        minutes: totals.minutes,
+      }).times.some((t) => t.time === slot.time && !t.full)
+    const free = isFree(slots.now())
     const when = `${shortDate(slot.date)} · ${timeLabel(slot.time)}`
     if (!free)
       body = (
@@ -159,9 +183,20 @@ export default function ConfirmPage() {
         </>
       )
     else {
+      const done = (id: string) => {
+        clearAttempt()
+        writeSlot(null)
+        writeSelection({ services: [], packages: [] })
+        void navigate(`/booking/${id}`, { replace: true })
+      }
       const request = async () => {
+        // Checked again at the tap: the screen may have been open for a while.
+        if (!isFree(slots.now())) {
+          setTick((n) => n + 1)
+          return
+        }
         setBusy(true)
-        setFailed(false)
+        setFailed(null)
         const id = attemptId(bookings.newId)
         try {
           await bookings.request(id, {
@@ -174,12 +209,15 @@ export default function ConfirmPage() {
             note,
             expiryHours: data.settings.rules.requestExpiryHours,
           })
-          clearAttempt()
-          writeSlot(null)
-          writeSelection({ services: [], packages: [] })
-          void navigate(`/booking/${id}`, { replace: true })
-        } catch {
-          setFailed(true)
+          done(id)
+        } catch (e) {
+          // The reply may have been lost after the booking was made (V-1): if it exists and is hers, it worked.
+          const made = await bookings.find(id).catch(() => null)
+          if (made?.customerId === uid) {
+            done(id)
+            return
+          }
+          setFailed((e as { code?: unknown }).code === 'permission-denied' ? 'changed' : 'offline')
           setBusy(false)
         }
       }
@@ -224,7 +262,9 @@ export default function ConfirmPage() {
           </ul>
           {failed && (
             <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
-              Couldn&apos;t send your request. Check your connection and try again.
+              {failed === 'changed'
+                ? 'Something has changed (the time, a price or the parlour’s rules). Please check your booking and try again, or pick another time.'
+                : 'Couldn’t send your request. Check your connection and try again.'}
             </p>
           )}
           <Button block loading={busy} onClick={() => void request()}>

@@ -6,7 +6,9 @@ import { rulesHarness, UID, type Harness } from './harness'
 let h: Harness
 const ahead = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-const DAY = ahead(3)
+const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay() // 0 Sunday … 2 Tuesday
+const DAY = [3, 4].map(ahead).find((d) => weekday(d) !== 2) ?? ahead(3)
+const TUESDAY = [1, 2, 3, 4, 5, 6, 7].map(ahead).find((d) => weekday(d) === 2) ?? ''
 
 const FACIAL = { kind: 'service', id: 's5', name: 'Fruit facial', minutes: 60, price: 900 }
 const BROW = { kind: 'service', id: 's1', name: 'Eyebrow threading', minutes: 15, price: 60 }
@@ -15,11 +17,16 @@ const WAX = { kind: 'service', id: 's3', name: 'Full arms', minutes: 30, price: 
 const GLOW = { kind: 'package', id: 'p1', name: 'Glow', minutes: 75, price: 900 }
 
 /** A valid request from `uid` for the given items. */
-function booking(uid: string, items: Record<string, unknown>[] = [FACIAL, BROW]) {
+function booking(
+  uid: string,
+  items: Record<string, unknown>[] = [FACIAL, BROW],
+  date = DAY,
+  start = '11:00',
+) {
   return {
     customerId: uid,
-    date: DAY,
-    start: '11:00',
+    date,
+    start,
     minutes: items.reduce((n, i) => n + Number(i.minutes), 0),
     items,
     totalPrice: items.reduce((n, i) => n + Number(i.price), 0),
@@ -34,6 +41,17 @@ beforeAll(async () => {
   h = await rulesHarness('bkg003-request')
   await h.seed(async (db) => {
     await db.doc('settings/parlour').set({
+      // Open 10:00–20:00 except Tuesday (closed); break 13:00–14:00; 15-minute steps.
+      hours: {
+        mon: { open: '10:00', close: '20:00' },
+        tue: null,
+        wed: { open: '10:00', close: '20:00' },
+        thu: { open: '10:00', close: '20:00' },
+        fri: { open: '10:00', close: '20:00' },
+        sat: { open: '10:00', close: '20:00' },
+        sun: { open: '10:00', close: '20:00' },
+      },
+      breaks: [{ start: '13:00', end: '14:00' }],
       rules: {
         windowDays: 14,
         minNoticeHours: 2,
@@ -65,6 +83,10 @@ beforeAll(async () => {
     await db
       .doc('services/s3')
       .set({ categoryId: 'waxing', name: 'Full arms', minutes: 30, price: 350, order: 1, visible: true })
+    await db.doc('categories/hair').set({ name: 'Hair', order: 4 })
+    await db
+      .doc('services/s4')
+      .set({ categoryId: 'hair', name: 'Hair spa', minutes: 45, price: 700, order: 1, visible: true })
     await db
       .doc('packages/p1')
       .set({ name: 'Glow', price: 900, serviceIds: ['s5', 's1'], order: 1, visible: true })
@@ -107,6 +129,41 @@ describe('request a booking', () => {
     await h.denied('customer', (db) =>
       db.doc('bookings/r-x').set({ ...booking(UID.customer), start: '25:00' }),
     )
+    // Notice and window boundaries: tomorrow (or the day after) at 11:00 is fine with 2 hours' notice, refused with
+    // 72; 15 days ahead is past the 14-day window.
+    const near = [1, 2].map(ahead).find((d) => weekday(d) !== 2) ?? ahead(1)
+    await h.allowed('customer', (db) => db.doc('bookings/n-ok').set(booking(UID.customer, [BROW], near)))
+    await h.seed((db) => db.doc('settings/parlour').set({ rules: { minNoticeHours: 72 } }, { merge: true }))
+    try {
+      await h.denied('customer', (db) => db.doc('bookings/n-bad').set(booking(UID.customer, [BROW], near)))
+    } finally {
+      await h.seed((db) => db.doc('settings/parlour').set({ rules: { minNoticeHours: 2 } }, { merge: true }))
+    }
+    await h.denied('customer', (db) => db.doc('bookings/r-x').set(booking(UID.customer, [BROW], ahead(15))))
+    // The owner books through her own screens later; as a customer request she is held to the same checks.
+    await h.denied('owner', (db) => db.doc('bookings/r-x').set(booking(UID.customer)))
+  })
+
+  it('AC-1: only times the parlour offers can be requested (hours, day off, break, slot step)', async () => {
+    await h.allowed('customer', (db) =>
+      db.doc('bookings/h-ok').set(booking(UID.customer, [BROW], DAY, '19:45')),
+    )
+    await h.allowed('customer', (db) =>
+      db.doc('bookings/h-ok2').set(booking(UID.customer, [BROW], DAY, '14:00')),
+    )
+    const refused: [string, string, Record<string, unknown>[]][] = [
+      [DAY, '09:45', [BROW]], // before opening
+      [DAY, '19:30', [FACIAL]], // ends after closing
+      [DAY, '12:30', [FACIAL]], // runs into the break
+      [DAY, '13:15', [BROW]], // inside the break
+      [DAY, '11:07', [BROW]], // off the 15-minute grid
+      [DAY, '03:00', [BROW]], // night
+      [TUESDAY, '11:00', [BROW]], // weekly day off
+    ]
+    for (const [date, start, items] of refused)
+      await h.denied('customer', (db) =>
+        db.doc('bookings/h-bad').set(booking(UID.customer, items, date, start)),
+      )
   })
 
   it('V-1: tapping the button twice creates one booking, not two', async () => {
@@ -119,9 +176,14 @@ describe('request a booking', () => {
   it('V-2: the price and services are stored on the booking at request time', async () => {
     // Items must match the live menu exactly, and the totals must add up.
     await h.allowed('customer', (db) => db.doc('bookings/v2-ok').set(booking(UID.customer, [GLOW])))
-    // Four items from three categories plus a package stay within the rules' lookup limit.
+    // Four items from three categories plus a package stay within the rules' lookup limit, and so do four
+    // services from four categories (the worst case: settings + 4 services + 4 categories).
     await h.allowed('customer', (db) =>
-      db.doc('bookings/v2-four').set(booking(UID.customer, [FACIAL, LIP, WAX, GLOW])),
+      db.doc('bookings/v2-four').set(booking(UID.customer, [FACIAL, LIP, WAX, GLOW], DAY, '14:00')),
+    )
+    const HAIR = { kind: 'service', id: 's4', name: 'Hair spa', minutes: 45, price: 700 }
+    await h.allowed('customer', (db) =>
+      db.doc('bookings/v2-worst').set(booking(UID.customer, [FACIAL, BROW, WAX, HAIR], DAY, '14:00')),
     )
     const wrong = [
       [{ ...FACIAL, price: 1 }],
@@ -132,6 +194,7 @@ describe('request a booking', () => {
       [{ ...GLOW, price: 100 }],
       [],
       [FACIAL, BROW, FACIAL, BROW, FACIAL], // at most 4 items (C-037)
+      [FACIAL, FACIAL], // the same item twice
     ]
     for (const items of wrong)
       await h.denied('customer', (db) => db.doc('bookings/v2-bad').set(booking(UID.customer, items)))

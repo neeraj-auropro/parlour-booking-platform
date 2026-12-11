@@ -8,9 +8,14 @@ import { ADMIN, DOCS } from './support'
 
 const DAY = parlourDate(new Date(Date.now() + 3 * 86_400_000))
 
+interface Value {
+  stringValue?: string
+  integerValue?: string
+  arrayValue?: { values?: unknown[] }
+}
 interface Doc {
   name: string
-  fields: Record<string, { stringValue?: string; integerValue?: string; arrayValue?: { values?: unknown[] } }>
+  fields: Record<string, Value>
 }
 
 async function bookingsOn(date: string): Promise<Doc[]> {
@@ -92,9 +97,26 @@ test('V-2: the price and services are stored on the booking at request time', as
   await page.getByRole('button', { name: 'Request booking' }).click()
   await expect(page.getByRole('heading', { name: 'Waiting for the parlour to confirm' })).toBeVisible()
   const [saved] = await bookingsOn(DAY)
-  const items = saved.fields.items.arrayValue?.values ?? []
+  // Exactly the seeded menu entry, copied onto the booking: Fruit facial, 60 minutes, ₹900.
+  const items = (saved.fields.items.arrayValue?.values ?? []) as {
+    mapValue: { fields: Record<string, Value> }
+  }[]
   expect(items).toHaveLength(1)
-  expect(JSON.stringify(items[0])).toContain('Fruit facial')
-  expect(Number(saved.fields.totalPrice.integerValue)).toBeGreaterThan(0)
+  const item = items[0].mapValue.fields
+  expect(item.kind.stringValue).toBe('service')
+  expect(item.name.stringValue).toBe('Fruit facial')
+  expect(item.minutes.integerValue).toBe('60')
+  expect(item.price.integerValue).toBe('900')
+  expect(saved.fields.minutes.integerValue).toBe('60')
+  expect(saved.fields.totalPrice.integerValue).toBe('900')
   await expect(page.getByText('Fruit facial')).toBeVisible()
+})
+
+test('a link to a booking that does not exist, or is not hers, says so', async ({ page }) => {
+  await page.goto('/book/details')
+  await page.getByLabel('Name').fill('Sneha')
+  await page.getByLabel('Phone (WhatsApp)').fill('98765 43210')
+  await page.getByRole('button', { name: 'Review booking' }).click()
+  await page.goto('/booking/not-a-real-booking')
+  await expect(page.getByRole('heading', { name: 'Booking not found' })).toBeVisible()
 })

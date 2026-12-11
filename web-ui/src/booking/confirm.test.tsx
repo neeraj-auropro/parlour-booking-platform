@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -63,10 +63,13 @@ const DATA: SlotData = {
 // Monday 14 Dec 2026, 10:00 in India; the chosen time is Wednesday 16 Dec, 11:00.
 const NOW = new Date('2026-12-14T04:30:00Z')
 
-function slotStore(held: Record<string, number> = {}): SlotStore {
-  return {
-    now: () => NOW,
+function slotStore(held: Record<string, number> = {}) {
+  let listener: ((d: SlotData) => void) | undefined
+  const store: SlotStore & { at: Date; push: (d: SlotData) => void } = {
+    at: NOW,
+    now: () => store.at,
     watch: (cb) => {
+      listener = cb
       cb(DATA)
       return () => undefined
     },
@@ -74,7 +77,11 @@ function slotStore(held: Record<string, number> = {}): SlotStore {
       cb(held)
       return () => undefined
     },
+    push: (d) => {
+      listener?.(d)
+    },
   }
+  return store
 }
 
 function bookingStore(overrides: Partial<BookingStore> = {}) {
@@ -84,9 +91,10 @@ function bookingStore(overrides: Partial<BookingStore> = {}) {
     newId: vi.fn(() => `b${String(++n)}`),
     request: vi.fn(async (id: string, b: NewBooking) => {
       await Promise.resolve()
-      if (saved.has(id)) throw new Error('permission-denied')
+      if (saved.has(id)) throw Object.assign(new Error('exists'), { code: 'permission-denied' })
       saved.set(id, { ...b, status: 'requested', createdAt: NOW })
     }),
+    find: vi.fn((id: string) => Promise.resolve(saved.get(id) ?? null)),
     watch: vi.fn((id: string, cb: (b: SavedBooking | null) => void) => {
       cb(saved.get(id) ?? null)
       return () => undefined
@@ -101,7 +109,11 @@ const customers: CustomerStore = {
   loadDetails: () => Promise.resolve({ name: 'Sneha', phone: '9876543210', guest: true }),
 }
 
-function setup({ bookings = bookingStore(), slots = slotStore(), note = 'sensitive skin' } = {}) {
+function setup({
+  bookings = bookingStore(),
+  slots = slotStore(),
+  note = 'sensitive skin',
+}: { bookings?: BookingStore; slots?: SlotStore; note?: string } = {}) {
   const auth = fakeAuth()
   auth.emit({ uid: 'guest-1', email: null, isAnonymous: true })
   const router = createMemoryRouter(routes, {
@@ -212,11 +224,105 @@ describe('review & request', () => {
   })
 
   it('V-2: the price and services are stored on the booking at request time', async () => {
-    setup()
+    const slots = slotStore()
+    const { bookings } = setup({ slots })
+    await screen.findByRole('button', { name: 'Request booking' })
+    // The owner changes the threading price while the page is open: the request uses the price shown at the tap.
+    const priced = (p: number): SlotData => ({
+      ...DATA,
+      menu: {
+        ...DATA.menu,
+        services: DATA.menu.services.map((x) => (x.id === 'brow' ? { ...x, price: p } : x)),
+      },
+    })
+    act(() => {
+      slots.push(priced(100))
+    })
+    expect(await screen.findByText('₹900')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Waiting for the parlour to confirm' }),
+    ).toBeInTheDocument()
+    expect(bookings.request).toHaveBeenCalledWith(
+      'b1',
+      expect.objectContaining({
+        totalPrice: 900,
+        items: expect.arrayContaining([expect.objectContaining({ id: 'brow', price: 100 })]) as unknown,
+      }),
+    )
+    // Later price changes never touch the booking she sees.
+    act(() => {
+      slots.push(priced(500))
+    })
+    expect(screen.getByText('₹900 · 1 hr 15 min')).toBeInTheDocument()
+  })
+
+  it('V-1: a retry after a lost reply finds the booking that was made instead of failing', async () => {
+    const store = bookingStore()
+    const real = store.request
+    store.request = vi.fn(async (id: string, b: NewBooking) => {
+      await real(id, b) // saved on the server…
+      throw Object.assign(new Error('lost'), { code: 'unavailable' }) // …but the reply never arrived
+    })
+    const { router } = setup({ bookings: store })
     await userEvent.click(await screen.findByRole('button', { name: 'Request booking' }))
-    // The status page shows the stored copy, not the live menu.
-    expect(await screen.findByText('Eyebrow threading')).toBeInTheDocument()
-    expect(screen.getByText('₹860 · 1 hr 15 min')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/booking/b1')
+    })
+    expect(sessionStorage.getItem('parlour.request')).toBeNull()
+  })
+
+  it('a refused request says what to do, not to check the connection', async () => {
+    const store = bookingStore({
+      request: vi.fn(() => Promise.reject(Object.assign(new Error('no'), { code: 'permission-denied' }))),
+    })
+    setup({ bookings: store })
+    await userEvent.click(await screen.findByRole('button', { name: 'Request booking' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Something has changed/)
+  })
+
+  it('the time is checked again at the tap: a time that has entered the notice period is not sent', async () => {
+    const slots = slotStore()
+    const { bookings } = setup({ slots })
+    const button = await screen.findByRole('button', { name: 'Request booking' })
+    slots.at = new Date('2026-12-16T05:00:00Z') // 10:30 on the day: 11:00 is now within the 2-hour notice
+    await userEvent.click(button)
+    expect(await screen.findByText(/no longer available/)).toBeInTheDocument()
+    expect(bookings.request).not.toHaveBeenCalled()
+  })
+
+  it('C-037: more than 4 items cannot be requested', async () => {
+    const extra = [1, 2, 3].map((n) => ({
+      id: `x${String(n)}`,
+      categoryId: 'face',
+      name: `Extra ${String(n)}`,
+      minutes: 15,
+      price: 10,
+      order: 10 + n,
+      visible: true,
+    }))
+    const slots = slotStore()
+    slots.watch = (cb) => {
+      cb({ ...DATA, menu: { ...DATA.menu, services: [...DATA.menu.services, ...extra] } })
+      return () => undefined
+    }
+    writeSelection({ services: ['facial', 'brow', 'x1', 'x2', 'x3'], packages: [] })
+    setup({ slots })
+    expect(await screen.findByText(/You can book up to 4 items at a time/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Change services' })).toHaveAttribute('href', '/menu')
+    expect(screen.queryByRole('button', { name: 'Request booking' })).not.toBeInTheDocument()
+  })
+
+  it('her details failing to load shows an error, not "Add your details"', async () => {
+    const saved = customers.loadDetails
+    customers.loadDetails = () => Promise.reject(new Error('offline'))
+    try {
+      setup()
+      expect(await screen.findByText(/Couldn.t load your booking/)).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Add your details' })).not.toBeInTheDocument()
+    } finally {
+      customers.loadDetails = saved
+    }
   })
 
   it('a time that was taken meanwhile cannot be requested', async () => {

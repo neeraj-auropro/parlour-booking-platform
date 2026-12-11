@@ -27,6 +27,8 @@ export interface BookingStore {
   newId: () => string
   /** Creates bookings/{id}; the rules refuse it if that id already exists (V-1). */
   request: (id: string, booking: NewBooking) => Promise<void>
+  /** Her own booking once, or null if it doesn't exist or isn't hers (a retry after a lost reply, V-1). */
+  find: (id: string) => Promise<SavedBooking | null>
   /** Her own booking, live; null if it doesn't exist (or isn't hers). */
   watch: (id: string, cb: (b: SavedBooking | null) => void, onError: () => void) => () => void
 }

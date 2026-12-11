@@ -1,6 +1,6 @@
 # Implementation review: BKG-003 Request a booking
 **Status**: In progress
-**Branch**: story/BKG-003-request-booking  ·  **Issue**: #30  ·  **PR**: (to be raised)
+**Branch**: story/BKG-003-request-booking  ·  **Issue**: #30  ·  **PR**: #101
 
 ## Plan
 
@@ -111,3 +111,24 @@ busy while sending (screen). A ref-based double-tap lock survived and was remove
 - **C-037**: at most 4 items per booking; `expiryHours` stored instead of an expiry time.
 - **C-038 (market practice)**: button wording per the story; waiting page only (full status page is CX-009);
   selection cleared after a successful request; missing steps explained.
+
+## Review fixes (PR #101 review: 2 must-fix, both fixed)
+- **Opening hours enforced by the rules (C-026)**: a request must be on an open weekday, inside the hours, on the
+  slot grid from opening time and clear of the break; tests for before opening, after closing, into and inside
+  the break, off-grid, night and the weekly day off. To stay under the rules' 1,000-expression limit for the worst
+  case (4 services from 4 categories, now tested), items are compared as whole maps, the start instant is worked
+  out once, and saved settings are trusted as validated on save. Duplicate items are refused.
+- **A retry after a lost reply** now looks for the booking: if it exists and is hers, she goes to its page and
+  the attempt is cleared (test: the fake saves and then throws).
+- **Refusals are explained**: "Something has changed (the time, a price or the parlour's rules)…" instead of a
+  connection message; the time is checked again at the tap (and every minute); more than 4 items are stopped on
+  this screen too; her details failing to load is an error with Try again, not "Add your details".
+- **Not found**: a missing or someone else's booking (refused by the rules) shows "Booking not found" (e2e).
+- **Tests**: V-2 changes a price while the page is open and checks the booking keeps the price at the tap; the
+  e2e checks the exact stored item, minutes and price; notice tested by raising it to 72 hours; window boundary;
+  owner held to the same checks.
+- **Package minutes and blocked dates** are not checked by the rules (lookup and expression limits): recorded as
+  C-039 with obligations for BKG-006/007.
+- Mutations on the fixes (each failed a test): hours start, end, grid, break, duplicates, notice, window; lost
+  reply not looked up; refusal shown as connection; no re-check at the tap; no item cap here; details failure
+  hidden. A closed-day `h is map` check was removed (a closed day already fails to evaluate, which refuses).
