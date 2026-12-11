@@ -121,11 +121,11 @@ describe('app shell', () => {
   })
 
   it('owner layout loads lazily with its own tab bar', async () => {
-    renderAt('/owner/requests')
+    renderAt('/owner/calendar') // a page that needs no data (Requests now loads Firebase, BKG-006)
     const nav = await screen.findByRole('navigation', { name: 'Owner' })
     for (const name of ['Today', 'Requests', 'Calendar', 'Settings'])
       expect(nav).toContainElement(screen.getByRole('link', { name }))
-    expect(screen.getByRole('link', { name: 'Requests' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page')
     expect(await axeViolations(document.body, { page: true })).toEqual([])
   })
 })

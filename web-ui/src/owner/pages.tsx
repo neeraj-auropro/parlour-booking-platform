@@ -8,16 +8,12 @@ export const OwnerToday = () => (
     <Placeholder title="Today" story="ADM-001" />
   </div>
 )
-export const OwnerRequests = () => (
-  <div data-area="owner-area">
-    <Placeholder title="Requests" story="BKG-006" />
-  </div>
-)
 export const OwnerCalendar = () => (
   <div data-area="owner-area">
     <Placeholder title="Calendar" story="ADM-002" />
   </div>
 )
+export { OwnerRequests } from './requests/OwnerRequests'
 export { OwnerCategories } from './categories/OwnerCategories'
 export { OwnerServices } from './services/OwnerServices'
 export { OwnerHours } from './hours/OwnerHours'
