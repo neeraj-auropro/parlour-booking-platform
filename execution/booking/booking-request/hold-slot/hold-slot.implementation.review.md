@@ -43,3 +43,34 @@ BKG-011, BKG-012); capacity setting (BKG-014).
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007) and the 2026-12-11 instruction to decide by market
 practice and technical need. Plan written 2026-12-12.
+
+## Built
+- `firestore.rules`: `slots/{date}` create/update only adds the hold of a booking created in the same write
+  (`newHoldOnly`, `holdOfNewBooking`: exactly one new key, named in `lastHold`, the booking new and on that day);
+  `bookings` create requires its matching hold (`holdWritten`). No client can change or remove a hold.
+- `src/booking/availability.ts`: `Hold`/`Held` by booking id; a start is full when, at some moment of the visit,
+  the holds at that moment reach the capacity (C-040).
+- `firebaseSlotStore.ts` reads `holds`; `firebaseBookingStore.ts` writes booking + hold in one batch.
+- Sample data, e2e helpers and existing tests moved to the new shape.
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | unit `src/booking/availability.test.ts` "AC-1: a Requested booking at 16:00 makes 16:00 unavailable to everyone else" (+ capacity counts holds at the same moment); rules `tests/rules/hold-slot.test.ts` (booking and hold together allowed for guest and customer, readable by everyone; booking without hold, hold without booking, wrong start/length/day, other id, extra fields, named wrong booking, someone else's booking, two holds, changing or removing another hold, an existing booking, a copy on another day, signed out — all refused); e2e `e2e/hold-slot.spec.ts` (another customer's open screen greys 4:00 PM out without a refresh; a new visitor sees it full) | pass |
+
+Tests failed before the implementation (old shape; slot writes refused). **Mutations** (each failed a test): booking
+without hold allowed; existing booking accepted; hold on another day; extra keys; extra changed keys. Three checks
+in the hold rule that the booking rule already guarantees (hers, Requested, same start and length) were removed
+as redundant. A harness note: `allowed`/`denied` do not reset data, so each refused case uses a new booking id.
+
+## Verified
+| Item | Evidence |
+|---|---|
+| ui: prototype `#book-slots` / `#book-confirm` | `screenshots/` held time greyed out for another customer; light/dark; Android/iPhone |
+| ui: states / a11y | unchanged screens (BKG-002/003 states); full times are disabled buttons named "… full" |
+| data | rules in this PR; rules tests for signed out, guest, customer, other customer, owner reads; booking and hold in one write; no personal data in `slots` (ids, times, lengths only) |
+| process: checks | `npm run check` 225 tests; build ok; `npm run test:rules` 76 tests; hold, request and slots e2e 18/18 on android and iphone |
+
+## Deviations
+- **C-040**: holds stored per booking with `lastHold` naming the newest (rules cannot read a key out of a set);
+  replaces the C-035 counts. Rules cannot prove two holds don't overlap: BKG-005's transaction re-checks.
