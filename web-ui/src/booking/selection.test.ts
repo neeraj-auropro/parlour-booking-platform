@@ -34,6 +34,10 @@ describe('selection', () => {
     expect(selectionTotals({ services: [], packages: [] }, data).label).toBe('Pick at least one')
     // A package counts once, at its own price and its services' total time.
     expect(selectionTotals({ services: ['lip'], packages: ['p1'] }, data).label).toBe('₹860 · 1 hr 30 min')
+    // A service inside a picked package is not counted twice.
+    const overlap = selectionTotals({ services: ['facial', 'lip'], packages: ['p1'] }, data)
+    expect(overlap.label).toBe('₹860 · 1 hr 30 min')
+    expect(overlap.kept).toEqual({ services: ['lip'], packages: ['p1'] })
   })
 
   it('V-1: totals come from current service data, not values cached when the page loaded', () => {

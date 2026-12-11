@@ -138,9 +138,19 @@ describe('choose services', () => {
       expect(within(bar()).getByText('₹900 · 1 hr')).toBeInTheDocument()
     })
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Eyebrow threading is no longer offered and was removed from your selection.',
+      "Eyebrow threading is no longer offered, so it isn't counted.",
     )
-    expect(readSelection()).toEqual({ services: ['facial'], packages: [] })
+    expect(within(bar()).getByText('1 selected')).toBeInTheDocument()
+    // If the owner shows it again moments later (mid-edit), it counts again: nothing was thrown away.
+    act(() => {
+      store.push({
+        ...DATA,
+        services: DATA.services.map((s) => (s.id === 'facial' ? { ...s, price: 900 } : s)),
+      })
+    })
+    await waitFor(() => {
+      expect(within(bar()).getByText('₹950 · 1 hr 15 min')).toBeInTheDocument()
+    })
   })
 
   it('the selection is still there after going back to the menu', async () => {
@@ -152,7 +162,71 @@ describe('choose services', () => {
     )
   })
 
-  it('loading, empty and error states', async () => {
+  it('V-1: the "no longer offered" notice is shown once, not again on every update', async () => {
+    const store = memoryStore()
+    setup(store)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /^Eyebrow threading/ }))
+    const hidden = {
+      ...DATA,
+      services: DATA.services.map((s) => (s.id === 'thread' ? { ...s, visible: false } : s)),
+    }
+    act(() => {
+      store.push(hidden)
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('no longer offered')
+    })
+    await user.click(screen.getByRole('button', { name: /^Fruit facial/ }))
+    expect(screen.getByRole('status')).toHaveTextContent('')
+    act(() => {
+      store.push({ ...hidden })
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('')
+  })
+
+  it('AC-1: a service is never counted twice when a package already includes it', async () => {
+    setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /^Fruit facial/ }))
+    await user.click(screen.getByRole('button', { name: /^Glow/ }))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Glow already includes Fruit facial, so it was taken off.',
+    )
+    expect(screen.getByRole('button', { name: /^Fruit facial/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(bar()).getByText('₹820 · 1 hr 15 min')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Eyebrow threading/ }))
+    expect(screen.getByRole('status')).toHaveTextContent('Eyebrow threading is already included in Glow.')
+    expect(within(bar()).getByText('1 selected')).toBeInTheDocument()
+  })
+
+  it('AC-1: a chosen category that disappears falls back to all services', async () => {
+    const store = memoryStore()
+    setup(store)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Threading', pressed: false }))
+    act(() => {
+      store.push({ ...DATA, categories: DATA.categories.filter((c) => c.id !== 'brow') })
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'All', pressed: true })).toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: /^Fruit facial/ })).toBeInTheDocument()
+  })
+
+  it('AC-1: "Pick a time" goes nowhere until something is picked', async () => {
+    const { router } = setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('link', { name: 'Pick a time' }))
+    expect(router.state.location.pathname).toBe('/menu')
+  })
+
+  it('shows a skeleton while the menu loads', async () => {
+    setup({ watch: () => () => undefined })
+    expect(await screen.findByLabelText('Loading the menu')).toBeInTheDocument()
+  })
+
+  it('shows an empty state when there is nothing on the menu', async () => {
     const empty = memoryStore({ categories: [], services: [], packages: [] })
     setup(empty)
     expect(await screen.findByText('No services yet')).toBeInTheDocument()

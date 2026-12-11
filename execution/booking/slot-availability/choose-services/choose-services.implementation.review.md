@@ -1,6 +1,6 @@
 # Implementation review: BKG-001 Choose services and see the total
 **Status**: Done
-**Branch**: story/BKG-001-choose-services  ·  **Issue**: #28  ·  **PR**: —
+**Branch**: story/BKG-001-choose-services  ·  **Issue**: #28  ·  **PR**: #99
 
 ## Plan
 
@@ -60,9 +60,22 @@ no drop notice.
 | ui: prototype `#menu` | `screenshots/` menu, two selected, one category; light/dark; Android/iPhone |
 | ui: states / a11y | skeleton, load error + retry, empty, drop notice; toggle rows with `aria-pressed`; axe on the page |
 | data | public reads only; no writes; no rule changes |
-| process: checks | `npm run check` 191 tests, lint/format/typecheck clean; build ok; menu e2e pass on android and iphone |
+| process: checks | `npm run check` 196 tests, lint/format/typecheck clean; build ok; menu e2e pass on android and iphone |
 
 ## Deviations
 - **C-034 (market practice)**: packages can be picked like a service (one item at the package price and its
   services' total time), as salon apps do; the selection lives in the browser session (ids only), so it survives
   moving between booking steps but not closing the browser.
+
+## Review fixes (PR #99 review: nothing must-fix)
+- **Never counted twice (C-034)**: picking a package takes off services it already includes (with a notice); a
+  service already inside a picked package is not added ("… is already included in Glow."); `selectionTotals`
+  never counts such a service twice.
+- **A chosen category that disappears** falls back to All instead of a blank page.
+- **Items not offered right now** stop counting with a notice shown once; their ids stay, so an item the owner
+  shows again moments later (mid-edit) counts again. The screen reads the selection from one source (state).
+- **"Pick a time"** is not a real link until something is picked (no "open in new tab" bypass); tested.
+- **Focus not hidden** behind the sticky bar: `scroll-padding-bottom` on `html` (WCAG 2.4.11).
+- Tests: skeleton test added; the empty-state test renamed. No rules test: no rules changed (reads only).
+- Mutations on the fixes (each failed a test): category fallback; service inside package added; package keeps
+  covered services; totals double count; disabled "Pick a time" a link; notice repeated on every update.

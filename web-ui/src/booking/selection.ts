@@ -66,14 +66,20 @@ export function selectionTotals(sel: Selection, data: MenuData) {
       kept.services.push(id)
     } else dropped.push(data.services.find((x) => x.id === id)?.name ?? 'a service')
   }
+  const packageServices = new Set<string>()
   for (const id of sel.packages) {
     const p = data.packages.find((x) => x.id === id)
     const view = p && packageView(p, data.services, data.categories)
     if (p && view?.shown) {
       items.push({ kind: 'package', id, name: p.name, price: p.price, minutes: view.minutes })
       kept.packages.push(id)
+      p.serviceIds.forEach((s) => packageServices.add(s))
     } else dropped.push(p?.name ?? 'a package')
   }
+  // A service already inside a picked package is never counted twice (C-034).
+  for (let i = items.length - 1; i >= 0; i--)
+    if (items[i].kind === 'service' && packageServices.has(items[i].id)) items.splice(i, 1)
+  kept.services = kept.services.filter((s) => !packageServices.has(s))
   const price = items.reduce((sum, i) => sum + i.price, 0)
   const minutes = items.reduce((sum, i) => sum + i.minutes, 0)
   const label = items.length ? `${rupees(price)} · ${formatMinutes(minutes)}` : 'Pick at least one'

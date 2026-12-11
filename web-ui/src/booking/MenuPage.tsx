@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { bookableServices } from './bookable'
@@ -43,22 +43,25 @@ export default function MenuPage() {
   const [selection, setSelection] = useState<Selection>(readSelection)
   const [category, setCategory] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  // The callback below reads the selection from here (one source with the screen, even if storage is blocked).
+  const selectionRef = useRef(selection)
+  const lastDropped = useRef('')
 
   useEffect(
     () =>
       store.watch(
         (next) => {
-          // Anything picked that is no longer offered drops out — and she is told (V-1).
-          const { dropped, kept } = selectionTotals(readSelection(), next)
-          if (dropped.length) {
-            writeSelection(kept)
-            setSelection(kept)
+          // Anything picked that is not offered now stops counting — and she is told (V-1). The ids stay in the
+          // selection, so an item that comes back moments later (an owner mid-edit) counts again.
+          const { dropped } = selectionTotals(selectionRef.current, next)
+          const key = dropped.join('|')
+          if (key && key !== lastDropped.current)
             setNotice(
-              `${dropped.join(', ')} ${dropped.length > 1 ? 'are' : 'is'} no longer offered and ${
-                dropped.length > 1 ? 'were' : 'was'
-              } removed from your selection.`,
+              `${dropped.join(', ')} ${dropped.length > 1 ? 'are' : 'is'} no longer offered, so ${
+                dropped.length > 1 ? "they aren't" : "it isn't"
+              } counted.`,
             )
-          }
+          lastDropped.current = key
           setData(next)
         },
         () => {
@@ -89,12 +92,48 @@ export default function MenuPage() {
   const totals = selectionTotals(selection, data)
   const count = totals.items.length
 
-  function toggle(kind: keyof Selection, id: string) {
-    const list = selection[kind]
-    const next = { ...selection, [kind]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] }
+  const nameOf = (id: string) => services.find((s) => s.id === id)?.name ?? ''
+
+  function save(next: Selection, message = '') {
+    selectionRef.current = next
     setSelection(next)
     writeSelection(next)
-    setNotice('')
+    setNotice(message)
+  }
+
+  // A service is never counted twice: picking a package takes off the services it already includes, and a
+  // service already inside a picked package is not added again (C-034).
+  function toggleService(id: string) {
+    if (selection.services.includes(id)) {
+      save({ ...selection, services: selection.services.filter((x) => x !== id) })
+      return
+    }
+    const inside = packages.find(({ p }) => selection.packages.includes(p.id) && p.serviceIds.includes(id))
+    if (inside) {
+      setNotice(`${nameOf(id)} is already included in ${inside.p.name}.`)
+      return
+    }
+    save({ ...selection, services: [...selection.services, id] })
+  }
+
+  function togglePackage(id: string) {
+    if (selection.packages.includes(id)) {
+      save({ ...selection, packages: selection.packages.filter((x) => x !== id) })
+      return
+    }
+    const pkg = packages.find(({ p }) => p.id === id)?.p
+    const covered = selection.services.filter((s) => pkg?.serviceIds.includes(s))
+    save(
+      {
+        services: selection.services.filter((s) => !covered.includes(s)),
+        packages: [...selection.packages, id],
+      },
+      covered.length && pkg
+        ? `${pkg.name} already includes ${covered.map(nameOf).join(', ')}, so ${
+            covered.length > 1 ? 'they were' : 'it was'
+          } taken off.`
+        : '',
+    )
   }
 
   if (!services.length && !packages.length)
@@ -105,7 +144,9 @@ export default function MenuPage() {
       </section>
     )
 
-  const shownCategories = category ? categories.filter((c) => c.id === category) : categories
+  // A chosen category that has since gone (hidden or deleted) falls back to All, never a blank page.
+  const active = categories.some((c) => c.id === category) ? category : null
+  const shownCategories = active ? categories.filter((c) => c.id === active) : categories
 
   return (
     <section className="flex flex-col gap-4">
@@ -115,7 +156,7 @@ export default function MenuPage() {
       </p>
       <div role="group" aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4">
         {[{ id: null, name: 'All' }, ...categories].map((c) => {
-          const on = category === c.id
+          const on = active === c.id
           return (
             <button
               key={c.id ?? 'all'}
@@ -148,7 +189,7 @@ export default function MenuPage() {
                       aria-pressed={on}
                       className={ROW}
                       onClick={() => {
-                        toggle('services', s.id)
+                        toggleService(s.id)
                       }}
                     >
                       <Tick on={on} />
@@ -164,7 +205,7 @@ export default function MenuPage() {
           </ul>
         </section>
       ))}
-      {category === null && packages.length > 0 && (
+      {active === null && packages.length > 0 && (
         <section aria-labelledby="packages">
           <h2 id="packages" className="text-small font-semibold text-muted uppercase">
             Bridal &amp; festival packages
@@ -179,7 +220,7 @@ export default function MenuPage() {
                     aria-pressed={on}
                     className="flex min-h-tap w-full items-start gap-3 rounded-card border border-line bg-surface p-3 text-left"
                     onClick={() => {
-                      toggle('packages', p.id)
+                      togglePackage(p.id)
                     }}
                   >
                     <Tick on={on} />
@@ -208,18 +249,23 @@ export default function MenuPage() {
           <p className="font-semibold">{count ? `${String(count)} selected` : 'Nothing selected'}</p>
           <p className="text-small text-muted">{totals.label}</p>
         </div>
-        <Link
-          to="/book/slots"
-          aria-disabled={count ? undefined : 'true'}
-          onClick={(e) => {
-            if (!count) e.preventDefault()
-          }}
-          className={`inline-flex min-h-tap items-center rounded-round bg-primary px-5 font-semibold text-primary-ink ${
-            count ? '' : 'cursor-not-allowed opacity-50'
-          }`}
-        >
-          Pick a time
-        </Link>
+        {count ? (
+          <Link
+            to="/book/slots"
+            className="inline-flex min-h-tap items-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
+          >
+            Pick a time
+          </Link>
+        ) : (
+          // Not a real link until something is picked, so even "open in new tab" cannot skip the menu.
+          <span
+            role="link"
+            aria-disabled="true"
+            className="inline-flex min-h-tap cursor-not-allowed items-center rounded-round bg-primary px-5 font-semibold text-primary-ink opacity-50"
+          >
+            Pick a time
+          </span>
+        )}
       </section>
     </section>
   )
