@@ -371,4 +371,42 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Facial', exact: true }).click()
     await shot('3-category')
   })
+
+  test(`BKG-002 pick a time screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'BKG-002', 'EVIDENCE_STORY=BKG-002')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const day = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString('en-CA', {
+      timeZone: 'Asia/Kolkata',
+    })
+    await fetch(`${DOCS}/slots/${day}?updateMask.fieldPaths=held`, {
+      method: 'PATCH',
+      headers: ADMIN,
+      body: JSON.stringify({
+        fields: { held: { mapValue: { fields: { '11:00': { integerValue: '1' } } } } },
+      }),
+    })
+    try {
+      await page.goto('/book/slots')
+      await expect(page.getByText('Pick a service first')).toBeVisible()
+      await shot('1-nothing-picked')
+      await page.goto('/menu')
+      await page.getByRole('button', { name: /^Fruit facial/ }).click()
+      await page.getByRole('link', { name: 'Pick a time' }).click()
+      const [w, n] = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
+        .formatToParts(new Date(`${day}T00:00:00Z`))
+        .filter((p) => p.type !== 'literal')
+        .map((p) => p.value)
+      await page
+        .getByRole('group', { name: 'Day' })
+        .getByRole('button', { name: `${w} ${n}` })
+        .click()
+      await expect(page.getByRole('button', { name: '11:00 AM full' })).toBeDisabled()
+      await page.getByRole('button', { name: '4:00 PM' }).click()
+      await shot('2-times')
+    } finally {
+      await fetch(`${DOCS}/slots/${day}`, { method: 'DELETE', headers: ADMIN })
+    }
+  })
 }
