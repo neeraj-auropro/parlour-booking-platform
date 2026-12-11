@@ -157,6 +157,20 @@ describe('pending requests', () => {
     expect(await screen.findByText('Length differs from the menu (now 1 hr 15 min)')).toBeInTheDocument()
   })
 
+  it('a request with an item no longer on the menu is flagged too (C-039)', async () => {
+    setup(
+      memoryStore([
+        request('gone', {
+          items: [{ kind: 'package', id: 'deleted', name: 'Bridal', minutes: 600, price: 5000 }],
+          minutes: 600,
+        }),
+      ]),
+    )
+    expect(
+      await screen.findByText('An item is no longer on the menu: check the length before answering'),
+    ).toBeInTheDocument()
+  })
+
   it('no requests: all caught up', async () => {
     setup(memoryStore([]))
     expect(await screen.findByText('All caught up')).toBeInTheDocument()

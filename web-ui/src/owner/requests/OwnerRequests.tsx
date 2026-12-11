@@ -90,6 +90,11 @@ export function OwnerRequests() {
                   <p className="text-small text-muted">
                     {r.items.map((i) => i.name).join(', ')} · {rupees(r.totalPrice)}
                   </p>
+                  {current === null && (
+                    <p className="rounded-control bg-danger-soft p-2 text-small text-danger">
+                      An item is no longer on the menu: check the length before answering
+                    </p>
+                  )}
                   {current !== null && current !== r.minutes && (
                     <p className="rounded-control bg-danger-soft p-2 text-small text-danger">
                       Length differs from the menu (now {formatMinutes(current)})

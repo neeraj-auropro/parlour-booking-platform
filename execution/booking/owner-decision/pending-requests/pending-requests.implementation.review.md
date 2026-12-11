@@ -1,6 +1,6 @@
 # Implementation review: BKG-006 See pending requests
-**Status**: In progress
-**Branch**: story/BKG-006-pending-requests  ·  **Issue**: #33  ·  **PR**: —
+**Status**: Done
+**Branch**: story/BKG-006-pending-requests  ·  **Issue**: #33  ·  **PR**: #104
 
 ## Plan
 
@@ -66,3 +66,12 @@ expired not hidden; re-check every 10 minutes; length check off.
 ## Deviations
 - Locally, `owner-sign-in.spec.ts` "stays signed in after reloading" failed on iPhone (WebKit network message
   "Send failed since rewinding of the data stream failed") both with and without this change; CI is the judge.
+
+## Review fixes (PR #104 review: nothing must-fix)
+- A request with an item no longer on the menu is flagged ("An item is no longer on the menu: check the length
+  before answering"), so C-039's check can't be bypassed by deleting the package.
+- The list waits for every customer name before showing (no "Customer" flash); a name that can't be read falls
+  back to "Customer" without holding the list back.
+- Name listeners stop when a customer has no request left on the list (no pile-up on an all-day open screen).
+- `firebaseRequestStore.test.ts` (Firestore mocked) proves the mapping, the name wait, the fallback and the stop.
+  Mutations (name wait removed, listeners never stopped) each failed it. 237 unit tests; requests e2e 6/6.

@@ -33,7 +33,8 @@ export function firebaseRequestStore(): RequestStore {
       const names = new Map<string, string>()
       const nameWatches = new Map<string, Unsubscribe>()
       const emit = () => {
-        if (!raw || !menu) return
+        // Wait for every name shown, so cards never flash a placeholder (a failed read falls back to "Customer").
+        if (!raw || !menu || raw.some((r) => r.customerId && !names.has(r.customerId))) return
         cb({
           menu,
           requests: raw.map(({ customerId, ...r }) => ({
@@ -61,7 +62,14 @@ export function firebaseRequestStore(): RequestStore {
               expiryHours: num(data.expiryHours),
             }
           })
-          // Names live in customers/{uid} (C-017): watch each customer shown, once.
+          // Names live in customers/{uid} (C-017): watch each customer shown, once, and stop when she leaves the list.
+          const shown = new Set(raw.map((r) => r.customerId))
+          for (const [uid, stop] of nameWatches)
+            if (!shown.has(uid)) {
+              stop()
+              nameWatches.delete(uid)
+              names.delete(uid)
+            }
           for (const { customerId } of raw)
             if (customerId && !nameWatches.has(customerId))
               nameWatches.set(
