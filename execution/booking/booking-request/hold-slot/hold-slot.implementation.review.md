@@ -1,5 +1,5 @@
 # Implementation review: BKG-004 Hold the slot while pending
-**Status**: In progress
+**Status**: Done
 **Branch**: story/BKG-004-hold-slot  ·  **Issue**: #31  ·  **PR**: #102
 
 ## Plan
