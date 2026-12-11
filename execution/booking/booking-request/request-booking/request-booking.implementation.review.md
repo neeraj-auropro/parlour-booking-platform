@@ -12,13 +12,13 @@
   services → menu; no or invalid time → pick a time; no details → your details).
 - **Request (AC-1)**: one Firestore write creating `bookings/{id}` with status `requested`, then she goes to a
   status page `/booking/{id}` that reads "Waiting for the parlour to confirm" with the details and when it will
-  be answered by (`requestExpiresAt`). The full status page with all states is CX/BKG later; this story shows the
+  be answered by (`createdAt + expiryHours`). The full status page with all states is CX/BKG later; this story shows the
   waiting state only.
 - **Twice → once (V-1)**: the booking id is made once per attempt and kept in sessionStorage until it succeeds;
   the write is a *create* the rules allow only when the document does not exist, so a second tap (or a retry
   after a lost reply) cannot make a second booking. The button is busy while sending.
 - **Snapshot (V-2, C-024)**: the booking stores `items: [{ kind, id, name, minutes, price }]`, `totalPrice`,
-  `totalMinutes`, chosen at request time; nothing later reads prices from `services` for this booking.
+  and `minutes` (the total), chosen at request time; nothing later reads prices from `services` for this booking.
 - **Shape (C-032, C-035)**: `{ customerId, date, start, minutes, items, totalPrice, status: 'requested',
   note, expiryHours, createdAt: serverTimestamp }`. The phone cannot know the server's time, so instead of
   `requestExpiresAt` the booking stores `expiryHours` (checked equal to the current rule) and expiry is
@@ -27,7 +27,7 @@
 
 ### Data & rules
 - `bookings` create: signed in (guest or Google, D-008); `customerId == request.auth.uid`; exact keys; status
-  `requested`; `createdAt == request.time`; `requestExpiresAt == request.time + requestExpiryHours` read from
+  `requested`; `createdAt == request.time`; `expiryHours` equal to `requestExpiryHours` read from
   `settings/parlour.rules` (C-031); date/start well-formed and the start inside the booking window and notice by
   `request.time` (C-030); 1–4 items (C-037: the rules' lookup limit), each checked with `get()` against the live service or package (exists,
   bookable — C-023 — same name, minutes and price) and totals equal to the sum; note ≤ 300 characters.
