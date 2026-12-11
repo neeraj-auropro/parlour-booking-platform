@@ -1,6 +1,6 @@
 # Implementation review: BKG-007 Confirm a booking
-**Status**: In progress
-**Branch**: story/BKG-007-confirm-booking  ·  **Issue**: #34  ·  **PR**: —
+**Status**: Done
+**Branch**: story/BKG-007-confirm-booking  ·  **Issue**: #34  ·  **PR**: #105
 
 ## Plan
 
@@ -65,3 +65,10 @@ whole-day block, time block, capacity counted over the whole visit, requested bo
 ## Deviations
 - Day-off and capacity checks are on the owner's screen (rules cannot query collections); C-032 and C-040
   obligations are met there. The prototype's Decline / Suggest buttons come with BKG-008/009.
+
+## Review fixes (PR #105 review: nothing must-fix)
+- Each card is busy on its own: confirming two requests quickly can no longer re-enable the second card's
+  button early (test; a shared-busy mutation failed it).
+- A confirm the rules refuse (expired by the server's clock in the last seconds, or her phone clock behind) is
+  reported as expired, not as a connection problem (store test with Firestore mocked).
+- C-040 notes that the day-off and capacity checks run just before the transaction (one owner: accepted).

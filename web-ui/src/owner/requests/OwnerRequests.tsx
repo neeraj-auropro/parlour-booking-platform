@@ -32,13 +32,13 @@ export function OwnerRequests() {
   const [attempt, setAttempt] = useState(0)
   const [, setTick] = useState(0)
   // Per request: sending, or why it could not be confirmed.
-  const [busy, setBusy] = useState<string | null>(null)
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
   // Why it could not be confirmed, and when she was told (the card stays a minute so she can read it).
   const [refused, setRefused] = useState<Partial<Record<string, { text: string; at: number }>>>({})
   const [toast, setToast] = useState('')
 
   async function confirm(r: PendingRequest) {
-    setBusy(r.id)
+    setBusy((b) => new Set(b).add(r.id))
     setToast('')
     setRefused((m) => ({ ...m, [r.id]: undefined }))
     try {
@@ -52,7 +52,11 @@ export function OwnerRequests() {
         [r.id]: { text: "Couldn't confirm. Check your connection and try again.", at: store.now().getTime() },
       }))
     } finally {
-      setBusy(null)
+      setBusy((b) => {
+        const next = new Set(b)
+        next.delete(r.id)
+        return next
+      })
     }
   }
 
@@ -99,7 +103,9 @@ export function OwnerRequests() {
     // Expired requests leave (V-1) — except one she has just tapped, which stays for a minute with the reason.
     .filter(
       (r) =>
-        expiresAt(r, now) > now || busy === r.id || now.getTime() - (refused[r.id]?.at ?? -Infinity) < 60_000,
+        expiresAt(r, now) > now ||
+        busy.has(r.id) ||
+        now.getTime() - (refused[r.id]?.at ?? -Infinity) < 60_000,
     )
     .sort((a, b) => (a.createdAt ?? now).getTime() - (b.createdAt ?? now).getTime())
 
@@ -151,7 +157,7 @@ export function OwnerRequests() {
                   )}
                   <Button
                     block
-                    loading={busy === r.id}
+                    loading={busy.has(r.id)}
                     aria-label={`Confirm ${r.customerName}, ${shortDate(r.date)} ${timeLabel(r.start)}`}
                     onClick={() => void confirm(r)}
                   >

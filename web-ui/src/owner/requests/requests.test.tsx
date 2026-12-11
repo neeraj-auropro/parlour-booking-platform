@@ -243,4 +243,27 @@ describe('pending requests', () => {
       expect(screen.queryByText('Sneha')).not.toBeInTheDocument()
     })
   })
+
+  it('confirming two requests quickly keeps each one busy until its own answer', async () => {
+    const answers: ((v: null) => void)[] = []
+    const store = memoryStore([
+      request('a', { customerName: 'Asha' }),
+      request('b', { customerName: 'Ritu' }),
+    ])
+    store.confirm = vi.fn(
+      () =>
+        new Promise<null>((resolve) => {
+          answers.push(resolve)
+        }),
+    )
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: /^Confirm Asha/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Confirm Ritu/ }))
+    act(() => {
+      answers[0](null) // Asha's answer arrives first
+    })
+    // Ritu's is still sending: another tap does nothing.
+    await userEvent.click(screen.getByRole('button', { name: /^Confirm Ritu/ }))
+    expect(store.confirm).toHaveBeenCalledTimes(2)
+  })
 })

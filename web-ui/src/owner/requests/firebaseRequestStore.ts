@@ -16,7 +16,7 @@ import { firebaseMenuStore } from '../../booking/firebaseMenuStore'
 import type { MenuData, SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
 import { confirmProblem, type DayBooking } from './confirm'
-import type { PendingRequest, RequestStore } from './requestStore'
+import { expiresAt, type PendingRequest, type RequestStore } from './requestStore'
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0)
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -72,12 +72,20 @@ export function firebaseRequestStore(): RequestStore {
       const raw: unknown = settings.get('capacity')
       const capacity = typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 20 ? raw : 1
       const ref = doc(db, 'bookings', r.id)
-      return runTransaction(db, async (tx) => {
-        const status = str((await tx.get(ref)).get('status'))
-        const problem = confirmProblem(r, { now: new Date(), status, blocks, sameDay, capacity })
-        if (!problem) tx.update(ref, { status: 'confirmed', confirmedAt: serverTimestamp() })
-        return problem
-      })
+      try {
+        return await runTransaction(db, async (tx) => {
+          const status = str((await tx.get(ref)).get('status'))
+          const problem = confirmProblem(r, { now: new Date(), status, blocks, sameDay, capacity })
+          if (!problem) tx.update(ref, { status: 'confirmed', confirmedAt: serverTimestamp() })
+          return problem
+        })
+      } catch (e) {
+        // The rules judge expiry by the server's clock: a refusal in the last seconds (or with her phone's clock
+        // behind) means it expired, which retrying can't fix (V-1).
+        if ((e as { code?: unknown }).code === 'permission-denied')
+          return { kind: 'expired' as const, at: expiresAt(r, new Date()) }
+        throw e
+      }
     },
     watch(cb, onError) {
       let raw: Raw[] | undefined
