@@ -48,7 +48,7 @@ test('AC-1: a request older than the expiry setting becomes Expired, the slot re
 
   // Five hours later by the server's clock, with nobody answering, the job runs.
   const fs = firestoreRest({ base: DOCS, token: () => Promise.resolve('owner') })
-  expect(await expireRequests(fs, new Date(Date.now() + 5 * 3_600_000))).toContain(id)
+  expect((await expireRequests(fs, new Date(Date.now() + 5 * 3_600_000))).expired).toContain(id)
 
   await expect(page.getByRole('heading', { name: 'Request expired' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Book again' })).toBeVisible()

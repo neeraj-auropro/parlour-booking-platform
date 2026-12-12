@@ -7,7 +7,7 @@ import { importPKCS8, SignJWT } from 'jose'
 export interface Firestore {
   /** Documents of a structured query (each with name, fields, updateTime). */
   runQuery: (structuredQuery: unknown) => Promise<RestDoc[]>
-  /** One atomic commit; resolves true if it was applied, false if a precondition failed. */
+  /** One atomic commit: true if applied, false if a precondition failed (it changed meanwhile); throws otherwise. */
   commit: (writes: unknown[]) => Promise<boolean>
   /** "projects/…/databases/(default)/documents": the prefix of every document name. */
   root: string
@@ -50,20 +50,29 @@ export function firestoreRest(opts: {
     },
     async commit(writes) {
       const res = await post(':commit', { writes })
-      return res.ok
+      if (res.ok) return true
+      const text = await res.text()
+      if (res.status === 400 && text.includes('FAILED_PRECONDITION')) return false
+      throw new Error(`commit failed: ${String(res.status)}`)
     },
   }
 }
 
 const HOUR = 3_600_000
 
+export interface ExpiryResult {
+  expired: string[]
+  /** Requests that could not be expired this run (permissions, quota, network): retried next run, and logged. */
+  failed: { id: string; error: string }[]
+}
+
 /**
  * Expires every request whose `createdAt + expiryHours` has passed by `now` — the Worker's clock, a server's
  * (V-1). Each one is its own commit: the booking becomes Expired (only if it hasn't changed since it was read,
- * so an answer that just arrived wins) and its hold is removed, reopening the time (C-040). Returns the ids
- * expired.
+ * so an answer that just arrived wins) and its hold is removed, reopening the time (C-040). One failure never
+ * stops the others.
  */
-export async function expireRequests(fs: Firestore, now: Date): Promise<string[]> {
+export async function expireRequests(fs: Firestore, now: Date): Promise<ExpiryResult> {
   const waiting = await fs.runQuery({
     from: [{ collectionId: 'bookings' }],
     where: {
@@ -71,6 +80,7 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<string[]
     },
   })
   const expired: string[] = []
+  const failed: ExpiryResult['failed'] = []
   for (const d of waiting) {
     const created = Date.parse(d.fields.createdAt?.timestampValue ?? '')
     const hours = Number(d.fields.expiryHours?.integerValue ?? '4')
@@ -91,9 +101,13 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<string[]
         update: { name: `${fs.root}/slots/${date}`, fields: {} },
         updateMask: { fieldPaths: [`holds.\`${id}\``] },
       })
-    if (await fs.commit(writes)) expired.push(id)
+    try {
+      if (await fs.commit(writes)) expired.push(id)
+    } catch (e) {
+      failed.push({ id, error: e instanceof Error ? e.message : 'unknown' })
+    }
   }
-  return expired
+  return { expired, failed }
 }
 
 /**
@@ -101,7 +115,13 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<string[]
  * Firestore only. Google's documented JWT-bearer flow.
  */
 export async function serviceAccountToken(json: string, fetcher: typeof fetch = fetch): Promise<string> {
-  const sa = JSON.parse(json) as { client_email: string; private_key: string }
+  let sa: { client_email: string; private_key: string }
+  try {
+    sa = JSON.parse(json) as typeof sa
+  } catch {
+    // Never echo any part of the secret.
+    throw new Error('service account JSON invalid')
+  }
   const key = await importPKCS8(sa.private_key, 'RS256')
   const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/datastore' })
     .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })

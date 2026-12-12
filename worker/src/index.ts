@@ -2,7 +2,7 @@
 // Every /api/* route requires a valid Firebase ID token; /health is public.
 import type { JWTVerifyGetKey } from 'jose'
 import { bearer, firebaseKeys, verifyFirebaseToken } from './auth'
-import { expireRequests, firestoreRest, serviceAccountToken } from './expire'
+import { expireRequests, firestoreRest, serviceAccountToken, type ExpiryResult } from './expire'
 
 export interface Env {
   /** Public: the Firebase project whose ID tokens are accepted (wrangler.toml [vars]). */
@@ -22,7 +22,7 @@ export interface Env {
 export async function runExpiry(
   env: Env,
   fetcher: typeof fetch = fetch,
-): Promise<string[] | 'not configured'> {
+): Promise<ExpiryResult | 'not configured'> {
   const path = `/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const sa = env.FIREBASE_SERVICE_ACCOUNT
   if (env.FIRESTORE_EMULATOR_HOST)
@@ -83,11 +83,18 @@ export default {
   // Only ctx.waitUntil is needed (typed locally, so the Node-typed tests compile this file too).
   scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): void {
     ctx.waitUntil(
-      runExpiry(env).then((result) => {
-        console.log(
-          result === 'not configured' ? 'expiry: not configured' : `expiry: ${String(result.length)} expired`,
-        )
-      }),
+      runExpiry(env)
+        .then((r) => {
+          if (r === 'not configured') console.log('expiry: not configured')
+          else {
+            console.log(`expiry: ${String(r.expired.length)} expired`)
+            for (const f of r.failed) console.error(`expiry failed for ${f.id}: ${f.error}`)
+          }
+        })
+        .catch((e: unknown) => {
+          // Messages carry only statuses, never the secret.
+          console.error(`expiry failed: ${e instanceof Error ? e.message : 'unknown'}`)
+        }),
     )
   },
 }

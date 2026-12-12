@@ -43,7 +43,7 @@ describe('expire unanswered requests', () => {
       request('old', new Date(now.getTime() - 5 * HOUR)),
       request('fresh', new Date(now.getTime() - 1 * HOUR)),
     ])
-    expect(await expireRequests(fs, now)).toEqual(['old'])
+    expect((await expireRequests(fs, now)).expired).toEqual(['old'])
     // It asked only for requests still waiting.
     expect(JSON.stringify(calls[0].body)).toContain('"requested"')
     const commits = calls.filter((c) => c.url.endsWith(':commit'))
@@ -72,16 +72,19 @@ describe('expire unanswered requests', () => {
     // Exactly at createdAt + 4 h it expires; a second earlier it does not. "now" is the Worker's own clock.
     const createdAt = new Date('2026-12-12T06:00:00Z')
     const at = new Date(createdAt.getTime() + 4 * HOUR)
-    expect(await expireRequests(fakeFirestore([request('r', createdAt)]).fs, at)).toEqual(['r'])
+    expect((await expireRequests(fakeFirestore([request('r', createdAt)]).fs, at)).expired).toEqual(['r'])
     expect(
-      await expireRequests(fakeFirestore([request('r', createdAt)]).fs, new Date(at.getTime() - 1000)),
+      (await expireRequests(fakeFirestore([request('r', createdAt)]).fs, new Date(at.getTime() - 1000)))
+        .expired,
     ).toEqual([])
     // The expiry setting stored with the request is used (C-037): 1 hour here.
     expect(
-      await expireRequests(
-        fakeFirestore([request('r', createdAt, 1)]).fs,
-        new Date(createdAt.getTime() + HOUR),
-      ),
+      (
+        await expireRequests(
+          fakeFirestore([request('r', createdAt, 1)]).fs,
+          new Date(createdAt.getTime() + HOUR),
+        )
+      ).expired,
     ).toEqual(['r'])
   })
 
@@ -102,10 +105,12 @@ describe('expire unanswered requests', () => {
       const body = String(init?.body)
       calls.push(body)
       // The owner confirmed "a" a moment ago: its precondition fails.
-      return body.includes('/bookings/a') ? new Response('{}', { status: 400 }) : new Response('{}')
+      return body.includes('/bookings/a')
+        ? new Response('{"error":{"status":"FAILED_PRECONDITION"}}', { status: 400 })
+        : new Response('{}')
     }) as typeof fetch
     const fs = firestoreRest({ base: BASE, token: () => Promise.resolve('t'), fetch: fetcher })
-    expect(await expireRequests(fs, now)).toEqual(['b'])
+    expect(await expireRequests(fs, now)).toEqual({ expired: ['b'], failed: [] })
     expect(calls).toHaveLength(2)
   })
 
@@ -144,9 +149,38 @@ describe('expire unanswered requests', () => {
         { FIREBASE_PROJECT_ID: 'demo-parlour', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' },
         fetcher,
       ),
-    ).toEqual([])
+    ).toEqual({ expired: [], failed: [] })
     expect(seen).toEqual([
       'http://127.0.0.1:8080/v1/projects/demo-parlour/databases/(default)/documents:runQuery Bearer owner',
     ])
+  })
+
+  it('any other failure (permissions, quota) is reported, and the other requests still expire', async () => {
+    const now = new Date('2026-12-12T10:00:00Z')
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith(':runQuery'))
+        return new Response(
+          JSON.stringify(
+            [
+              request('a', new Date(now.getTime() - 5 * HOUR)),
+              request('b', new Date(now.getTime() - 5 * HOUR)),
+            ].map((document) => ({ document })),
+          ),
+        )
+      return String(init?.body).includes('/bookings/a')
+        ? new Response('{"error":{"status":"PERMISSION_DENIED"}}', { status: 403 })
+        : new Response('{}')
+    }) as typeof fetch
+    const fs = firestoreRest({ base: BASE, token: () => Promise.resolve('t'), fetch: fetcher })
+    expect(await expireRequests(fs, now)).toEqual({
+      expired: ['b'],
+      failed: [{ id: 'a', error: 'commit failed: 403' }],
+    })
+  })
+
+  it('a broken service-account secret fails without echoing it', async () => {
+    await expect(serviceAccountToken('{ not json SECRET-PART', fetch)).rejects.toThrow(
+      /^service account JSON invalid$/,
+    )
   })
 })

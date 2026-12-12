@@ -48,7 +48,7 @@ afterAll(async () => {
 
 describe('expire unanswered requests on the emulator', () => {
   it('AC-1: a request older than the expiry setting becomes Expired, the slot reopens, and the customer is invited to book again', async () => {
-    expect(await expireRequests(fs(), new Date())).toEqual(['old'])
+    expect((await expireRequests(fs(), new Date())).expired).toEqual(['old'])
     const db = h.db('owner')
     const old = await db.doc('bookings/old').get()
     expect(old.get('status')).toBe('expired')
@@ -60,14 +60,34 @@ describe('expire unanswered requests on the emulator', () => {
     expect(Object.keys(day.get('holds') as object).sort()).toEqual(['answered', 'fresh'])
     expect(day.get('lastHold')).toBe('answered')
     // Running again changes nothing.
-    expect(await expireRequests(fs(), new Date())).toEqual([])
+    expect((await expireRequests(fs(), new Date())).expired).toEqual([])
   })
 
   it("V-1: expiry is judged on server time, never the customer's phone clock", async () => {
     // "fresh" was made an hour ago with 4 hours to answer: with the server's clock 3 h 59 min on, still waiting;
     // at 4 h on, expired.
     const created = Date.now() - HOUR
-    expect(await expireRequests(fs(), new Date(created + 4 * HOUR - 60_000))).toEqual([])
-    expect(await expireRequests(fs(), new Date(created + 4 * HOUR + 1_000))).toEqual(['fresh'])
+    expect((await expireRequests(fs(), new Date(created + 4 * HOUR - 60_000))).expired).toEqual([])
+    expect((await expireRequests(fs(), new Date(created + 4 * HOUR + 1_000))).expired).toEqual(['fresh'])
+  })
+
+  it('a request the owner answers between the read and the write is left as she answered it', async () => {
+    await h.seed((db) =>
+      db.doc('bookings/race').set({ ...booking(new Date(Date.now() - 5 * HOUR)), date: '2026-12-17' }),
+    )
+    const real = fs()
+    const racing = {
+      ...real,
+      // Right after the job reads the waiting requests, the owner confirms this one.
+      runQuery: async (q: unknown) => {
+        const docs = await real.runQuery(q)
+        await h.seed((db) => db.doc('bookings/race').update({ status: 'confirmed' }))
+        return docs
+      },
+    }
+    const result = await expireRequests(racing, new Date())
+    expect(result.expired).not.toContain('race')
+    expect(result.failed).toEqual([])
+    expect((await h.db('owner').doc('bookings/race').get()).get('status')).toBe('confirmed')
   })
 })

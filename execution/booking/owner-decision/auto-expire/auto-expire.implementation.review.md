@@ -1,6 +1,6 @@
 # Implementation review: BKG-011 Expire unanswered requests
-**Status**: In progress
-**Branch**: story/BKG-011-auto-expire  ·  **Issue**: #38  ·  **PR**: —
+**Status**: Done
+**Branch**: story/BKG-011-auto-expire  ·  **Issue**: #38  ·  **PR**: #110
 
 ## Plan
 
@@ -60,3 +60,11 @@ wiring: not configured → nothing; emulator → admin calls to the emulator.
 ## Deviations
 - C-044 (open, needs the person): going live needs the real Firebase project, a service-account key stored as
   the Worker secret, and the Cloudflare account. Nothing is deployed by this story.
+
+## Review fixes (PR #110 review: nothing must-fix)
+- Only a real "changed meanwhile" (400 FAILED_PRECONDITION) counts as skipped; any other failure (permissions,
+  quota) is reported per request and the others still expire; the cron logs failures with status only.
+- A malformed service-account secret fails with "service account JSON invalid", never echoing it.
+- Emulator test: the owner answers between the job's read and write — the booking stays as she answered it
+  (removing the updateTime guard failed it).
+- Free-plan limits (calls per run, daily reads) recorded in C-044, with the index-based fix if it ever grows.
