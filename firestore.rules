@@ -101,7 +101,9 @@ service cloud.firestore {
     }
     // A no-show must add exactly one to her count in the same write (checked on customers/{uid}).
     function closing(before, after, id) {
+      // Not while she has asked to move it (BKG-013): the owner answers that first.
       return before.status == 'confirmed' && request.time >= startOf(before)
+        && before.get('reschedule', null) == null
         && ((after.status == 'done' && after.diff(before).affectedKeys().hasOnly(['status', 'doneAt'])
              && after.doneAt == request.time)
           || (after.status == 'no-show' && after.diff(before).affectedKeys().hasOnly(['status', 'noShowAt'])
@@ -114,7 +116,9 @@ service cloud.firestore {
         + duration.value(minutesOf(before.start) - 330, 'm');
       return before.customerId == request.auth.uid
         && (before.status == 'requested' || before.status == 'confirmed') && after.status == 'cancelled'
-        && after.diff(before).affectedKeys().hasOnly(['status', 'cancelledAt'])
+        // A pending reschedule (BKG-013) goes with it.
+        && after.diff(before).affectedKeys().hasOnly(['status', 'cancelledAt', 'reschedule'])
+        && after.get('reschedule', null) == null
         && after.cancelledAt == request.time
         && request.time < start
         && (before.status == 'requested'
@@ -124,12 +128,15 @@ service cloud.firestore {
     function askingReschedule(before, after, id) {
       let r = after.get('reschedule', null);
       return before.customerId == request.auth.uid && before.status == 'confirmed'
-        // (One at a time: the new time's hold can only be written while none is pending — rescheduleHold.)
+        && before.get('reschedule', null) == null
         && after.diff(before).affectedKeys().hasOnly(['reschedule'])
         && r is map && r.keys().size() == 3 && r.keys().hasOnly(['date', 'start', 'requestedAt'])
         && r.requestedAt == request.time
         && r.date is string && r.date.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
         && validTime(r.start)
+        // Only a time the parlour offers, like a new request (hours, break, grid, notice, window).
+        && requestTimeOk({'minutes': before.minutes}, parlour(), parlourRules(),
+             timestamp.date(int(r.date[0:4]), int(r.date[5:7]), int(r.date[8:10])), minutesOf(r.start))
         // Never without the new time's hold, written in the same write.
         && getAfter(/databases/$(database)/documents/slots/$(r.date)).data.get('holds', {}).get(id + '_new', null)
           == {'start': r.start, 'minutes': before.minutes}
@@ -141,7 +148,8 @@ service cloud.firestore {
       return before.status == 'confirmed' && r != null && after.get('reschedule', null) == null
         && (after.diff(before).affectedKeys().hasOnly(['reschedule'])
           || (after.diff(before).affectedKeys().hasOnly(['reschedule', 'date', 'start', 'rescheduledAt'])
-              && after.date == r.date && after.start == r.start && after.rescheduledAt == request.time));
+              && after.date == r.date && after.start == r.start && after.rescheduledAt == request.time
+              && request.time < startOf(before) && request.time < startOf(r)));
     }
     function parlourRules() {
       return parlour().get('rules', {});
@@ -273,7 +281,9 @@ service cloud.firestore {
       let holds = after.get('holds', {}).diff(before.get('holds', {}));
       let id = after.get('released', '');
       return after.diff(before).affectedKeys().hasOnly(['holds', 'released'])
-        && id is string && holds.removedKeys() == [id].toSet()
+        && id is string && holds.removedKeys().size() > 0
+        // Its hold, and the hold of a reschedule it had asked for (BKG-013).
+        && holds.removedKeys().hasOnly([id, id + '_new'])
         && holds.addedKeys().size() == 0 && holds.changedKeys().size() == 0
         && getAfter(/databases/$(database)/documents/bookings/$(id)).data.status == 'cancelled';
     }

@@ -3,7 +3,6 @@ import {
   getDoc,
   getDocs,
   deleteField,
-  FieldPath,
   runTransaction,
   serverTimestamp,
   doc,
@@ -156,13 +155,33 @@ export function firebaseBookingStore(): BookingStore {
       const ref = doc(db, 'bookings', id)
       await runTransaction(db, async (tx) => {
         const booking = await tx.get(ref)
-        const slotRef = doc(db, 'slots', str(booking.get('date')))
+        // A suggestion's hold is on the suggested day (BKG-009); a pending move's on its asked day (BKG-013).
+        const day: unknown =
+          booking.get('status') === 'suggested' ? booking.get('suggestedDate') : booking.get('date')
+        const move: unknown = booking.get('reschedule')
+        const moveDay = move && typeof move === 'object' ? str((move as Record<string, unknown>).date) : ''
+        const slotRef = doc(db, 'slots', str(day))
+        const moveRef = moveDay && moveDay !== str(day) ? doc(db, 'slots', moveDay) : null
         const holds: unknown = (await tx.get(slotRef)).get('holds')
-        tx.update(ref, { status: 'cancelled', cancelledAt: serverTimestamp() })
-        if (holds && typeof holds === 'object' && id in holds)
-          tx.update(slotRef, new FieldPath('holds', id), deleteField(), 'released', id)
+        const moveHolds: unknown = moveRef ? (await tx.get(moveRef)).get('holds') : null
+        tx.update(ref, {
+          status: 'cancelled',
+          cancelledAt: serverTimestamp(),
+          ...(move ? { reschedule: deleteField() } : {}),
+        })
+        const has = (h: unknown, key: string) => Boolean(h && typeof h === 'object' && key in h)
+        // Each day's write names the booking in `released`, so the rules can check the holds are hers.
+        const here = [id, `${id}_new`].filter((k) => has(holds, k) && (k === id || !moveRef))
+        if (here.length)
+          tx.update(slotRef, {
+            ...Object.fromEntries(here.map((k) => [`holds.${k}`, deleteField()])),
+            released: id,
+          })
+        if (moveRef && has(moveHolds, `${id}_new`))
+          tx.update(moveRef, { [`holds.${id}_new`]: deleteField(), released: id })
       })
     },
+
     // The booking and its hold in one transaction that re-checks the time first (BKG-004/005, C-040).
     request: (id, booking, stillFree) => requestBooking(db, id, booking, stillFree),
     async find(id) {

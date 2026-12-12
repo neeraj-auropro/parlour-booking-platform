@@ -1,6 +1,6 @@
 # Implementation review: BKG-013 Reschedule a booking
-**Status**: In progress
-**Branch**: story/BKG-013-reschedule-booking  ·  **Issue**: #40  ·  **PR**: —
+**Status**: Done
+**Branch**: story/BKG-013-reschedule-booking  ·  **Issue**: #40  ·  **PR**: #112
 
 ## Plan
 
@@ -60,7 +60,17 @@ removed.
 | process: checks | `npm run check` 278 tests; build ok; rules 97 tests; reschedule, cancel, requests, confirm, decline, hold and request e2e 30/30 |
 
 ## Deviations
-- C-046 (market practice). Cancelling while a reschedule is pending leaves the asked time held until the owner
-  answers (follow-up with expiring reschedule requests).
+- C-046 (market practice).
 - Branched from `dev` while #111 (BKG-009) waits for CI; both touch the rules and the booking page — to be
   reconciled when #111 merges. GitHub Actions is blocked by billing (see #111).
+
+## Review fixes (PR #112 review: 1 must-fix, fixed)
+- **Must-fix**: cancelling while a move is pending now clears the request and frees the asked time too (rules:
+  `cancelling` may clear `reschedule`; `releasingCancelled` frees `<id>` and/or `<id>_new`, never anyone else's;
+  e2e: after cancelling, the day has no holds left).
+- Done / No-show wait until a pending move is answered (rule + owner screen note); approving needs the original
+  time not to have started and the new one not to have passed.
+- The asked time must be one the parlour offers (hours, break, grid, notice, window — `requestTimeOk`); a pending
+  request can't be replaced. Tests for each; mutations removing them failed the tests.
+- The picker can retry after a failed load.
+- Owner-side trust (approve/decline not forcing the hold move) recorded as accepted, like C-043.

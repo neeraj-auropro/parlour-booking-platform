@@ -25,6 +25,7 @@ export function RescheduleDialog({
   const [date, setDate] = useState(initial)
   const [options, setOptions] = useState<{ date: string; days: string[]; times: string[] } | null>(null)
   const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [chosen, setChosen] = useState<string | null>(null)
 
   useEffect(() => {
@@ -40,7 +41,7 @@ export function RescheduleDialog({
     return () => {
       live = false
     }
-  }, [load, date])
+  }, [load, date, attempt])
 
   const ready = options?.date === date ? options : null
   return (
@@ -68,9 +69,20 @@ export function RescheduleDialog({
           </div>
         )}
         {failed ? (
-          <p role="alert" className="text-danger">
-            Couldn&apos;t load the free times. Check your connection.
-          </p>
+          <div className="flex flex-col gap-2">
+            <p role="alert" className="text-danger">
+              Couldn&apos;t load the free times. Check your connection.
+            </p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setFailed(false)
+                setAttempt((n) => n + 1)
+              }}
+            >
+              Try again
+            </Button>
+          </div>
         ) : !ready ? (
           <Skeleton label="Loading free times" />
         ) : ready.times.length === 0 ? (

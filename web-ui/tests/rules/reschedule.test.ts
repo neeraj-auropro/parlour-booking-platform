@@ -82,12 +82,23 @@ async function decline(db: Db, id: string) {
 beforeAll(async () => {
   h = await rulesHarness('bkg013-reschedule')
   await h.seed(async (db) => {
-    await db.doc('settings/parlour').set({ rules: { cancelCutoffHours: 3 } })
+    await db.doc('settings/parlour').set({
+      hours: Object.fromEntries(
+        ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, { open: '10:00', close: '20:00' }]),
+      ),
+      breaks: [],
+      rules: { cancelCutoffHours: 3, windowDays: 14, minNoticeHours: 2, slotStepMinutes: 15 },
+    })
     await db.doc('bookings/conf').set(booking())
     await db.doc('bookings/req').set(booking({ status: 'requested' }))
     await db.doc('bookings/near').set(booking(ist(soon)))
     const pending = { date: D2, start: '17:30', requestedAt: new Date() }
     await db.doc('bookings/asked').set(booking({ reschedule: pending }))
+    // Started an hour ago, with a move still unanswered.
+    const ago = new Date(Date.now() - 3_600_000)
+    await db
+      .doc('bookings/pastAsked')
+      .set(booking({ ...ist(ago), reschedule: { date: D2, start: '17:30', requestedAt: new Date() } }))
     await db.doc(`slots/${D}`).set({
       holds: { conf: { start: '16:00', minutes: 60 }, asked: { start: '16:00', minutes: 60 } },
     })
@@ -124,6 +135,16 @@ describe('reschedule a booking rules', () => {
         .doc('bookings/asked')
         .update({ reschedule: { date: D2, start: '18:30', requestedAt: serverTimestamp() } }),
     )
+    // Only a time the parlour offers: not at night, not off the grid, not past the booking window.
+    await h.denied('customer', (db) => ask(db, 'conf', D2, '03:00'))
+    await h.denied('customer', (db) => ask(db, 'conf', D2, '17:37'))
+    await h.denied('customer', (db) => ask(db, 'conf', ahead(30), '17:30'))
+    // A pending request can't be replaced, even with a hold already there.
+    await h.denied('customer', (db) =>
+      db
+        .doc('bookings/asked')
+        .update({ reschedule: { date: D2, start: '17:30', requestedAt: serverTimestamp() } }),
+    )
     // A new hold alone, or her original hold touched, is refused.
     await h.denied('customer', (db) =>
       db
@@ -151,6 +172,44 @@ describe('reschedule a booking rules', () => {
     )
     await h.denied('owner', (db) =>
       db.doc('bookings/asked').update({ reschedule: deleteField(), status: 'cancelled' }),
+    )
+  })
+
+  it('cancelling while a reschedule is pending frees both times; done / no-show wait until it is answered', async () => {
+    // Cancelling frees only her own times, never someone else's.
+    await h.denied('customer', async (db) => {
+      const batch = db.batch()
+      batch.update(db.doc('bookings/conf'), { status: 'cancelled', cancelledAt: serverTimestamp() })
+      batch.update(db.doc(`slots/${D}`), {
+        'holds.conf': deleteField(),
+        'holds.asked': deleteField(),
+        released: 'conf',
+      })
+      await batch.commit()
+    })
+    await h.allowed('customer', async (db) => {
+      const batch = db.batch()
+      batch.update(db.doc('bookings/asked'), {
+        status: 'cancelled',
+        cancelledAt: serverTimestamp(),
+        reschedule: deleteField(),
+      })
+      batch.update(db.doc(`slots/${D}`), { 'holds.asked': deleteField(), released: 'asked' })
+      batch.update(db.doc(`slots/${D2}`), { 'holds.asked_new': deleteField(), released: 'asked' })
+      await batch.commit()
+    })
+    // Nor approve a move once the original time has started.
+    await h.denied('owner', (db) =>
+      db.doc('bookings/pastAsked').update({
+        date: D2,
+        start: '17:30',
+        reschedule: deleteField(),
+        rescheduledAt: serverTimestamp(),
+      }),
+    )
+    // The owner can't close a booking whose move is still unanswered.
+    await h.denied('owner', (db) =>
+      db.doc('bookings/pastAsked').update({ status: 'done', doneAt: serverTimestamp() }),
     )
   })
 })

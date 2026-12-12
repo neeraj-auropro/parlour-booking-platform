@@ -13,6 +13,8 @@ export interface OwnerBookingData {
     totalPrice: number
     status: string
     note: string
+    /** BKG-013: a move she asked for and the owner hasn't answered. */
+    reschedule?: { date: string; start: string } | null
   }
   /** From customers/{uid} (C-017). */
   customer: { name: string; phone: string }

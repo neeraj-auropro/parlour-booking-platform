@@ -115,4 +115,17 @@ describe('mark done or no-show', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Mark done' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("This booking can't be marked yet")
   })
+
+  it('a booking she asked to move can be marked only after that is answered (BKG-013)', async () => {
+    setup(
+      memoryStore(AFTER, {
+        ...DATA,
+        booking: { ...DATA.booking, reschedule: { date: '2026-12-17', start: '17:30' } },
+      }),
+    )
+    expect(
+      await screen.findByText('She asked to move this booking. Answer that in Requests first.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mark done' })).not.toBeInTheDocument()
+  })
 })

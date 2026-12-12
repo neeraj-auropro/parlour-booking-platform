@@ -122,3 +122,23 @@ test('V-1: if the owner declines the reschedule, the original confirmed booking 
     await o.context.close()
   }
 })
+
+test('cancelling while a move is pending frees both times', async ({ page }) => {
+  test.slow()
+  await confirmedThenAsk(page)
+  await page.getByRole('button', { name: 'Cancel booking' }).click()
+  await page
+    .getByRole('dialog', { name: 'Cancel your booking?' })
+    .getByRole('button', { name: 'Yes, cancel' })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Booking cancelled' })).toBeVisible()
+  // Neither her old time nor the one she asked for stays held.
+  await expect
+    .poll(async () => {
+      const day = (await (await fetch(`${DOCS}/slots/${DAY}`)).json()) as {
+        fields?: { holds?: { mapValue?: { fields?: Record<string, unknown> } } }
+      }
+      return Object.keys(day.fields?.holds?.mapValue?.fields ?? {})
+    })
+    .toEqual([])
+})
