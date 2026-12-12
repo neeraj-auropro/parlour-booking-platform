@@ -68,6 +68,20 @@ beforeAll(async () => {
     await db.doc('settings/parlour').set({ rules: { cancelCutoffHours: 3 } })
     await db.doc('bookings/req').set(booking('requested'))
     await db.doc('bookings/conf').set(booking('confirmed'))
+    await db.doc('bookings/old').set(booking('requested', { createdAt: new Date(Date.now() - 5 * HOUR) }))
+    const past = new Date(Date.now() - HOUR)
+    await db.doc('bookings/started').set(
+      booking('suggested', {
+        suggestedDate: past.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+        suggestedStart: past.toLocaleTimeString('en-GB', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }),
+        suggestedAt: new Date(Date.now() - 2 * HOUR),
+      }),
+    )
     await db.doc('bookings/sug').set(
       booking('suggested', {
         suggestedDate: D2,
@@ -109,6 +123,28 @@ describe('suggest a different time rules', () => {
       db.doc('bookings/req').update({ ...suggestion(D), suggestedAt: new Date() }),
     )
     await h.denied('owner', (db) => db.doc('bookings/req').update(suggestion(D, '25:00')))
+    // Not a request that has already expired.
+    await h.denied('owner', (db) => db.doc('bookings/old').update(suggestion(D)))
+    // The owner's hold path can't rewrite a hold whose booking isn't being suggested there, or touch two holds.
+    await h.denied('owner', (db) =>
+      db.doc(`slots/${D}`).update({ 'holds.conf': { start: '17:30', minutes: 60 }, lastHold: 'conf' }),
+    )
+    await h.denied('owner', async (db) => {
+      const batch = db.batch()
+      batch.update(db.doc('bookings/req'), suggestion(D))
+      batch.update(db.doc(`slots/${D}`), {
+        'holds.req': { start: '17:30', minutes: 60 },
+        'holds.conf': { start: '19:00', minutes: 60 },
+        lastHold: 'req',
+      })
+      await batch.commit()
+    })
+    await h.denied('owner', async (db) => {
+      const batch = db.batch()
+      batch.update(db.doc('bookings/req'), suggestion(D2))
+      batch.update(db.doc(`slots/${D}`), { 'holds.req': { start: '17:30', minutes: 60 }, lastHold: 'req' })
+      await batch.commit()
+    })
     // She accepts: Confirmed at the suggested day and time (its hold is already there).
     await h.expect((db) => db.doc('bookings/sug').update(accept(D2)), ONLY('customer'))
     await h.denied('customer', (db) => db.doc('bookings/sug').update(accept(D2, '16:00')))
@@ -125,7 +161,15 @@ describe('suggest a different time rules', () => {
   })
 
   it('V-1: if the customer neither accepts nor declines before expiry, the suggested slot is released', async () => {
-    // Too late to accept (suggested 5 hours ago, 4 hours to answer); the expiry job frees it (worker tests).
+    // Releasing the slot is the expiry job's (worker/test/expire.test.ts, tests/rules/auto-expire.test.ts); here:
+    // once the time to answer is over, or the suggested time has started, she can no longer take it.
     await h.denied('customer', (db) => db.doc('bookings/late').update(accept(D2, '18:30')))
+    await h.denied('customer', async (db) => {
+      const b = (await db.doc('bookings/started').get()).data() as {
+        suggestedDate: string
+        suggestedStart: string
+      }
+      await db.doc('bookings/started').update(accept(b.suggestedDate, b.suggestedStart))
+    })
   })
 })

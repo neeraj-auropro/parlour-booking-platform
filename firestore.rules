@@ -126,6 +126,8 @@ service cloud.firestore {
     // BKG-009: the owner suggests another day and time for a waiting request (C-045).
     function suggesting(before, after) {
       return before.status == 'requested' && after.status == 'suggested'
+        // Not a request that has already expired (by the server's clock).
+        && request.time < before.createdAt + duration.value(before.expiryHours, 'h')
         && after.diff(before).affectedKeys().hasOnly(['status', 'suggestedDate', 'suggestedStart', 'suggestedAt'])
         && after.suggestedAt == request.time
         && after.suggestedDate is string
@@ -138,7 +140,9 @@ service cloud.firestore {
         && after.diff(before).affectedKeys().hasOnly(['status', 'date', 'start', 'acceptedAt'])
         && after.date == before.suggestedDate && after.start == before.suggestedStart
         && after.acceptedAt == request.time
-        && request.time < before.suggestedAt + duration.value(before.expiryHours, 'h');
+        && request.time < before.suggestedAt + duration.value(before.expiryHours, 'h')
+        // …and never once the suggested time has started.
+        && request.time < startOf({'date': before.suggestedDate, 'start': before.suggestedStart});
     }
     function parlourRules() {
       return parlour().get('rules', {});

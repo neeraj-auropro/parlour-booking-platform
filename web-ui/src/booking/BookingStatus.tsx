@@ -153,27 +153,41 @@ export default function BookingStatus() {
           <p className="font-semibold">
             {`${shortDate(b.suggestedDate)} at ${timeLabel(b.suggestedStart)} instead of ${shortDate(b.date)} at ${timeLabel(b.start)}.`}
           </p>
-          {b.suggestedAt && (
-            <p className="text-muted">Please answer by {answerBy(b.suggestedAt, b.expiryHours)}.</p>
+          {suggestionOpen(b, store.now()) ? (
+            <>
+              {b.suggestedAt && (
+                <p className="text-muted">Please answer by {answerBy(b.suggestedAt, b.expiryHours)}.</p>
+              )}
+              {acceptFailed && (
+                <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
+                  Couldn&apos;t accept. It may have expired, or check your connection and try again.
+                </p>
+              )}
+              <Button loading={accepting} block onClick={() => void accept()}>
+                {`Accept ${timeLabel(b.suggestedStart)}`}
+              </Button>
+              <Button
+                variant="secondary"
+                block
+                disabled={accepting}
+                onClick={() => {
+                  setAsking(true)
+                }}
+              >
+                No, thanks
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-muted">The time to answer has passed. Please book again.</p>
+              <Link
+                to="/menu"
+                className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
+              >
+                Book again
+              </Link>
+            </>
           )}
-          {acceptFailed && (
-            <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
-              Couldn&apos;t accept. It may have expired, or check your connection and try again.
-            </p>
-          )}
-          <Button loading={accepting} block onClick={() => void accept()}>
-            {`Accept ${timeLabel(b.suggestedStart)}`}
-          </Button>
-          <Button
-            variant="secondary"
-            block
-            disabled={accepting}
-            onClick={() => {
-              setAsking(true)
-            }}
-          >
-            No, thanks
-          </Button>
         </div>
       )}
       {b.status === 'expired' && (
@@ -341,4 +355,11 @@ function CancelArea({
       ) : null}
     </div>
   )
+}
+
+/** A suggestion can be answered until her time to answer ends or the suggested time starts (BKG-009). */
+function suggestionOpen(b: SavedBooking, now: Date): boolean {
+  const answer = (b.suggestedAt ?? now).getTime() + b.expiryHours * 3_600_000
+  const start = Date.parse(`${b.suggestedDate ?? ''}T${b.suggestedStart ?? ''}:00+05:30`)
+  return now.getTime() < Math.min(answer, Number.isFinite(start) ? start : answer)
 }

@@ -1,6 +1,6 @@
 # Implementation review: BKG-009 Suggest a different time
-**Status**: In progress
-**Branch**: story/BKG-009-suggest-new-time  ·  **Issue**: #36  ·  **PR**: —
+**Status**: Done
+**Branch**: story/BKG-009-suggest-new-time  ·  **Issue**: #36  ·  **PR**: #111
 
 ## Plan
 
@@ -70,3 +70,20 @@ invalid time, accept at another time, accept after expiry, hold anywhere, someon
 
 ## Deviations
 - C-045 (market practice): any free time in the window; same time to answer, from the suggestion; No, thanks cancels.
+
+## Review fixes (PR #111 review: nothing must-fix)
+- She can't accept once the suggested time has started (rule + page); the expiry job ends a suggestion at her
+  answer deadline or its start, whichever is first; an expired request can't be suggested (rule + "expired" in
+  the store, also when the server refuses). Mutations removing either rule check failed the tests.
+- The owner sees suggestions waiting for an answer in "Awaiting her answer" on Requests (suggested time, what was
+  asked, and until when she has to answer).
+- Rules tests for misuse: rewriting a hold whose booking isn't being suggested there, two holds at once, a hold on
+  the wrong day, accepting after the start.
+- A same-day suggestion writes the hold with merge (no failure if the day's document is missing); her page offers
+  Book again instead of Accept once the time to answer is over.
+- Owner-side checks of the suggested time (offered, in the window) are on her screen only — owner-only, accepted.
+
+## CI
+GitHub Actions did not start (account billing / spending limit — for the person). Local substitute run: web-ui
+`npm run check` 280 tests, rules 98, scaffold 9, worker 24, full e2e 113 passed + 3 iPhone failures that pass when
+rerun alone (two timeouts in the long local run; the known local-only owner-sign-in reload flake).

@@ -208,4 +208,18 @@ describe('expire unanswered requests', () => {
     const commit = calls.find((c) => c.url.endsWith(':commit'))
     expect(JSON.stringify(commit?.body)).toContain('slots/2026-12-17')
   })
+
+  it('a suggestion whose time has started expires even if her time to answer has not run out', async () => {
+    // Suggested 1 hour ago (3 hours left to answer) for 17:30 on 12 Dec; it is now 17:31 in India.
+    const now = new Date('2026-12-12T12:01:00Z')
+    const doc = request('soon', new Date(now.getTime() - 9 * HOUR))
+    doc.fields = {
+      ...doc.fields,
+      status: { stringValue: 'suggested' },
+      suggestedDate: { stringValue: '2026-12-12' },
+      suggestedStart: { stringValue: '17:30' },
+      suggestedAt: { timestampValue: new Date(now.getTime() - HOUR).toISOString() },
+    } as typeof doc.fields
+    expect((await expireRequests(fakeFirestore([doc]).fs, now)).expired).toEqual(['soon'])
+  })
 })

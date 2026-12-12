@@ -387,4 +387,26 @@ describe('pending requests', () => {
       'That time was just taken. Pick another.',
     )
   })
+
+  it('suggestions waiting for her answer are listed apart, with the time suggested and the answer deadline', async () => {
+    setup(
+      memoryStore([
+        request('r1', {
+          customerName: 'Ritu',
+          status: 'suggested',
+          suggestedDate: '2026-12-17',
+          suggestedStart: '17:30',
+          suggestedAt: ago(30),
+        }),
+      ]),
+    )
+    const awaiting = await screen.findByRole('region', { name: 'Awaiting her answer' })
+    expect(within(awaiting).getByText('Ritu')).toBeInTheDocument()
+    expect(
+      within(awaiting).getByText('Suggested Thu 17 Dec · 5:30 PM (asked Wed 16 Dec · 4:00 PM)'),
+    ).toBeInTheDocument()
+    expect(within(awaiting).getByText('She has until Sat 12 Dec, 1:30 PM to answer')).toBeInTheDocument()
+    expect(screen.getByText('All caught up')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Confirm Ritu/ })).not.toBeInTheDocument()
+  })
 })

@@ -67,7 +67,8 @@ export interface ExpiryResult {
 }
 
 /**
- * Expires every request (or unanswered suggestion, from `suggestedAt`) whose `createdAt + expiryHours` has passed by `now` — the Worker's clock, a server's
+ * Expires every request whose `createdAt + expiryHours` has passed (an unanswered suggestion: `suggestedAt + expiryHours`
+ * or its suggested start, whichever is first) by `now` — the Worker's clock, a server's
  * (V-1). Each one is its own commit: the booking becomes Expired (only if it hasn't changed since it was read,
  * so an answer that just arrived wins) and its hold is removed, reopening the time (C-040). One failure never
  * stops the others.
@@ -91,7 +92,17 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<ExpiryRe
     const suggested = d.fields.status?.stringValue === 'suggested'
     const created = Date.parse((suggested ? d.fields.suggestedAt : d.fields.createdAt)?.timestampValue ?? '')
     const hours = Number(d.fields.expiryHours?.integerValue ?? '4')
-    if (!Number.isFinite(created) || created + hours * HOUR > now.getTime()) continue
+    // A suggestion also ends when its suggested time starts, whichever comes first (BKG-009).
+    const startsAt = suggested
+      ? Date.parse(
+          `${d.fields.suggestedDate?.stringValue ?? ''}T${d.fields.suggestedStart?.stringValue ?? ''}:00+05:30`,
+        )
+      : Number.POSITIVE_INFINITY
+    const deadline = Math.min(
+      created + hours * HOUR,
+      Number.isFinite(startsAt) ? startsAt : Number.POSITIVE_INFINITY,
+    )
+    if (!Number.isFinite(created) || deadline > now.getTime()) continue
     const id = d.name.split('/').pop() ?? ''
     const date = (suggested ? d.fields.suggestedDate : d.fields.date)?.stringValue ?? ''
     const writes: unknown[] = [

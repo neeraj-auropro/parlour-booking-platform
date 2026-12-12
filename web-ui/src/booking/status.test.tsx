@@ -236,4 +236,12 @@ describe('a suggested time (BKG-009)', () => {
     expect(store.cancel).toHaveBeenCalledWith('b1')
     expect(await screen.findByRole('heading', { name: 'Booking cancelled' })).toBeInTheDocument()
   })
+
+  it('once her time to answer is over, she is told so instead of being offered Accept', async () => {
+    // Suggested at 09:30, 4 hours to answer: at 14:00 it is over.
+    setup(statusStore(SUGGESTED, new Date('2026-12-12T08:30:00Z')))
+    expect(await screen.findByText('The time to answer has passed. Please book again.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+  })
 })
