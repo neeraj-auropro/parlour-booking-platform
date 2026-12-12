@@ -15,6 +15,10 @@ export interface PendingRequest {
   /** null until the server has set it. */
   createdAt: Date | null
   expiryHours: number
+  /** 'requested' (default), or 'confirmed' with a reschedule request (BKG-013). */
+  status?: string
+  /** BKG-013: the new time she asked for. */
+  reschedule?: { date: string; start: string } | null
 }
 
 export interface RequestData {
@@ -35,6 +39,10 @@ export interface RequestStore {
   confirm: (r: PendingRequest) => Promise<Problem | null>
   /** BKG-008: declines a still-waiting request with the reason she gave and frees its time; else the problem. */
   decline: (r: PendingRequest, reason: string) => Promise<Problem | null>
+  /** BKG-013: moves the confirmed booking to the time she asked for (its hold moves too). */
+  approveReschedule: (r: PendingRequest) => Promise<void>
+  /** BKG-013: keeps the booking as it was; the asked time's hold is freed. */
+  declineReschedule: (r: PendingRequest) => Promise<void>
 }
 
 export const RequestStoreContext = createContext<RequestStore | null>(null)

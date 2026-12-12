@@ -40,6 +40,37 @@ export function OwnerRequests() {
 
   const [declining, setDeclining] = useState<PendingRequest | null>(null)
 
+  /** BKG-013: approve (move) or decline (keep) a reschedule request. */
+  async function move(r: PendingRequest, approve: boolean) {
+    setBusy((b) => new Set(b).add(r.id))
+    setToast('')
+    setRefused((m) => ({ ...m, [r.id]: undefined }))
+    const to = r.reschedule ?? { date: r.date, start: r.start }
+    try {
+      if (approve) await store.approveReschedule(r)
+      else await store.declineReschedule(r)
+      setToast(
+        approve
+          ? `Moved: ${r.customerName}, ${shortDate(to.date)} · ${timeLabel(to.start)}`
+          : `Kept: ${r.customerName}, ${shortDate(r.date)} · ${timeLabel(r.start)}`,
+      )
+    } catch {
+      setRefused((m) => ({
+        ...m,
+        [r.id]: {
+          text: "Couldn't save. It may have changed, or check your connection.",
+          at: store.now().getTime(),
+        },
+      }))
+    } finally {
+      setBusy((b) => {
+        const next = new Set(b)
+        next.delete(r.id)
+        return next
+      })
+    }
+  }
+
   /** Confirm (BKG-007) or decline (BKG-008): busy per card, a reason on the card if it is refused. */
   async function answer(r: PendingRequest, decline?: string) {
     setBusy((b) => new Set(b).add(r.id))
@@ -109,7 +140,10 @@ export function OwnerRequests() {
     )
 
   const now = store.now()
+  // BKG-013: confirmed bookings she asked to move, apart from the waiting requests.
+  const moving = data.requests.filter((r) => r.status === 'confirmed' && r.reschedule)
   const waiting = data.requests
+    .filter((r) => r.status !== 'confirmed')
     // Expired requests leave (V-1) — except one she has just tapped, which stays for a minute with the reason.
     .filter(
       (r) =>
@@ -190,6 +224,47 @@ export function OwnerRequests() {
             )
           })}
         </ul>
+      )}
+      {moving.length > 0 && (
+        <section aria-labelledby="moving" className="flex flex-col gap-3">
+          <h2 id="moving" className="font-heading text-title">
+            Reschedule requests
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {moving.map((r) => {
+              const to = r.reschedule ?? { date: r.date, start: r.start }
+              return (
+                <li key={r.id} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+                  <p className="font-semibold">{r.customerName}</p>
+                  <p>{`${shortDate(r.date)} · ${timeLabel(r.start)} → ${shortDate(to.date)} · ${timeLabel(to.start)}`}</p>
+                  {refused[r.id] && (
+                    <p role="alert" className="rounded-control bg-danger-soft p-2 text-small text-danger">
+                      {refused[r.id]?.text}
+                    </p>
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="success"
+                      loading={busy.has(r.id)}
+                      aria-label={`Approve ${r.customerName}, ${shortDate(to.date)} ${timeLabel(to.start)}`}
+                      onClick={() => void move(r, true)}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={busy.has(r.id)}
+                      aria-label={`Keep ${r.customerName} at ${shortDate(r.date)} ${timeLabel(r.start)}`}
+                      onClick={() => void move(r, false)}
+                    >
+                      Keep old time
+                    </Button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       )}
       {declining && (
         <DeclineDialog

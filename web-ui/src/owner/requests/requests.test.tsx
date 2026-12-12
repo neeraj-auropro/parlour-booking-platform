@@ -70,6 +70,8 @@ function memoryStore(initial: PendingRequest[]) {
     },
     confirm: vi.fn(() => Promise.resolve(null)),
     decline: vi.fn(() => Promise.resolve(null)),
+    approveReschedule: vi.fn(() => Promise.resolve()),
+    declineReschedule: vi.fn(() => Promise.resolve()),
   }
   return store
 }
@@ -341,5 +343,37 @@ describe('pending requests', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
+  })
+
+  it('AC-1: picking a new free time sends a reschedule request and keeps the original slot held', async () => {
+    const store = memoryStore([
+      request('m1', {
+        customerName: 'Meena',
+        status: 'confirmed',
+        reschedule: { date: '2026-12-17', start: '17:30' },
+      }),
+    ])
+    setup(store)
+    const section = await screen.findByRole('region', { name: 'Reschedule requests' })
+    expect(within(section).getByText('Meena')).toBeInTheDocument()
+    expect(within(section).getByText('Wed 16 Dec · 4:00 PM → Thu 17 Dec · 5:30 PM')).toBeInTheDocument()
+    await userEvent.click(within(section).getByRole('button', { name: 'Approve Meena, Thu 17 Dec 5:30 PM' }))
+    expect(store.approveReschedule).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Moved: Meena, Thu 17 Dec · 5:30 PM')
+  })
+
+  it('V-1: if the owner declines the reschedule, the original confirmed booking remains as it was', async () => {
+    const store = memoryStore([
+      request('m1', {
+        customerName: 'Meena',
+        status: 'confirmed',
+        reschedule: { date: '2026-12-17', start: '17:30' },
+      }),
+    ])
+    setup(store)
+    const section = await screen.findByRole('region', { name: 'Reschedule requests' })
+    await userEvent.click(within(section).getByRole('button', { name: 'Keep Meena at Wed 16 Dec 4:00 PM' }))
+    expect(store.declineReschedule).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Kept: Meena, Wed 16 Dec · 4:00 PM')
   })
 })

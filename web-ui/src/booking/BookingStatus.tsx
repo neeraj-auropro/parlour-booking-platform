@@ -7,6 +7,7 @@ import { BookingStoreContext, type ParlourContact, type SavedBooking } from './b
 import { firebaseBookingStore } from './firebaseBookingStore'
 import { answerBy } from './answerBy'
 import { ItemList } from './ItemList'
+import { RescheduleDialog } from './RescheduleDialog'
 import { formatMinutes } from './packages'
 import { rupees } from './selection'
 
@@ -43,6 +44,23 @@ export default function BookingStatus() {
       }),
     [store],
   )
+
+  const [moving, setMoving] = useState(false)
+  const [sendingMove, setSendingMove] = useState(false)
+  const [moveError, setMoveError] = useState('')
+  const loadTimes = useMemo(() => (date: string) => store.rescheduleTimes(id, date), [store, id])
+  async function askMove(date: string, start: string) {
+    setSendingMove(true)
+    setMoveError('')
+    try {
+      await store.reschedule(id, date, start)
+      setMoving(false)
+    } catch {
+      setMoveError("Couldn't ask for that time. It may have just been taken — pick another, or try again.")
+    } finally {
+      setSendingMove(false)
+    }
+  }
 
   async function cancel() {
     setCancelling(true)
@@ -209,6 +227,27 @@ export default function BookingStatus() {
           onCancel={() => {
             setAsking(true)
           }}
+          onMove={() => {
+            setMoveError('')
+            setMoving(true)
+          }}
+        />
+      )}
+      {b.status === 'confirmed' && b.reschedule && (
+        <p className="rounded-control bg-info-soft p-3 text-info">
+          {`You asked to move it to ${shortDate(b.reschedule.date)} at ${timeLabel(b.reschedule.start)}. Waiting for the parlour.`}
+        </p>
+      )}
+      {moving && (
+        <RescheduleDialog
+          date={b.date}
+          load={loadTimes}
+          busy={sendingMove}
+          error={moveError}
+          onAsk={(date, start) => void askMove(date, start)}
+          onClose={() => {
+            if (!sendingMove) setMoving(false)
+          }}
         />
       )}
       {cancelFailed && (
@@ -261,12 +300,14 @@ function CancelArea({
   tooLate,
   parlour,
   onCancel,
+  onMove,
 }: {
   booking: SavedBooking
   now: Date
   tooLate: boolean
   parlour: ParlourContact
   onCancel: () => void
+  onMove: () => void
 }) {
   if (booking.status !== 'requested' && booking.status !== 'confirmed') return null
   const start = new Date(`${booking.date}T${booking.start}:00+05:30`)
@@ -274,9 +315,17 @@ function CancelArea({
   const cutoff = start.getTime() - parlour.cancelCutoffHours * 3_600_000
   if (!tooLate && (booking.status === 'requested' || now.getTime() <= cutoff))
     return (
-      <Button variant="secondary" block onClick={onCancel}>
-        Cancel booking
-      </Button>
+      <div className="flex flex-col gap-2">
+        {/* BKG-013: a confirmed booking can be moved (once at a time) while it can still be cancelled. */}
+        {booking.status === 'confirmed' && !booking.reschedule && (
+          <Button variant="secondary" block onClick={onMove}>
+            Change time
+          </Button>
+        )}
+        <Button variant="secondary" block onClick={onCancel}>
+          Cancel booking
+        </Button>
+      </div>
     )
   const hours = `${String(parlour.cancelCutoffHours)} hour${parlour.cancelCutoffHours === 1 ? '' : 's'}`
   return (

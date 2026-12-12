@@ -25,8 +25,8 @@ vi.mock('firebase/firestore', () => {
   return {
     Timestamp,
     collection: () => ({ path: 'bookings' }),
-    where: () => ({}),
-    query: (c: { path: string }) => c,
+    where: (field: string) => ({ field }),
+    query: (c: { path: string }, w: { field: string }) => ({ path: `${c.path}?${w.field}` }),
     getDoc: () => Promise.resolve({ get: () => undefined }),
     getDocs: () => Promise.resolve({ docs: [] }),
     serverTimestamp: () => 'server-time',
@@ -64,7 +64,11 @@ const booking = (id: string, customerId: string) => ({
     createdAt: new Timestamp(Date.parse('2026-12-12T04:00:00Z')),
   }),
 })
-const requests = (...docs: ReturnType<typeof booking>[]) => listeners.get('bookings')?.next({ docs })
+const requests = (...docs: ReturnType<typeof booking>[]) => {
+  // No reschedule requests (BKG-013), then the waiting requests.
+  listeners.get('bookings?reschedule.date')?.next({ docs: [] })
+  listeners.get('bookings?status')?.next({ docs })
+}
 const customer = (uid: string, name: string) =>
   listeners.get(`customers/${uid}`)?.next({ get: (f: string) => (f === 'name' ? name : undefined) })
 

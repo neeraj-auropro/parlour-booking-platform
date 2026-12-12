@@ -11,6 +11,7 @@ import {
   serverTimestamp,
   Timestamp,
   where,
+  type QueryDocumentSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore'
 import type { Block } from '../../booking/blocks'
@@ -105,6 +106,45 @@ export function firebaseRequestStore(): RequestStore {
         return null
       })
     },
+    // BKG-013: the booking moves to the asked time; its hold moves with it, in one transaction.
+    async approveReschedule(r) {
+      const ref = doc(db, 'bookings', r.id)
+      await runTransaction(db, async (tx) => {
+        const b = await tx.get(ref)
+        const to: unknown = b.get('reschedule')
+        if (!to || typeof to !== 'object' || b.get('status') !== 'confirmed') throw new Error('changed')
+        const date = str((to as Record<string, unknown>).date)
+        const start = str((to as Record<string, unknown>).start)
+        const minutes = num(b.get('minutes'))
+        tx.update(ref, { date, start, reschedule: deleteField(), rescheduledAt: serverTimestamp() })
+        const from = str(b.get('date'))
+        if (from !== date) tx.update(doc(db, 'slots', from), new FieldPath('holds', r.id), deleteField())
+        tx.update(
+          doc(db, 'slots', date),
+          new FieldPath('holds', `${r.id}_new`),
+          deleteField(),
+          new FieldPath('holds', r.id),
+          { start, minutes },
+          'lastHold',
+          r.id,
+        )
+      })
+    },
+    // BKG-013 V-1: the booking stays exactly as it was; only the request and its hold go.
+    async declineReschedule(r) {
+      const ref = doc(db, 'bookings', r.id)
+      await runTransaction(db, async (tx) => {
+        const b = await tx.get(ref)
+        const to: unknown = b.get('reschedule')
+        if (!to || typeof to !== 'object') throw new Error('changed')
+        tx.update(ref, { reschedule: deleteField() })
+        tx.update(
+          doc(db, 'slots', str((to as Record<string, unknown>).date)),
+          new FieldPath('holds', `${r.id}_new`),
+          deleteField(),
+        )
+      })
+    },
     watch(cb, onError) {
       let raw: Raw[] | undefined
       let menu: MenuData | undefined
@@ -121,50 +161,86 @@ export function firebaseRequestStore(): RequestStore {
           })),
         })
       }
+      // Waiting requests and (BKG-013) confirmed bookings with a reschedule request, kept apart then joined.
+      let requested: Raw[] = []
+      let rescheduling: Raw[] = []
+      let seen = 0
+      const toRaw = (d: QueryDocumentSnapshot): Raw => {
+        const data = d.data({ serverTimestamps: 'estimate' })
+        const items: unknown = data.items
+        const r: unknown = data.reschedule
+        return {
+          id: d.id,
+          customerId: str(data.customerId),
+          date: str(data.date),
+          start: str(data.start),
+          minutes: num(data.minutes),
+          items: Array.isArray(items) ? items.flatMap(item) : [],
+          totalPrice: num(data.totalPrice),
+          createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : null,
+          expiryHours: num(data.expiryHours),
+          status: str(data.status),
+          reschedule:
+            r && typeof r === 'object'
+              ? {
+                  date: str((r as Record<string, unknown>).date),
+                  start: str((r as Record<string, unknown>).start),
+                }
+              : null,
+        }
+      }
+      const changed = () => {
+        if (seen < 2) return
+        raw = [...requested, ...rescheduling]
+        // Names live in customers/{uid} (C-017): watch each customer shown, once, and stop when she leaves the list.
+        const shown = new Set(raw.map((r) => r.customerId))
+        for (const [uid, stop] of nameWatches)
+          if (!shown.has(uid)) {
+            stop()
+            nameWatches.delete(uid)
+            names.delete(uid)
+          }
+        for (const { customerId } of raw)
+          if (customerId && !nameWatches.has(customerId))
+            nameWatches.set(
+              customerId,
+              onSnapshot(
+                doc(db, 'customers', customerId),
+                (c) => {
+                  names.set(customerId, str(c.get('name')) || 'Customer')
+                  emit()
+                },
+                () => {
+                  names.set(customerId, 'Customer')
+                  emit()
+                },
+              ),
+            )
+        emit()
+      }
+      let first = [true, true]
+      const arrived = (which: 0 | 1) => {
+        if (first[which]) {
+          first = which === 0 ? [false, first[1]] : [first[0], false]
+          seen++
+        }
+        changed()
+      }
       const stopRequests = onSnapshot(
         // Sorted on the phone (oldest first), so no composite index is needed.
         query(collection(db, 'bookings'), where('status', '==', 'requested')),
         (snap) => {
-          raw = snap.docs.map((d) => {
-            const data = d.data({ serverTimestamps: 'estimate' })
-            const items: unknown = data.items
-            return {
-              id: d.id,
-              customerId: str(data.customerId),
-              date: str(data.date),
-              start: str(data.start),
-              minutes: num(data.minutes),
-              items: Array.isArray(items) ? items.flatMap(item) : [],
-              totalPrice: num(data.totalPrice),
-              createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : null,
-              expiryHours: num(data.expiryHours),
-            }
-          })
-          // Names live in customers/{uid} (C-017): watch each customer shown, once, and stop when she leaves the list.
-          const shown = new Set(raw.map((r) => r.customerId))
-          for (const [uid, stop] of nameWatches)
-            if (!shown.has(uid)) {
-              stop()
-              nameWatches.delete(uid)
-              names.delete(uid)
-            }
-          for (const { customerId } of raw)
-            if (customerId && !nameWatches.has(customerId))
-              nameWatches.set(
-                customerId,
-                onSnapshot(
-                  doc(db, 'customers', customerId),
-                  (c) => {
-                    names.set(customerId, str(c.get('name')) || 'Customer')
-                    emit()
-                  },
-                  () => {
-                    names.set(customerId, 'Customer')
-                    emit()
-                  },
-                ),
-              )
-          emit()
+          requested = snap.docs.map(toRaw)
+          arrived(0)
+        },
+        onError,
+      )
+      const stopReschedules = onSnapshot(
+        // A single-field range on the nested date: no composite index needed.
+        query(collection(db, 'bookings'), where('reschedule.date', '>', '')),
+        (snap) => {
+          rescheduling = snap.docs.map(toRaw).filter((r) => r.status === 'confirmed')
+          arrived(1)
         },
         onError,
       )
@@ -174,6 +250,7 @@ export function firebaseRequestStore(): RequestStore {
       }, onError)
       return () => {
         stopRequests()
+        stopReschedules()
         stopMenu()
         nameWatches.forEach((stop) => {
           stop()
