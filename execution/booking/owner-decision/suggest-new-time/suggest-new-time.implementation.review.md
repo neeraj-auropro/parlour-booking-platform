@@ -34,3 +34,39 @@ Notifications (NTF), suggesting several times at once.
 
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007) and the 2026-12-11 instruction. Plan written 2026-12-12.
+
+## Built
+- Requests screen: **Suggest another time** on each card → `SuggestDialog` (booking days; the free start times that
+  fit the request on the chosen day, its own hold not counted; **Suggest 5:30 PM**); "Suggested to Sneha: …";
+  a refusal ("That time was just taken. Pick another.", cancelled, answered) shows in the dialog.
+- `firebaseRequestStore.suggestTimes` / `suggest` (one transaction: request still Requested, time still free;
+  booking → Suggested with suggestedDate/Start and server time; hold moved — same day: replaced; other day:
+  removed from the original day and set on the new one).
+- Customer page: "The parlour suggests another time", "Thu 17 Dec at 5:30 PM instead of Wed 16 Dec at 4:00 PM.",
+  "Please answer by …", **Accept 5:30 PM** (→ Confirmed at the new time) and **No, thanks** (the cancel dialog;
+  frees the suggested time). `firebaseBookingStore.accept`; cancel frees the hold on the suggested day.
+- Expiry job: also suggestions, counted from `suggestedAt`, freeing the suggested day's hold.
+- `firestore.rules`: `suggesting` (owner; Requested → Suggested; only those fields; server time; valid date and
+  time); `suggestedHold` (owner sets exactly the suggested hold of a booking suggested in the same write);
+  `accepting` (her own; Suggested → Confirmed at the suggested day and time; server time; before it expires);
+  `cancelling` covers suggestions (until the suggested start).
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | screen `requests.test.tsx` (dialog days/times, suggest, refusal) and `status.test.tsx` (suggestion shown, Accept → booked at 5:30, No, thanks → cancelled), rules `tests/rules/suggest-time.test.ts` (same day and other day, owner only for every identity; wrong hold, confirmed booking, extra fields, phone time, bad time refused; accept: hers only, exact day and time, no other fields; decline frees the hold), e2e `e2e/suggest-time.spec.ts` (customer asks 4:00 PM, owner suggests 5:30 PM, her page shows it, a visitor sees 4:00 PM free and 5:30 PM full, she accepts → You're booked! at 5:30 PM) | pass |
+| V-1 | worker `test/expire.test.ts` (suggestion expiry counted from suggestedAt; suggested day's hold freed), emulator `tests/rules/auto-expire.test.ts` (unanswered suggestion → Expired, hold freed), rules (accepting after expiry refused) | pass |
+
+Tests failed before the implementation. **Mutations** (each failed a test): any status suggested, phone time,
+invalid time, accept at another time, accept after expiry, hold anywhere, someone else accepting.
+
+## Verified
+| Item | Evidence |
+|---|---|
+| ui: prototype `#owner-requests` ("Suggest another time") / `#booking-status` | `screenshots/` suggest dialog; customer suggestion with Accept / No, thanks; Android and iPhone |
+| ui: states / a11y | loading times, none that day, chosen, busy, refused, failure; Accept busy/failure; axe on the dialog |
+| data | rules updated in this PR; rules tests for every identity; transactions; server time |
+| process: checks | web-ui `npm run check` 278 tests, build ok, rules 98 tests; worker 23 tests; suggest, cancel, decline, confirm, expiry and requests e2e 20/20 |
+
+## Deviations
+- C-045 (market practice): any free time in the window; same time to answer, from the suggestion; No, thanks cancels.
