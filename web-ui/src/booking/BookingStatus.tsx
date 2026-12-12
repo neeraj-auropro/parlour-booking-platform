@@ -109,7 +109,9 @@ export default function BookingStatus() {
                   ? 'Thanks for visiting!'
                   : b.status === 'no-show'
                     ? 'Missed appointment'
-                    : 'Your booking'}
+                    : b.status === 'expired'
+                      ? 'Request expired'
+                      : 'Your booking'}
       </h1>
       {b.status === 'requested' && (
         <p className="text-muted">
@@ -127,6 +129,19 @@ export default function BookingStatus() {
             className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
             Leave a review
+          </Link>
+        </div>
+      )}
+      {b.status === 'expired' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-muted">
+            The parlour couldn&apos;t answer in time, so the time was released. Please choose another time.
+          </p>
+          <Link
+            to="/menu"
+            className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
+          >
+            Book again
           </Link>
         </div>
       )}
