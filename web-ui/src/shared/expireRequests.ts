@@ -1,7 +1,8 @@
 // BKG-011: expire booking requests the owner did not answer in time. Runs on the Worker's cron, writing to
 // Firestore through its REST API as a service account (so the security rules don't apply here). Only standard
-// fetch is used (no dependencies), so the same code runs in the Workers runtime, in the web app's emulator tests
-// and end to end. The service-account sign-in is in serviceAccount.ts.
+// fetch is used (no dependencies), so the same code runs in the Workers runtime (worker/src/index.ts imports it from
+// here), in the web app's emulator tests and end to end. It lives in web-ui so web-ui stays self-contained (its
+// scaffold tests copy only this folder); the app itself never imports it. Sign-in is worker/src/serviceAccount.ts.
 /** The two Firestore REST calls the job needs. */
 export interface Firestore {
   /** Documents of a structured query (each with name, fields, updateTime). */

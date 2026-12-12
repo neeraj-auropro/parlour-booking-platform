@@ -2,7 +2,7 @@
 // Every /api/* route requires a valid Firebase ID token; /health is public.
 import type { JWTVerifyGetKey } from 'jose'
 import { bearer, firebaseKeys, verifyFirebaseToken } from './auth'
-import { expireRequests, firestoreRest, type ExpiryResult } from './expire'
+import { expireRequests, firestoreRest, type ExpiryResult } from '../../web-ui/src/shared/expireRequests'
 import { serviceAccountToken } from './serviceAccount'
 
 export interface Env {

@@ -1,7 +1,7 @@
 // BKG-011 end to end on the emulators: a request the parlour didn't answer expires (the Worker's job, run here
 // against the emulator) and the customer, page still open, is invited to book again.
 import { expect, test, type Page } from '@playwright/test'
-import { expireRequests, firestoreRest } from '../../worker/src/expire'
+import { expireRequests, firestoreRest } from '../src/shared/expireRequests'
 import { timeLabel } from '../src/booking/availability'
 import { shortDate } from '../src/booking/blocks'
 import { parlourDate } from '../src/booking/slots'

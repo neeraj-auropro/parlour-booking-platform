@@ -1,7 +1,7 @@
-// BKG-011: the Worker's expiry job (worker/src/expire.ts) run against the Firestore emulator as its admin.
+// BKG-011: the Worker's expiry job (src/shared/expireRequests.ts) run against the Firestore emulator as its admin.
 // Runs inside the emulators: npm run test:rules
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { expireRequests, firestoreRest } from '../../../worker/src/expire'
+import { expireRequests, firestoreRest } from '../../src/shared/expireRequests'
 import { rulesHarness, UID, type Harness } from './harness'
 
 const NAME = 'bkg011-expire'

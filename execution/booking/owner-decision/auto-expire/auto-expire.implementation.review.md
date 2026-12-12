@@ -31,7 +31,7 @@ person's Cloudflare and Firebase accounts — C-044).
 Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12-12.
 
 ## Built
-- `worker/src/expire.ts`: `firestoreRest` (runQuery / commit over Firestore's REST API), `expireRequests(fs, now)`
+- `web-ui/src/shared/expireRequests.ts` (used by the Worker): `firestoreRest` (runQuery / commit over Firestore's REST API), `expireRequests(fs, now)`
   (requests whose `createdAt + expiryHours` ≤ the Worker's `now` → one commit each: Expired + `expiredAt` request
   time, guarded by the booking's `updateTime`, and its hold removed from `slots/{date}`), `serviceAccountToken`
   (Google's JWT-bearer flow, Firestore scope only).
@@ -68,5 +68,6 @@ wiring: not configured → nothing; emulator → admin calls to the emulator.
 - Emulator test: the owner answers between the job's read and write — the booking stays as she answered it
   (removing the updateTime guard failed it).
 - Free-plan limits (calls per run, daily reads) recorded in C-044, with the index-based fix if it ever grows.
-- CI fix: the web app's tests import `worker/src/expire.ts`, so it has no dependencies now; the service-account
-  sign-in (jose) moved to `worker/src/serviceAccount.ts` (the web-ui job doesn't install the Worker's packages).
+- CI fix: the expiry module has no dependencies and lives in `web-ui/src/shared/expireRequests.ts` (the web app
+  stays self-contained — its scaffold tests copy only `web-ui/`); the Worker imports it from there; the
+  service-account sign-in (jose) is `worker/src/serviceAccount.ts`.
