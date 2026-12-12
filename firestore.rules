@@ -87,10 +87,12 @@ service cloud.firestore {
       allow update: if isOwner()
         && (confirming(resource.data, request.resource.data) || declining(resource.data, request.resource.data)
             // BKG-010: after its start time, Done or No-show.
-            || closing(resource.data, request.resource.data, id))
+            || closing(resource.data, request.resource.data, id)
+            // BKG-009: or suggests another time.
+            || suggesting(resource.data, request.resource.data))
         // BKG-012: or she cancels her own booking (C-042: a request any time before it starts; a confirmed
-        // booking only until the cut-off, by the server's clock).
-        || signedIn() && cancelling(resource.data, request.resource.data);
+        // booking only until the cut-off, by the server's clock); BKG-009: or accepts a suggested time.
+        || signedIn() && (cancelling(resource.data, request.resource.data) || accepting(resource.data, request.resource.data));
       allow delete: if false;
     }
     function startOf(b) {
@@ -107,16 +109,36 @@ service cloud.firestore {
              && getAfter(/databases/$(database)/documents/customers/$(before.customerId)).data.get('noShows', 0)
                 == get(/databases/$(database)/documents/customers/$(before.customerId)).data.get('noShows', 0) + 1));
     }
+    // A suggestion (BKG-009) counts from the suggested day and time and, like a request, can be withdrawn until then.
     function cancelling(before, after) {
-      let start = timestamp.date(int(before.date[0:4]), int(before.date[5:7]), int(before.date[8:10]))
-        + duration.value(minutesOf(before.start) - 330, 'm');
+      let start = before.status == 'suggested'
+        ? startOf({'date': before.suggestedDate, 'start': before.suggestedStart})
+        : startOf(before);
       return before.customerId == request.auth.uid
-        && (before.status == 'requested' || before.status == 'confirmed') && after.status == 'cancelled'
+        && (before.status == 'requested' || before.status == 'confirmed' || before.status == 'suggested')
+        && after.status == 'cancelled'
         && after.diff(before).affectedKeys().hasOnly(['status', 'cancelledAt'])
         && after.cancelledAt == request.time
         && request.time < start
-        && (before.status == 'requested'
+        && (before.status != 'confirmed'
             || request.time <= start - duration.value(parlourRules().get('cancelCutoffHours', 3), 'h'));
+    }
+    // BKG-009: the owner suggests another day and time for a waiting request (C-045).
+    function suggesting(before, after) {
+      return before.status == 'requested' && after.status == 'suggested'
+        && after.diff(before).affectedKeys().hasOnly(['status', 'suggestedDate', 'suggestedStart', 'suggestedAt'])
+        && after.suggestedAt == request.time
+        && after.suggestedDate is string
+        && after.suggestedDate.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && validTime(after.suggestedStart);
+    }
+    // She accepts it before it expires (counted from the suggestion, C-045): Confirmed at the suggested time.
+    function accepting(before, after) {
+      return before.customerId == request.auth.uid && before.status == 'suggested' && after.status == 'confirmed'
+        && after.diff(before).affectedKeys().hasOnly(['status', 'date', 'start', 'acceptedAt'])
+        && after.date == before.suggestedDate && after.start == before.suggestedStart
+        && after.acceptedAt == request.time
+        && request.time < before.suggestedAt + duration.value(before.expiryHours, 'h');
     }
     function parlourRules() {
       return parlour().get('rules', {});
@@ -252,6 +274,15 @@ service cloud.firestore {
         && holds.addedKeys().size() == 0 && holds.changedKeys().size() == 0
         && getAfter(/databases/$(database)/documents/bookings/$(id)).data.status == 'cancelled';
     }
+    function suggestedHold(before, after, date) {
+      let id = after.get('lastHold', '');
+      let holds = after.get('holds', {}).diff(before.get('holds', {}));
+      let b = getAfter(/databases/$(database)/documents/bookings/$(id)).data;
+      return after.diff(before).affectedKeys().hasOnly(['holds', 'lastHold'])
+        && id is string && holds.affectedKeys() == [id].toSet() && holds.removedKeys().size() == 0
+        && b.status == 'suggested' && b.suggestedDate == date
+        && after.holds[id] == {'start': b.suggestedStart, 'minutes': b.minutes};
+    }
     function holdsRemovedOnly(before, after) {
       let holds = after.get('holds', {}).diff(before.get('holds', {}));
       return after.diff(before).affectedKeys().hasOnly(['holds'])
@@ -259,8 +290,11 @@ service cloud.firestore {
     }
     match /slots/{date} {
       allow read: if true;
-      allow create: if signedIn() && newHoldOnly({}, request.resource.data, date);
+      allow create: if signedIn() && newHoldOnly({}, request.resource.data, date)
+        || isOwner() && suggestedHold({}, request.resource.data, date);
       allow update: if signedIn() && newHoldOnly(resource.data, request.resource.data, date)
+        // BKG-009: the owner puts a suggested booking's hold at the suggested time.
+        || isOwner() && suggestedHold(resource.data, request.resource.data, date)
         // BKG-008/011/012: the owner frees time by removing holds — never adds or changes one.
         || isOwner() && holdsRemovedOnly(resource.data, request.resource.data)
         // BKG-012: the hold of a cancelled booking (named in `released`) is freed; only she can cancel her own.

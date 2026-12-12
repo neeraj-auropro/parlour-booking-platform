@@ -35,6 +35,10 @@ export interface RequestStore {
   confirm: (r: PendingRequest) => Promise<Problem | null>
   /** BKG-008: declines a still-waiting request with the reason she gave and frees its time; else the problem. */
   decline: (r: PendingRequest, reason: string) => Promise<Problem | null>
+  /** BKG-009: the days she may suggest, and the free start times on `date` that fit the request (its hold ignored). */
+  suggestTimes: (r: PendingRequest, date: string) => Promise<{ days: string[]; times: string[] }>
+  /** BKG-009: suggests `date` `start`, moving the request's hold there, unless something stands in the way. */
+  suggest: (r: PendingRequest, date: string, start: string) => Promise<Problem | null>
 }
 
 export const RequestStoreContext = createContext<RequestStore | null>(null)

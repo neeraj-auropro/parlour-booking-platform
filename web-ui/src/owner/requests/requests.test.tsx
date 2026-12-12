@@ -70,6 +70,13 @@ function memoryStore(initial: PendingRequest[]) {
     },
     confirm: vi.fn(() => Promise.resolve(null)),
     decline: vi.fn(() => Promise.resolve(null)),
+    suggestTimes: vi.fn((_r: PendingRequest, date: string) =>
+      Promise.resolve({
+        days: ['2026-12-16', '2026-12-17'],
+        times: date === '2026-12-16' ? ['17:30', '18:00'] : ['10:00'],
+      }),
+    ),
+    suggest: vi.fn(() => Promise.resolve(null)),
   }
   return store
 }
@@ -341,5 +348,43 @@ describe('pending requests', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
+  })
+
+  it('AC-1: suggesting 17:30 holds 17:30, reopens the original slot, and the customer can accept or decline', async () => {
+    const store = memoryStore([request('r1')])
+    setup(store)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Suggest another time for Sneha, Wed 16 Dec 4:00 PM' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Suggest another time to Sneha' })
+    // Free times that fit her services, for the day chosen (her own day first).
+    const times = await within(dialog).findByRole('group', { name: 'Free times' })
+    expect(
+      within(times)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['5:30 PM', '6:00 PM'])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Thu 17 Dec' }))
+    expect(await within(dialog).findByRole('button', { name: '10:00 AM' })).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Wed 16 Dec' }))
+    await userEvent.click(await within(dialog).findByRole('button', { name: '5:30 PM' }))
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Suggest 5:30 PM' }))
+    expect(store.suggest).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }), '2026-12-16', '17:30')
+    expect(await screen.findByRole('status')).toHaveTextContent('Suggested to Sneha: Wed 16 Dec · 5:30 PM')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a suggestion that is refused (time just taken) says why in the dialog', async () => {
+    const store = memoryStore([request('r1')])
+    store.suggest = vi.fn(() => Promise.resolve({ kind: 'taken' as const }))
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: /^Suggest another time for Sneha/ }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(await within(dialog).findByRole('button', { name: '6:00 PM' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Suggest 6:00 PM' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'That time was just taken. Pick another.',
+    )
   })
 })

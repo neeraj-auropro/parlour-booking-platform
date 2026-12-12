@@ -184,4 +184,28 @@ describe('expire unanswered requests', () => {
       /^service account JSON invalid$/,
     )
   })
+
+  it('V-1: if the customer neither accepts nor declines before expiry, the suggested slot is released', async () => {
+    const now = new Date('2026-12-12T10:00:00Z')
+    const suggested = (id: string, suggestedAt: Date) => ({
+      ...request(id, new Date(now.getTime() - 9 * HOUR)),
+      fields: {
+        ...request(id, new Date(now.getTime() - 9 * HOUR)).fields,
+        status: { stringValue: 'suggested' },
+        suggestedDate: { stringValue: '2026-12-17' },
+        suggestedStart: { stringValue: '17:30' },
+        suggestedAt: { timestampValue: suggestedAt.toISOString() },
+      },
+    })
+    // Asked 9 hours ago, but the suggestion was made 1 hour ago: she still has 3 hours. The other's is 5 hours old.
+    const { calls, fs } = fakeFirestore([
+      suggested('recent', new Date(now.getTime() - HOUR)),
+      suggested('stale', new Date(now.getTime() - 5 * HOUR)),
+    ])
+    expect((await expireRequests(fs, now)).expired).toEqual(['stale'])
+    // Suggestions are looked for too, and the suggested day's hold is the one freed.
+    expect(JSON.stringify(calls[0].body)).toContain('"suggested"')
+    const commit = calls.find((c) => c.url.endsWith(':commit'))
+    expect(JSON.stringify(commit?.body)).toContain('slots/2026-12-17')
+  })
 })
