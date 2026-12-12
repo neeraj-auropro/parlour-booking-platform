@@ -1,8 +1,7 @@
 // BKG-011: expire booking requests the owner did not answer in time. Runs on the Worker's cron, writing to
 // Firestore through its REST API as a service account (so the security rules don't apply here). Only standard
-// fetch and jose are used, so the same code runs in the Workers runtime, in Node tests and against the emulator.
-import { importPKCS8, SignJWT } from 'jose'
-
+// fetch is used (no dependencies), so the same code runs in the Workers runtime, in the web app's emulator tests
+// and end to end. The service-account sign-in is in serviceAccount.ts.
 /** The two Firestore REST calls the job needs. */
 export interface Firestore {
   /** Documents of a structured query (each with name, fields, updateTime). */
@@ -108,36 +107,4 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<ExpiryRe
     }
   }
   return { expired, failed }
-}
-
-/**
- * An OAuth access token for a service account (its JSON key, as stored in the Worker secret), with access to
- * Firestore only. Google's documented JWT-bearer flow.
- */
-export async function serviceAccountToken(json: string, fetcher: typeof fetch = fetch): Promise<string> {
-  let sa: { client_email: string; private_key: string }
-  try {
-    sa = JSON.parse(json) as typeof sa
-  } catch {
-    // Never echo any part of the secret.
-    throw new Error('service account JSON invalid')
-  }
-  const key = await importPKCS8(sa.private_key, 'RS256')
-  const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/datastore' })
-    .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
-    .setIssuer(sa.client_email)
-    .setAudience('https://oauth2.googleapis.com/token')
-    .setIssuedAt()
-    .setExpirationTime('1h')
-    .sign(key)
-  const res = await fetcher('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion,
-    }).toString(),
-  })
-  if (!res.ok) throw new Error(`token request failed: ${String(res.status)}`)
-  return ((await res.json()) as { access_token: string }).access_token
 }

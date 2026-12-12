@@ -1,7 +1,8 @@
 // BKG-011: the expiry job, against a fake Firestore REST API (the emulator test lives in web-ui/tests/rules).
 import { exportPKCS8, generateKeyPair, jwtVerify } from 'jose'
 import { describe, expect, it } from 'vitest'
-import { expireRequests, firestoreRest, serviceAccountToken } from '../src/expire'
+import { expireRequests, firestoreRest } from '../src/expire'
+import { serviceAccountToken } from '../src/serviceAccount'
 import { runExpiry } from '../src/index'
 
 const BASE = 'https://firestore.test/v1/projects/p/databases/(default)/documents'

@@ -68,3 +68,5 @@ wiring: not configured → nothing; emulator → admin calls to the emulator.
 - Emulator test: the owner answers between the job's read and write — the booking stays as she answered it
   (removing the updateTime guard failed it).
 - Free-plan limits (calls per run, daily reads) recorded in C-044, with the index-based fix if it ever grows.
+- CI fix: the web app's tests import `worker/src/expire.ts`, so it has no dependencies now; the service-account
+  sign-in (jose) moved to `worker/src/serviceAccount.ts` (the web-ui job doesn't install the Worker's packages).

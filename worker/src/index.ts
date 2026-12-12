@@ -2,7 +2,8 @@
 // Every /api/* route requires a valid Firebase ID token; /health is public.
 import type { JWTVerifyGetKey } from 'jose'
 import { bearer, firebaseKeys, verifyFirebaseToken } from './auth'
-import { expireRequests, firestoreRest, serviceAccountToken, type ExpiryResult } from './expire'
+import { expireRequests, firestoreRest, type ExpiryResult } from './expire'
+import { serviceAccountToken } from './serviceAccount'
 
 export interface Env {
   /** Public: the Firebase project whose ID tokens are accepted (wrangler.toml [vars]). */
