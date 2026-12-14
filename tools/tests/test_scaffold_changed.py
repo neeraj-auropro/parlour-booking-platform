@@ -5,6 +5,8 @@ clean checkout. Pure function over the list of changed paths; no git needed.
 Run: python -m unittest discover -s tools/tests -v
 """
 import importlib.util
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -62,6 +64,16 @@ class ScaffoldChanged(unittest.TestCase):
     def test_windows_separators_and_blank_lines(self):
         self.assertTrue(mod.scaffold_changed(["", "web-ui\\package.json", ""]))
         self.assertFalse(mod.scaffold_changed(["web-ui/src/main.tsx", "  "]))
+
+    def test_output_for_github(self):
+        """CI reads exactly `run=true` / `run=false` from stdout (anything else would skip every step)"""
+        script = str(ROOT / "tools" / "scaffold-changed.py")
+        cases = [("web-ui/package.json\n", "run=true"), ("web-ui/src/App.tsx\n", "run=false"), ("", "run=true")]
+        for stdin, want in cases:
+            with self.subTest(stdin=stdin):
+                r = subprocess.run([sys.executable, script], input=stdin, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0)
+                self.assertEqual(r.stdout, want + "\n")
 
 
 if __name__ == "__main__":

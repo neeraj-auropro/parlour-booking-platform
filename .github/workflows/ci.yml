@@ -97,7 +97,7 @@ jobs:
   # Slow (they run npm ci in a clone), so they are a job of their own, not part of `npm run check`.
   # Full history so the fresh-clone test can clone this checkout; Python + pre-commit for the
   # fe- tasks and hooks test. To save CI minutes they run in full only when the setup changed
-  # (tools/scaffold-changed.py) and on every push to main; otherwise the check passes with a note.
+  # (tools/scaffold-changed.py) and for releases; otherwise only the repo-wide hooks run.
   scaffold:
     name: Scaffold tests
     runs-on: ubuntu-latest
@@ -113,20 +113,33 @@ jobs:
       - uses: actions/setup-python@v5
         if: hashFiles('web-ui/package.json') != ''
         with: {python-version: "3.12"}
-      - name: Did the setup change? (always yes on main)
+      - name: Did the setup change? (always yes for releases)
         id: scope
         if: hashFiles('web-ui/package.json') != ''
         working-directory: .
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          BASE_REF: ${{ github.base_ref }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
         run: |
-          if [ "$REF" = "refs/heads/main" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Releases (PRs into main, pushes to main) always run them in full.
+          if [ "$REF" = "refs/heads/main" ] || [ "$BASE_REF" = "main" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           base="$PR_BASE"; if [ "$EVENT" = "push" ]; then base="$BEFORE"; fi
           # An unknown base lists nothing, which runs the tests.
           { git diff --name-only "$base" HEAD || true; } | python tools/scaffold-changed.py >> "$GITHUB_OUTPUT"
+      # The scaffold tests run the repo hooks; when they are skipped, the repo-wide ones still run
+      # (secrets, environment files, large files, YAML/JSON, whitespace). The app hooks are App checks' job.
+      - name: Repo hooks (when the scaffold tests are skipped)
+        if: steps.scope.outputs.run != 'true' && hashFiles('web-ui/package.json') != ''
+        working-directory: .
+        env:
+          SKIP: fe-prettier,fe-eslint,fe-typecheck,fe-unit-tests
+        run: |
+          python -m pip install pre-commit
+          python -m pre_commit run --all-files --hook-stage pre-commit
+          python -m pre_commit run --all-files --hook-stage pre-push
       - uses: actions/setup-node@v4
         if: steps.scope.outputs.run == 'true'
         with: {node-version-file: web-ui/.nvmrc, cache: npm, cache-dependency-path: web-ui/package-lock.json}
