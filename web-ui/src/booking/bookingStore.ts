@@ -25,6 +25,10 @@ export interface SavedBooking extends NewBooking {
   declineReason?: string
   /** BKG-013: the new time she asked for, while the parlour decides. */
   reschedule?: { date: string; start: string } | null
+  /** BKG-009: the day and time the parlour suggests instead, and when (her time to answer counts from it). */
+  suggestedDate?: string
+  suggestedStart?: string
+  suggestedAt?: Date | null
 }
 
 /** What her booking page needs from the parlour's settings (BKG-012). */
@@ -55,6 +59,8 @@ export interface BookingStore {
   rescheduleTimes: (id: string, date: string) => Promise<{ days: string[]; times: string[] }>
   /** BKG-013: asks to move to `date` `start`, holding it too; rejects if taken, refused or offline. */
   reschedule: (id: string, date: string, start: string) => Promise<void>
+  /** BKG-009: accepts the suggested time — Confirmed at that day and time. Rejects if refused or offline. */
+  accept: (id: string) => Promise<void>
 }
 
 export const BookingStoreContext = createContext<BookingStore | null>(null)

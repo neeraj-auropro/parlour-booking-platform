@@ -61,6 +61,19 @@ export default function BookingStatus() {
       setSendingMove(false)
     }
   }
+  const [accepting, setAccepting] = useState(false)
+  const [acceptFailed, setAcceptFailed] = useState(false)
+  async function accept() {
+    setAccepting(true)
+    setAcceptFailed(false)
+    try {
+      await store.accept(id)
+    } catch {
+      setAcceptFailed(true)
+    } finally {
+      setAccepting(false)
+    }
+  }
 
   async function cancel() {
     setCancelling(true)
@@ -129,7 +142,9 @@ export default function BookingStatus() {
                     ? 'Missed appointment'
                     : b.status === 'expired'
                       ? 'Request expired'
-                      : 'Your booking'}
+                      : b.status === 'suggested'
+                        ? 'The parlour suggests another time'
+                        : 'Your booking'}
       </h1>
       {b.status === 'requested' && (
         <p className="text-muted">
@@ -148,6 +163,48 @@ export default function BookingStatus() {
           >
             Leave a review
           </Link>
+        </div>
+      )}
+      {b.status === 'suggested' && b.suggestedDate && b.suggestedStart && (
+        <div className="flex flex-col gap-3">
+          <p className="font-semibold">
+            {`${shortDate(b.suggestedDate)} at ${timeLabel(b.suggestedStart)} instead of ${shortDate(b.date)} at ${timeLabel(b.start)}.`}
+          </p>
+          {suggestionOpen(b, store.now()) ? (
+            <>
+              {b.suggestedAt && (
+                <p className="text-muted">Please answer by {answerBy(b.suggestedAt, b.expiryHours)}.</p>
+              )}
+              {acceptFailed && (
+                <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
+                  Couldn&apos;t accept. It may have expired, or check your connection and try again.
+                </p>
+              )}
+              <Button loading={accepting} block onClick={() => void accept()}>
+                {`Accept ${timeLabel(b.suggestedStart)}`}
+              </Button>
+              <Button
+                variant="secondary"
+                block
+                disabled={accepting}
+                onClick={() => {
+                  setAsking(true)
+                }}
+              >
+                No, thanks
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-muted">The time to answer has passed. Please book again.</p>
+              <Link
+                to="/menu"
+                className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
+              >
+                Book again
+              </Link>
+            </>
+          )}
         </div>
       )}
       {b.status === 'expired' && (
@@ -309,7 +366,7 @@ function CancelArea({
   onCancel: () => void
   onMove: () => void
 }) {
-  if (booking.status !== 'requested' && booking.status !== 'confirmed') return null
+  if (booking.status !== 'requested' && booking.status !== 'confirmed') return null // (A suggestion is answered with Accept / No, thanks — BKG-009.)
   const start = new Date(`${booking.date}T${booking.start}:00+05:30`)
   if (now >= start && !tooLate) return null
   const cutoff = start.getTime() - parlour.cancelCutoffHours * 3_600_000
@@ -346,4 +403,11 @@ function CancelArea({
       ) : null}
     </div>
   )
+}
+
+/** A suggestion can be answered until her time to answer ends or the suggested time starts (BKG-009). */
+function suggestionOpen(b: SavedBooking, now: Date): boolean {
+  const answer = (b.suggestedAt ?? now).getTime() + b.expiryHours * 3_600_000
+  const start = Date.parse(`${b.suggestedDate ?? ''}T${b.suggestedStart ?? ''}:00+05:30`)
+  return now.getTime() < Math.min(answer, Number.isFinite(start) ? start : answer)
 }

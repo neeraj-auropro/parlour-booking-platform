@@ -15,10 +15,16 @@ export interface PendingRequest {
   /** null until the server has set it. */
   createdAt: Date | null
   expiryHours: number
-  /** 'requested' (default), or 'confirmed' with a reschedule request (BKG-013). */
+  /**
+   * 'requested' (default), 'suggested' — waiting for her answer to another time (BKG-009) — or 'confirmed' with a
+   * reschedule request (BKG-013).
+   */
   status?: string
   /** BKG-013: the new time she asked for. */
   reschedule?: { date: string; start: string } | null
+  suggestedDate?: string
+  suggestedStart?: string
+  suggestedAt?: Date | null
 }
 
 export interface RequestData {
@@ -43,6 +49,10 @@ export interface RequestStore {
   approveReschedule: (r: PendingRequest) => Promise<void>
   /** BKG-013: keeps the booking as it was; the asked time's hold is freed. */
   declineReschedule: (r: PendingRequest) => Promise<void>
+  /** BKG-009: the days she may suggest, and the free start times on `date` that fit the request (its hold ignored). */
+  suggestTimes: (r: PendingRequest, date: string) => Promise<{ days: string[]; times: string[] }>
+  /** BKG-009: suggests `date` `start`, moving the request's hold there, unless something stands in the way. */
+  suggest: (r: PendingRequest, date: string, start: string) => Promise<Problem | null>
 }
 
 export const RequestStoreContext = createContext<RequestStore | null>(null)
@@ -67,3 +77,10 @@ export function menuMinutes(items: readonly SelectedItem[], menu: MenuData): num
 /** When an unanswered request auto-declines (C-031, C-037): createdAt + expiryHours. */
 export const expiresAt = (r: PendingRequest, now: Date) =>
   new Date((r.createdAt ?? now).getTime() + r.expiryHours * 3_600_000)
+
+/** When a suggestion stops waiting: her time to answer, or the suggested start, whichever is first (BKG-009). */
+export function suggestionEnds(r: PendingRequest, now: Date): Date {
+  const answer = (r.suggestedAt ?? now).getTime() + r.expiryHours * 3_600_000
+  const start = Date.parse(`${r.suggestedDate ?? ''}T${r.suggestedStart ?? ''}:00+05:30`)
+  return new Date(Number.isFinite(start) ? Math.min(answer, start) : answer)
+}

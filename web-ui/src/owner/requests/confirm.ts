@@ -20,6 +20,8 @@ export type Problem =
   | { kind: 'answered' }
   | { kind: 'blocked'; reason: string }
   | { kind: 'overlap'; other: DayBooking }
+  /** BKG-009: the time she chose to suggest was taken meanwhile. */
+  | { kind: 'taken' }
 
 /**
  * Why a request cannot be confirmed now, or null (BKG-007). Expired, cancelled and already-answered requests are
@@ -80,6 +82,8 @@ export function problemText(p: Problem, r: PendingRequest): string {
       return 'This request was already answered.'
     case 'blocked':
       return `${shortDate(r.date)} · ${timeLabel(r.start)} is inside a day off (${p.reason}).`
+    case 'taken':
+      return 'That time was just taken. Pick another.'
     case 'overlap':
       return `Overlaps ${p.other.customerName}'s confirmed booking at ${timeLabel(p.other.start)}.`
   }

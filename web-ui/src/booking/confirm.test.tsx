@@ -97,6 +97,7 @@ function bookingStore(overrides: Partial<BookingStore> = {}, serverHeld: Held = 
     cancel: vi.fn(() => Promise.resolve()),
     rescheduleTimes: vi.fn(() => Promise.resolve({ days: [], times: [] })),
     reschedule: vi.fn(() => Promise.resolve()),
+    accept: vi.fn(() => Promise.resolve()),
     newId: vi.fn(() => `b${String(++n)}`),
     request: vi.fn(async (id: string, b: NewBooking, stillFree?: (held: Held) => boolean) => {
       await Promise.resolve()

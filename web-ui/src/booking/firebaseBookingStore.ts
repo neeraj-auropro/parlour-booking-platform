@@ -61,6 +61,9 @@ function read(snap: DocumentSnapshot): SavedBooking | null {
             start: str((d.reschedule as Record<string, unknown>).start),
           }
         : null,
+    suggestedDate: str(d.suggestedDate),
+    suggestedStart: str(d.suggestedStart),
+    suggestedAt: d.suggestedAt instanceof Timestamp ? d.suggestedAt.toDate() : null,
   }
 }
 
@@ -149,6 +152,19 @@ export function firebaseBookingStore(): BookingStore {
           { holds: { [`${id}_new`]: { start, minutes } }, lastHold: `${id}_new` },
           { merge: true },
         )
+      })
+    },
+    // BKG-009: she takes the suggested time; its hold is already there.
+    async accept(id) {
+      const ref = doc(db, 'bookings', id)
+      await runTransaction(db, async (tx) => {
+        const b = await tx.get(ref)
+        tx.update(ref, {
+          status: 'confirmed',
+          date: str(b.get('suggestedDate')),
+          start: str(b.get('suggestedStart')),
+          acceptedAt: serverTimestamp(),
+        })
       })
     },
     async cancel(id) {

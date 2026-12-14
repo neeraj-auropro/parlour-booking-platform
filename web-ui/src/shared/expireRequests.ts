@@ -67,7 +67,8 @@ export interface ExpiryResult {
 }
 
 /**
- * Expires every request whose `createdAt + expiryHours` has passed by `now` — the Worker's clock, a server's
+ * Expires every request whose `createdAt + expiryHours` has passed (an unanswered suggestion: `suggestedAt + expiryHours`
+ * or its suggested start, whichever is first) by `now` — the Worker's clock, a server's
  * (V-1). Each one is its own commit: the booking becomes Expired (only if it hasn't changed since it was read,
  * so an answer that just arrived wins) and its hold is removed, reopening the time (C-040). One failure never
  * stops the others.
@@ -75,18 +76,35 @@ export interface ExpiryResult {
 export async function expireRequests(fs: Firestore, now: Date): Promise<ExpiryResult> {
   const waiting = await fs.runQuery({
     from: [{ collectionId: 'bookings' }],
+    // Waiting requests, and suggestions waiting for her answer (BKG-009, C-045).
     where: {
-      fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'requested' } },
+      fieldFilter: {
+        field: { fieldPath: 'status' },
+        op: 'IN',
+        value: { arrayValue: { values: [{ stringValue: 'requested' }, { stringValue: 'suggested' }] } },
+      },
     },
   })
   const expired: string[] = []
   const failed: ExpiryResult['failed'] = []
   for (const d of waiting) {
-    const created = Date.parse(d.fields.createdAt?.timestampValue ?? '')
+    // A suggestion's time to answer counts from when it was made, and its hold is on the suggested day.
+    const suggested = d.fields.status?.stringValue === 'suggested'
+    const created = Date.parse((suggested ? d.fields.suggestedAt : d.fields.createdAt)?.timestampValue ?? '')
     const hours = Number(d.fields.expiryHours?.integerValue ?? '4')
-    if (!Number.isFinite(created) || created + hours * HOUR > now.getTime()) continue
+    // A suggestion also ends when its suggested time starts, whichever comes first (BKG-009).
+    const startsAt = suggested
+      ? Date.parse(
+          `${d.fields.suggestedDate?.stringValue ?? ''}T${d.fields.suggestedStart?.stringValue ?? ''}:00+05:30`,
+        )
+      : Number.POSITIVE_INFINITY
+    const deadline = Math.min(
+      created + hours * HOUR,
+      Number.isFinite(startsAt) ? startsAt : Number.POSITIVE_INFINITY,
+    )
+    if (!Number.isFinite(created) || deadline > now.getTime()) continue
     const id = d.name.split('/').pop() ?? ''
-    const date = d.fields.date?.stringValue ?? ''
+    const date = (suggested ? d.fields.suggestedDate : d.fields.date)?.stringValue ?? ''
     const writes: unknown[] = [
       {
         update: { name: d.name, fields: { status: { stringValue: 'expired' } } },

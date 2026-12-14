@@ -90,4 +90,20 @@ describe('expire unanswered requests on the emulator', () => {
     expect(result.failed).toEqual([])
     expect((await h.db('owner').doc('bookings/race').get()).get('status')).toBe('confirmed')
   })
+
+  it('V-1: if the customer neither accepts nor declines before expiry, the suggested slot is released', async () => {
+    await h.seed(async (db) => {
+      await db.doc('bookings/sugg').set({
+        ...booking(new Date(Date.now() - 9 * HOUR), 'suggested'),
+        suggestedDate: '2026-12-18',
+        suggestedStart: '17:30',
+        suggestedAt: new Date(Date.now() - 5 * HOUR),
+      })
+      await db.doc('slots/2026-12-18').set({ holds: { sugg: { start: '17:30', minutes: 60 } } })
+    })
+    expect((await expireRequests(fs(), new Date())).expired).toContain('sugg')
+    const db = h.db('owner')
+    expect((await db.doc('bookings/sugg').get()).get('status')).toBe('expired')
+    expect((await db.doc('slots/2026-12-18').get()).get('holds')).toEqual({})
+  })
 })
