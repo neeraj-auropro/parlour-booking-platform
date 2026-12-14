@@ -61,6 +61,21 @@ class Ci(unittest.TestCase):
         for step in ["npm run test:scaffold", "pre-commit", "fetch-depth: 0", "node-version-file: web-ui/.nvmrc"]:
             self.assertIn(step, scaffold, f"Scaffold tests is missing {step}")
 
+    def test_minutes_saved(self):
+        """CI minutes: a newer run for the same PR or branch cancels the older one, and the scaffold
+        tests run in full only when setup files changed (always on main), still reporting as a check"""
+        for name, text in [("ci.yml", CI), ("pr-policy.yml", POLICY)]:
+            self.assertRegex(text, r"\nconcurrency:\n\s+group: .*github\.event\.pull_request\.number", name)
+            self.assertIn("cancel-in-progress: true", text, name)
+        scaffold = CI_JOBS["Scaffold tests"]
+        self.assertIn("python tools/scaffold-changed.py", scaffold)
+        self.assertIn("refs/heads/main", scaffold, "pushes to main must always run the scaffold tests")
+        # Every slow step waits on the decision; the check itself still runs and reports.
+        for step in ["npm ci", "npm run test:scaffold", "pip install pre-commit"]:
+            line = next(l for l in scaffold.splitlines() if step in l)
+            block = scaffold.split(line)[0].rsplit("- ", 1)[1]
+            self.assertIn("steps.scope.outputs.run == 'true'", block, f"{step} must wait on the decision")
+
     def test_merge_command_requires_ci_jobs(self):
         """AC-2: the merge command requires exactly the checks CI defines"""
         spec = importlib.util.spec_from_file_location("merge_pr", ROOT / "tools" / "merge-pr.py")

@@ -47,7 +47,7 @@ with the story that needs it, and CI runs a step only once what it needs exists:
 |---|---|---|
 | `npm run check` | ESLint (zero warnings) + Prettier check + `tsc --noEmit` + unit/component tests | FND-001 |
 | `npm run build` | Production build | FND-001 |
-| `npm run test:scaffold` | FND-001's scaffold checks (fresh clone, broken files, strictness, pinning, hooks). Slow (~1.5 min, runs `npm ci`); not part of `check`. CI runs it from FND-002 | FND-001 |
+| `npm run test:scaffold` | FND-001's scaffold checks (fresh clone, broken files, strictness, pinning, hooks). Slow (~1.5 min, runs `npm ci`); not part of `check`. CI runs it from FND-002 — in full only when the setup changes (`tools/scaffold-changed.py`) and on every push to `main`; otherwise the check passes with a note, to save CI minutes | FND-001 |
 | `npm run test:rules` | Firestore security-rules tests in the emulator (`firebase emulators:exec` + `vitest.rules.config.ts`); CI runs it because `firebase.json` exists | FND-006/007 |
 | `npm run emulators` / `npm run seed` | Local Auth + Firestore emulators (`demo-parlour`, no account) and sample data from the prototype (C-008); copy `web-ui/.env.example` to `.env` first; needs Java 21 | FND-006 |
 
