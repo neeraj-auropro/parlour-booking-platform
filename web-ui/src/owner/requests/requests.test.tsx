@@ -443,4 +443,32 @@ describe('pending requests', () => {
     expect(screen.getByText('All caught up')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Confirm Ritu/ })).not.toBeInTheDocument()
   })
+
+  it('a request, a suggestion and a reschedule together each appear only in their own section', async () => {
+    setup(
+      memoryStore([
+        request('r1', { customerName: 'Sneha' }),
+        request('s1', {
+          customerName: 'Ritu',
+          status: 'suggested',
+          suggestedDate: '2026-12-17',
+          suggestedStart: '17:30',
+          suggestedAt: ago(30),
+        }),
+        request('m1', {
+          customerName: 'Meena',
+          status: 'confirmed',
+          reschedule: { date: '2026-12-17', start: '17:30' },
+        }),
+      ]),
+    )
+    const awaiting = await screen.findByRole('region', { name: 'Awaiting her answer' })
+    const moving = screen.getByRole('region', { name: 'Reschedule requests' })
+    expect(within(awaiting).getByText('Ritu')).toBeInTheDocument()
+    expect(within(awaiting).queryByText('Meena')).not.toBeInTheDocument()
+    expect(within(moving).getByText('Meena')).toBeInTheDocument()
+    expect(within(moving).queryByText('Ritu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Confirm Sneha/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Confirm (Ritu|Meena)/ })).not.toBeInTheDocument()
+  })
 })

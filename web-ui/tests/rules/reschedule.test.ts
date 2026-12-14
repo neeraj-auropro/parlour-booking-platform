@@ -99,8 +99,21 @@ beforeAll(async () => {
     await db
       .doc('bookings/pastAsked')
       .set(booking({ ...ist(ago), reschedule: { date: D2, start: '17:30', requestedAt: new Date() } }))
+    // BKG-009 together with BKG-013: one accepted from a suggestion (now Confirmed), one still suggested.
+    const suggestedAt = new Date(Date.now() - 3_600_000)
+    await db
+      .doc('bookings/accepted')
+      .set(booking({ suggestedDate: D, suggestedStart: '16:00', suggestedAt, acceptedAt: new Date() }))
+    await db
+      .doc('bookings/sugg')
+      .set(booking({ status: 'requested', suggestedDate: D2, suggestedStart: '12:00', suggestedAt }))
+    await db.doc('bookings/sugg').update({ status: 'suggested' })
     await db.doc(`slots/${D}`).set({
-      holds: { conf: { start: '16:00', minutes: 60 }, asked: { start: '16:00', minutes: 60 } },
+      holds: {
+        conf: { start: '16:00', minutes: 60 },
+        asked: { start: '16:00', minutes: 60 },
+        accepted: { start: '16:00', minutes: 60 },
+      },
     })
     await db
       .doc(`slots/${D2}`)
@@ -210,6 +223,35 @@ describe('reschedule a booking rules', () => {
     // The owner can't close a booking whose move is still unanswered.
     await h.denied('owner', (db) =>
       db.doc('bookings/pastAsked').update({ status: 'done', doneAt: serverTimestamp() }),
+    )
+  })
+})
+
+describe('reschedule together with a suggested time (BKG-009)', () => {
+  it('a booking confirmed by accepting a suggestion can be moved like any other, and the owner can approve it', async () => {
+    await h.allowed('customer', (db) => ask(db, 'accepted'))
+    await h.allowed('owner', (db) => approve(db, 'accepted'))
+  })
+
+  it('a suggestion still waiting for her answer cannot be moved, and the hold keys of the two cannot be swapped', async () => {
+    // Not confirmed yet: she accepts or declines it instead.
+    await h.denied('customer', (db) => ask(db, 'sugg', D2, '17:30'))
+    // The owner's suggested hold is the booking's own key, never a reschedule key…
+    await h.denied('owner', (db) =>
+      db
+        .doc(`slots/${D2}`)
+        .set({ holds: { sugg_new: { start: '12:00', minutes: 60 } }, lastHold: 'sugg_new' }, { merge: true }),
+    )
+    // …which she can't write for a suggestion either (it has no reschedule).
+    await h.denied('customer', (db) =>
+      db
+        .doc(`slots/${D2}`)
+        .set({ holds: { sugg_new: { start: '12:00', minutes: 60 } }, lastHold: 'sugg_new' }, { merge: true }),
+    )
+    await h.allowed('owner', (db) =>
+      db
+        .doc(`slots/${D2}`)
+        .set({ holds: { sugg: { start: '12:00', minutes: 60 } }, lastHold: 'sugg' }, { merge: true }),
     )
   })
 })
