@@ -38,6 +38,16 @@ function statusStore(booking: SavedBooking, now = NOW) {
       cb({ cancelCutoffHours: 3, phone: '+91 90000 00000' })
       return () => undefined
     },
+    rescheduleTimes: vi.fn((_id: string, date: string) =>
+      Promise.resolve({
+        days: ['2026-12-16', '2026-12-17'],
+        times: date === '2026-12-17' ? ['17:30'] : ['11:00'],
+      }),
+    ),
+    reschedule: vi.fn(() => {
+      listener?.({ ...booking, reschedule: { date: '2026-12-17', start: '17:30' } })
+      return Promise.resolve()
+    }),
     accept: vi.fn(() => {
       listener?.({ ...booking, status: 'confirmed', date: '2026-12-17', start: '17:30' })
       return Promise.resolve()
@@ -200,6 +210,33 @@ describe('expired request (BKG-011)', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+})
+
+describe('reschedule (BKG-013)', () => {
+  it('AC-1: picking a new free time sends a reschedule request and keeps the original slot held', async () => {
+    const store = statusStore({ ...BOOKING, status: 'confirmed' })
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: 'Change time' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Choose a new time' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Thu 17 Dec' }))
+    await userEvent.click(await within(dialog).findByRole('button', { name: '5:30 PM' }))
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ask for 5:30 PM' }))
+    expect(store.reschedule).toHaveBeenCalledWith('b1', '2026-12-17', '17:30')
+    // Her booking stays as it is while the parlour decides.
+    expect(
+      await screen.findByText('You asked to move it to Thu 17 Dec at 5:30 PM. Waiting for the parlour.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
+    expect(screen.getByText(/See you on Wed 16 Dec at 4:00 PM/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change time' })).not.toBeInTheDocument()
+  })
+
+  it('inside the cut-off there is no Change time (she calls instead)', async () => {
+    setup(statusStore({ ...BOOKING, status: 'confirmed' }, new Date('2026-12-16T08:30:00Z')))
+    expect(await screen.findByText(/Please call the parlour/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change time' })).not.toBeInTheDocument()
   })
 })
 

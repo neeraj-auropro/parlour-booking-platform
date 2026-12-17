@@ -1,7 +1,8 @@
 import {
   collection,
+  getDoc,
+  getDocs,
   deleteField,
-  FieldPath,
   runTransaction,
   serverTimestamp,
   doc,
@@ -11,6 +12,10 @@ import {
   type DocumentSnapshot,
 } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
+import { bookingDays, daySlots } from './availability'
+import type { Block } from './blocks'
+import { readSettings } from './firebaseSlotStore'
+import { readHolds } from './holds'
 import type { BookingStore, SavedBooking } from './bookingStore'
 import { requestBooking } from './requestBooking'
 import type { SelectedItem } from './selection'
@@ -49,6 +54,13 @@ function read(snap: DocumentSnapshot): SavedBooking | null {
     status: str(d.status),
     createdAt: d.createdAt instanceof Timestamp ? d.createdAt.toDate() : null,
     declineReason: str(d.declineReason),
+    reschedule:
+      d.reschedule && typeof d.reschedule === 'object'
+        ? {
+            date: str((d.reschedule as Record<string, unknown>).date),
+            start: str((d.reschedule as Record<string, unknown>).start),
+          }
+        : null,
     suggestedDate: str(d.suggestedDate),
     suggestedStart: str(d.suggestedStart),
     suggestedAt: d.suggestedAt instanceof Timestamp ? d.suggestedAt.toDate() : null,
@@ -60,6 +72,29 @@ const refused = (e: unknown) => (e as { code?: unknown }).code === 'permission-d
 
 export function firebaseBookingStore(): BookingStore {
   const { db } = getFirebase()
+  /** Settings, blocks and a day's holds (without one booking's own), read once (BKG-013). */
+  async function dayData(date: string) {
+    const [settings, blockSnap, slot] = await Promise.all([
+      getDoc(doc(db, 'settings', 'parlour')),
+      getDocs(collection(db, 'blocks')),
+      getDoc(doc(db, 'slots', date)),
+    ])
+    const blocks: Block[] = blockSnap.docs.map((x) => ({
+      id: x.id,
+      from: str(x.get('from')),
+      to: str(x.get('to')),
+      start: typeof x.get('start') === 'string' ? str(x.get('start')) : null,
+      end: typeof x.get('end') === 'string' ? str(x.get('end')) : null,
+      reason: str(x.get('reason')),
+    }))
+    const all = readHolds(slot.get('holds'))
+    return {
+      settings: readSettings((f) => settings.get(f) as unknown),
+      blocks,
+      held: (id: string) =>
+        Object.fromEntries(Object.entries(all).filter(([k]) => k !== id && k !== `${id}_new`)),
+    }
+  }
   return {
     now: () => new Date(),
     newId: () => doc(collection(db, 'bookings')).id,
@@ -79,6 +114,46 @@ export function firebaseBookingStore(): BookingStore {
       ),
     // BKG-012: the booking is cancelled and its hold removed together (the hold is named in `released` so the
     // rules can check it is hers).
+    async rescheduleTimes(id, date) {
+      const [b, data] = await Promise.all([getDoc(doc(db, 'bookings', id)), dayData(date)])
+      const now = new Date()
+      const minutes = num(b.get('minutes'))
+      return {
+        days: bookingDays(now, data.settings.rules),
+        times: daySlots({
+          date,
+          now,
+          settings: data.settings,
+          blocks: data.blocks,
+          held: data.held(id),
+          minutes,
+        })
+          .times.filter((t) => !t.full && !(date === str(b.get('date')) && t.time === str(b.get('start'))))
+          .map((t) => t.time),
+      }
+    },
+    // BKG-013: one transaction re-checks the new time and writes the request with its hold (<id>_new).
+    async reschedule(id, date, start) {
+      const { settings, blocks } = await dayData(date)
+      const ref = doc(db, 'bookings', id)
+      const slotRef = doc(db, 'slots', date)
+      await runTransaction(db, async (tx) => {
+        const b = await tx.get(ref)
+        const held = readHolds((await tx.get(slotRef)).get('holds'))
+        const minutes = num(b.get('minutes'))
+        const mine = Object.fromEntries(Object.entries(held).filter(([k]) => k !== id && k !== `${id}_new`))
+        const free = daySlots({ date, now: new Date(), settings, blocks, held: mine, minutes }).times.some(
+          (t) => t.time === start && !t.full,
+        )
+        if (!free) throw new Error('taken')
+        tx.update(ref, { reschedule: { date, start, requestedAt: serverTimestamp() } })
+        tx.set(
+          slotRef,
+          { holds: { [`${id}_new`]: { start, minutes } }, lastHold: `${id}_new` },
+          { merge: true },
+        )
+      })
+    },
     // BKG-009: she takes the suggested time; its hold is already there.
     async accept(id) {
       const ref = doc(db, 'bookings', id)
@@ -96,16 +171,33 @@ export function firebaseBookingStore(): BookingStore {
       const ref = doc(db, 'bookings', id)
       await runTransaction(db, async (tx) => {
         const booking = await tx.get(ref)
-        // A suggestion's hold is on the suggested day (BKG-009).
+        // A suggestion's hold is on the suggested day (BKG-009); a pending move's on its asked day (BKG-013).
         const day: unknown =
           booking.get('status') === 'suggested' ? booking.get('suggestedDate') : booking.get('date')
+        const move: unknown = booking.get('reschedule')
+        const moveDay = move && typeof move === 'object' ? str((move as Record<string, unknown>).date) : ''
         const slotRef = doc(db, 'slots', str(day))
+        const moveRef = moveDay && moveDay !== str(day) ? doc(db, 'slots', moveDay) : null
         const holds: unknown = (await tx.get(slotRef)).get('holds')
-        tx.update(ref, { status: 'cancelled', cancelledAt: serverTimestamp() })
-        if (holds && typeof holds === 'object' && id in holds)
-          tx.update(slotRef, new FieldPath('holds', id), deleteField(), 'released', id)
+        const moveHolds: unknown = moveRef ? (await tx.get(moveRef)).get('holds') : null
+        tx.update(ref, {
+          status: 'cancelled',
+          cancelledAt: serverTimestamp(),
+          ...(move ? { reschedule: deleteField() } : {}),
+        })
+        const has = (h: unknown, key: string) => Boolean(h && typeof h === 'object' && key in h)
+        // Each day's write names the booking in `released`, so the rules can check the holds are hers.
+        const here = [id, `${id}_new`].filter((k) => has(holds, k) && (k === id || !moveRef))
+        if (here.length)
+          tx.update(slotRef, {
+            ...Object.fromEntries(here.map((k) => [`holds.${k}`, deleteField()])),
+            released: id,
+          })
+        if (moveRef && has(moveHolds, `${id}_new`))
+          tx.update(moveRef, { [`holds.${id}_new`]: deleteField(), released: id })
       })
     },
+
     // The booking and its hold in one transaction that re-checks the time first (BKG-004/005, C-040).
     request: (id, booking, stillFree) => requestBooking(db, id, booking, stillFree),
     async find(id) {

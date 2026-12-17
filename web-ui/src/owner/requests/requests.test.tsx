@@ -70,6 +70,8 @@ function memoryStore(initial: PendingRequest[]) {
     },
     confirm: vi.fn(() => Promise.resolve(null)),
     decline: vi.fn(() => Promise.resolve(null)),
+    approveReschedule: vi.fn(() => Promise.resolve()),
+    declineReschedule: vi.fn(() => Promise.resolve()),
     suggestTimes: vi.fn((_r: PendingRequest, date: string) =>
       Promise.resolve({
         days: ['2026-12-16', '2026-12-17'],
@@ -350,6 +352,38 @@ describe('pending requests', () => {
     })
   })
 
+  it('AC-1: picking a new free time sends a reschedule request and keeps the original slot held', async () => {
+    const store = memoryStore([
+      request('m1', {
+        customerName: 'Meena',
+        status: 'confirmed',
+        reschedule: { date: '2026-12-17', start: '17:30' },
+      }),
+    ])
+    setup(store)
+    const section = await screen.findByRole('region', { name: 'Reschedule requests' })
+    expect(within(section).getByText('Meena')).toBeInTheDocument()
+    expect(within(section).getByText('Wed 16 Dec · 4:00 PM → Thu 17 Dec · 5:30 PM')).toBeInTheDocument()
+    await userEvent.click(within(section).getByRole('button', { name: 'Approve Meena, Thu 17 Dec 5:30 PM' }))
+    expect(store.approveReschedule).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Moved: Meena, Thu 17 Dec · 5:30 PM')
+  })
+
+  it('V-1: if the owner declines the reschedule, the original confirmed booking remains as it was', async () => {
+    const store = memoryStore([
+      request('m1', {
+        customerName: 'Meena',
+        status: 'confirmed',
+        reschedule: { date: '2026-12-17', start: '17:30' },
+      }),
+    ])
+    setup(store)
+    const section = await screen.findByRole('region', { name: 'Reschedule requests' })
+    await userEvent.click(within(section).getByRole('button', { name: 'Keep Meena at Wed 16 Dec 4:00 PM' }))
+    expect(store.declineReschedule).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Kept: Meena, Wed 16 Dec · 4:00 PM')
+  })
+
   it('AC-1: suggesting 17:30 holds 17:30, reopens the original slot, and the customer can accept or decline', async () => {
     const store = memoryStore([request('r1')])
     setup(store)
@@ -408,5 +442,33 @@ describe('pending requests', () => {
     expect(within(awaiting).getByText('She has until Sat 12 Dec, 1:30 PM to answer')).toBeInTheDocument()
     expect(screen.getByText('All caught up')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Confirm Ritu/ })).not.toBeInTheDocument()
+  })
+
+  it('a request, a suggestion and a reschedule together each appear only in their own section', async () => {
+    setup(
+      memoryStore([
+        request('r1', { customerName: 'Sneha' }),
+        request('s1', {
+          customerName: 'Ritu',
+          status: 'suggested',
+          suggestedDate: '2026-12-17',
+          suggestedStart: '17:30',
+          suggestedAt: ago(30),
+        }),
+        request('m1', {
+          customerName: 'Meena',
+          status: 'confirmed',
+          reschedule: { date: '2026-12-17', start: '17:30' },
+        }),
+      ]),
+    )
+    const awaiting = await screen.findByRole('region', { name: 'Awaiting her answer' })
+    const moving = screen.getByRole('region', { name: 'Reschedule requests' })
+    expect(within(awaiting).getByText('Ritu')).toBeInTheDocument()
+    expect(within(awaiting).queryByText('Meena')).not.toBeInTheDocument()
+    expect(within(moving).getByText('Meena')).toBeInTheDocument()
+    expect(within(moving).queryByText('Ritu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Confirm Sneha/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Confirm (Ritu|Meena)/ })).not.toBeInTheDocument()
   })
 })

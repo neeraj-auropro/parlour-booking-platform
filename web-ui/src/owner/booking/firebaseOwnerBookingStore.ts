@@ -52,6 +52,15 @@ export function firebaseOwnerBookingStore(): OwnerBookingStore {
             totalPrice: num(snap.get('totalPrice')),
             status: str(snap.get('status')),
             note: str(snap.get('note')),
+            reschedule: (() => {
+              const r: unknown = snap.get('reschedule')
+              return r && typeof r === 'object'
+                ? {
+                    date: str((r as Record<string, unknown>).date),
+                    start: str((r as Record<string, unknown>).start),
+                  }
+                : null
+            })(),
           }
           if (booking.customerId !== watching) {
             watching = booking.customerId

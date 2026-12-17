@@ -23,6 +23,8 @@ export interface SavedBooking extends NewBooking {
   createdAt: Date | null
   /** Why the parlour declined it (BKG-008). */
   declineReason?: string
+  /** BKG-013: the new time she asked for, while the parlour decides. */
+  reschedule?: { date: string; start: string } | null
   /** BKG-009: the day and time the parlour suggests instead, and when (her time to answer counts from it). */
   suggestedDate?: string
   suggestedStart?: string
@@ -53,6 +55,10 @@ export interface BookingStore {
   watchParlour: (cb: (p: ParlourContact) => void, onError: () => void) => () => void
   /** BKG-012: cancels her booking and frees its time, in one transaction. Rejects if refused or offline. */
   cancel: (id: string) => Promise<void>
+  /** BKG-013: the days she may move to, and the free times on `date` that fit her booking (its own time ignored). */
+  rescheduleTimes: (id: string, date: string) => Promise<{ days: string[]; times: string[] }>
+  /** BKG-013: asks to move to `date` `start`, holding it too; rejects if taken, refused or offline. */
+  reschedule: (id: string, date: string, start: string) => Promise<void>
   /** BKG-009: accepts the suggested time — Confirmed at that day and time. Rejects if refused or offline. */
   accept: (id: string) => Promise<void>
 }

@@ -149,7 +149,13 @@ export function OwnerBooking() {
             : "Couldn't save. Check your connection and try again."}
         </p>
       )}
+      {b.status === 'confirmed' && b.reschedule && (
+        <p className="rounded-control bg-info-soft p-3 text-info">
+          She asked to move this booking. Answer that in Requests first.
+        </p>
+      )}
       {b.status === 'confirmed' &&
+        !b.reschedule &&
         (started ? (
           <div className="grid grid-cols-2 gap-2">
             <Button variant="success" loading={busy} onClick={() => void mark(true, b.customerId)}>

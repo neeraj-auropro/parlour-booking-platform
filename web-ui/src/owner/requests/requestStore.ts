@@ -15,8 +15,13 @@ export interface PendingRequest {
   /** null until the server has set it. */
   createdAt: Date | null
   expiryHours: number
-  /** 'requested' (default) or 'suggested' — waiting for her answer to another time (BKG-009). */
+  /**
+   * 'requested' (default), 'suggested' — waiting for her answer to another time (BKG-009) — or 'confirmed' with a
+   * reschedule request (BKG-013).
+   */
   status?: string
+  /** BKG-013: the new time she asked for. */
+  reschedule?: { date: string; start: string } | null
   suggestedDate?: string
   suggestedStart?: string
   suggestedAt?: Date | null
@@ -40,6 +45,10 @@ export interface RequestStore {
   confirm: (r: PendingRequest) => Promise<Problem | null>
   /** BKG-008: declines a still-waiting request with the reason she gave and frees its time; else the problem. */
   decline: (r: PendingRequest, reason: string) => Promise<Problem | null>
+  /** BKG-013: moves the confirmed booking to the time she asked for (its hold moves too). */
+  approveReschedule: (r: PendingRequest) => Promise<void>
+  /** BKG-013: keeps the booking as it was; the asked time's hold is freed. */
+  declineReschedule: (r: PendingRequest) => Promise<void>
   /** BKG-009: the days she may suggest, and the free start times on `date` that fit the request (its hold ignored). */
   suggestTimes: (r: PendingRequest, date: string) => Promise<{ days: string[]; times: string[] }>
   /** BKG-009: suggests `date` `start`, moving the request's hold there, unless something stands in the way. */
