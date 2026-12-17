@@ -1,10 +1,9 @@
 // BKG-006 end to end on the emulators (seeded owner), at phone sizes.
 import { expect, test, type Page } from '@playwright/test'
-import { parlourDate } from '../src/booking/slots'
-import { ADMIN, DOCS } from './support'
+import { ADMIN, DOCS, testDay } from './support'
 
 const OWNER = { email: process.env.SEED_OWNER_EMAIL ?? '', password: process.env.SEED_OWNER_PASSWORD ?? '' }
-const DAY = parlourDate(new Date(Date.now() + 3 * 86_400_000))
+const DAY = testDay()
 const ids: string[] = []
 
 async function put(path: string, fields: object) {

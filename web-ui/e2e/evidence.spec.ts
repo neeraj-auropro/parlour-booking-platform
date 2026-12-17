@@ -2,7 +2,7 @@
 // every state). Skipped unless EVIDENCE_DIR is set, e.g.:
 //   $env:EVIDENCE_DIR='../execution/.../screenshots'; npm run test:e2e
 import { expect, test } from '@playwright/test'
-import { ADMIN, DOCS, googlePopup, someone } from './support'
+import { ADMIN, DOCS, googlePopup, someone, testDay } from './support'
 
 const DIR = process.env.EVIDENCE_DIR ?? ''
 const OWNER = { email: process.env.SEED_OWNER_EMAIL ?? '', password: process.env.SEED_OWNER_PASSWORD ?? '' }
@@ -377,9 +377,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     const shot = (name: string) =>
       page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
-    const day = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString('en-CA', {
-      timeZone: 'Asia/Kolkata',
-    })
+    const day = testDay()
     await fetch(`${DOCS}/slots/${day}?updateMask.fieldPaths=holds`, {
       method: 'PATCH',
       headers: ADMIN,
@@ -425,13 +423,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     const shot = (name: string) =>
       page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
-    // 3 or 4 days ahead, never a Tuesday (the seeded weekly day off).
-    const day =
-      [3, 4]
-        .map((n) =>
-          new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
-        )
-        .find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 2) ?? ''
+    // Open all afternoon and evening, inside the notice and window (support.ts).
+    const day = testDay()
     await page.goto('/book/confirm')
     await expect(page.getByRole('link', { name: 'Choose services' })).toBeVisible()
     await shot('1-nothing-picked')
@@ -468,13 +461,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     const shot = (name: string) =>
       page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
-    // 3 or 4 days ahead, never a Tuesday (the seeded weekly day off).
-    const day =
-      [3, 4]
-        .map((n) =>
-          new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
-        )
-        .find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 2) ?? ''
+    // Open all afternoon and evening, inside the notice and window (support.ts).
+    const day = testDay()
     // Someone else's Requested booking holds 16:00–17:00.
     await fetch(`${DOCS}/slots/${day}?updateMask.fieldPaths=holds`, {
       method: 'PATCH',

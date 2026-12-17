@@ -6,6 +6,21 @@ export const PROJECT = process.env.VITE_FIREBASE_PROJECT_ID ?? 'demo-parlour'
 export const DOCS = `http://${STORE}/v1/projects/${PROJECT}/databases/(default)/documents`
 export const ADMIN = { 'content-type': 'application/json', authorization: 'Bearer owner' } // emulator-only
 
+/**
+ * The day the booking tests book on: 3 or more days ahead (parlour time, so inside the notice and window), open
+ * all afternoon and evening in the seeded hours — never a Tuesday (weekly off) or a Sunday (closes at 14:00).
+ * The tests book times between 12:00 and 19:00 on it.
+ */
+export function testDay(now = new Date()): string {
+  for (let n = 3; ; n++) {
+    const day = new Date(now.getTime() + n * 86_400_000).toLocaleDateString('en-CA', {
+      timeZone: 'Asia/Kolkata',
+    })
+    const weekday = new Date(`${day}T00:00:00Z`).getUTCDay()
+    if (weekday !== 0 && weekday !== 2) return day
+  }
+}
+
 /** Clicks the Google button and completes the emulator's pop-up as a new Google account. */
 export async function googlePopup(page: Page, button: string, who: { email: string; name: string }) {
   const popupOpened = page.waitForEvent('popup')
