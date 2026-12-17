@@ -377,9 +377,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     const shot = (name: string) =>
       page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
-    const day = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString('en-CA', {
-      timeZone: 'Asia/Kolkata',
-    })
+    const day = testDay()
     await fetch(`${DOCS}/slots/${day}?updateMask.fieldPaths=holds`, {
       method: 'PATCH',
       headers: ADMIN,
