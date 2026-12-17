@@ -4,12 +4,15 @@ import { shortDate } from '../../booking/blocks'
 import { formatMinutes } from '../../booking/packages'
 import { rupees } from '../../booking/selection'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
+import { answerBy } from '../../booking/answerBy'
 import { problemText } from './confirm'
 import { DeclineDialog } from './DeclineDialog'
+import { SuggestDialog } from './SuggestDialog'
 import { firebaseRequestStore } from './firebaseRequestStore'
 import {
   expiresAt,
   menuMinutes,
+  suggestionEnds,
   RequestStoreContext,
   type PendingRequest,
   type RequestData,
@@ -39,6 +42,35 @@ export function OwnerRequests() {
   const [toast, setToast] = useState('')
 
   const [declining, setDeclining] = useState<PendingRequest | null>(null)
+  const [suggesting, setSuggesting] = useState<PendingRequest | null>(null)
+  const [suggestError, setSuggestError] = useState('')
+  const loadTimes = useMemo(
+    () => (r: PendingRequest) => (date: string) => store.suggestTimes(r, date),
+    [store],
+  )
+
+  /** BKG-009: suggest another time; the dialog stays open with the reason if it is refused. */
+  async function suggest(r: PendingRequest, date: string, start: string) {
+    setBusy((b) => new Set(b).add(r.id))
+    setSuggestError('')
+    setToast('')
+    try {
+      const problem = await store.suggest(r, date, start)
+      if (problem) setSuggestError(problemText(problem, r))
+      else {
+        setSuggesting(null)
+        setToast(`Suggested to ${r.customerName}: ${shortDate(date)} · ${timeLabel(start)}`)
+      }
+    } catch {
+      setSuggestError("Couldn't suggest. Check your connection and try again.")
+    } finally {
+      setBusy((b) => {
+        const next = new Set(b)
+        next.delete(r.id)
+        return next
+      })
+    }
+  }
 
   /** Confirm (BKG-007) or decline (BKG-008): busy per card, a reason on the card if it is refused. */
   async function answer(r: PendingRequest, decline?: string) {
@@ -109,7 +141,12 @@ export function OwnerRequests() {
     )
 
   const now = store.now()
+  // BKG-009: suggestions waiting for her answer, apart from the requests waiting for the owner.
+  const awaiting = data.requests
+    .filter((r) => r.status === 'suggested' && suggestionEnds(r, now) > now)
+    .sort((a, b) => suggestionEnds(a, now).getTime() - suggestionEnds(b, now).getTime())
   const waiting = data.requests
+    .filter((r) => r.status !== 'suggested')
     // Expired requests leave (V-1) — except one she has just tapped, which stays for a minute with the reason.
     .filter(
       (r) =>
@@ -185,11 +222,53 @@ export function OwnerRequests() {
                       Decline
                     </Button>
                   </div>
+                  <Button
+                    variant="secondary"
+                    block
+                    disabled={busy.has(r.id)}
+                    aria-label={`Suggest another time for ${r.customerName}, ${shortDate(r.date)} ${timeLabel(r.start)}`}
+                    onClick={() => {
+                      setSuggestError('')
+                      setSuggesting(r)
+                    }}
+                  >
+                    Suggest another time
+                  </Button>
                 </article>
               </li>
             )
           })}
         </ul>
+      )}
+      {suggesting && (
+        <SuggestDialog
+          request={suggesting}
+          load={loadTimes(suggesting)}
+          busy={busy.has(suggesting.id)}
+          error={suggestError}
+          onSuggest={(date, start) => void suggest(suggesting, date, start)}
+          onClose={() => {
+            if (!busy.has(suggesting.id)) setSuggesting(null)
+          }}
+        />
+      )}
+      {awaiting.length > 0 && (
+        <section aria-labelledby="awaiting" className="flex flex-col gap-3">
+          <h2 id="awaiting" className="font-heading text-title">
+            Awaiting her answer
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {awaiting.map((r) => (
+              <li key={r.id} className="flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
+                <p className="font-semibold">{r.customerName}</p>
+                <p>
+                  {`Suggested ${shortDate(r.suggestedDate ?? '')} · ${timeLabel(r.suggestedStart ?? '00:00')} (asked ${shortDate(r.date)} · ${timeLabel(r.start)})`}
+                </p>
+                <p className="text-small text-muted">{`She has until ${answerBy(suggestionEnds(r, now), 0)} to answer`}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {declining && (
         <DeclineDialog

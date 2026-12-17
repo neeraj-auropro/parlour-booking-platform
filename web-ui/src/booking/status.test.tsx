@@ -38,6 +38,10 @@ function statusStore(booking: SavedBooking, now = NOW) {
       cb({ cancelCutoffHours: 3, phone: '+91 90000 00000' })
       return () => undefined
     },
+    accept: vi.fn(() => {
+      listener?.({ ...booking, status: 'confirmed', date: '2026-12-17', start: '17:30' })
+      return Promise.resolve()
+    }),
     cancel: vi.fn(() => {
       listener?.({ ...booking, status: 'cancelled' })
       return Promise.resolve()
@@ -196,5 +200,48 @@ describe('expired request (BKG-011)', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+})
+
+describe('a suggested time (BKG-009)', () => {
+  const SUGGESTED: SavedBooking = {
+    ...BOOKING,
+    status: 'suggested',
+    suggestedDate: '2026-12-17',
+    suggestedStart: '17:30',
+    suggestedAt: new Date('2026-12-12T04:00:00Z'),
+  }
+
+  it('AC-1: suggesting 17:30 holds 17:30, reopens the original slot, and the customer can accept or decline', async () => {
+    const store = statusStore(SUGGESTED)
+    setup(store)
+    expect(
+      await screen.findByRole('heading', { name: 'The parlour suggests another time' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Thu 17 Dec at 5:30 PM instead of Wed 16 Dec at 4:00 PM.')).toBeInTheDocument()
+    expect(screen.getByText(/Please answer by Sat 12 Dec, 1:30 PM/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Accept 5:30 PM' }))
+    expect(store.accept).toHaveBeenCalledWith('b1')
+    expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
+    expect(screen.getByText(/See you on Thu 17 Dec at 5:30 PM/)).toBeInTheDocument()
+  })
+
+  it('No, thanks cancels the request (and frees the suggested time)', async () => {
+    const store = statusStore(SUGGESTED)
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: 'No, thanks' }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, cancel' }),
+    )
+    expect(store.cancel).toHaveBeenCalledWith('b1')
+    expect(await screen.findByRole('heading', { name: 'Booking cancelled' })).toBeInTheDocument()
+  })
+
+  it('once her time to answer is over, she is told so instead of being offered Accept', async () => {
+    // Suggested at 09:30, 4 hours to answer: at 14:00 it is over.
+    setup(statusStore(SUGGESTED, new Date('2026-12-12T08:30:00Z')))
+    expect(await screen.findByText('The time to answer has passed. Please book again.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
   })
 })

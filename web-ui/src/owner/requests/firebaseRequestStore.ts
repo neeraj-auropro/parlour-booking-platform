@@ -13,12 +13,19 @@ import {
   where,
   type Unsubscribe,
 } from 'firebase/firestore'
+import { bookingDays, daySlots, type Held } from '../../booking/availability'
 import type { Block } from '../../booking/blocks'
+import { readSettings } from '../../booking/firebaseSlotStore'
+import { readHolds } from '../../booking/holds'
 import { firebaseMenuStore } from '../../booking/firebaseMenuStore'
 import type { MenuData, SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
 import { confirmProblem, type DayBooking } from './confirm'
 import { expiresAt, type PendingRequest, type RequestStore } from './requestStore'
+
+/** The day's holds without this request's own. */
+const without = (held: Held, id: string): Held =>
+  Object.fromEntries(Object.entries(held).filter(([holder]) => holder !== id))
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0)
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -41,6 +48,27 @@ type Raw = Omit<PendingRequest, 'customerName'> & { customerId: string }
 
 export function firebaseRequestStore(): RequestStore {
   const { db } = getFirebase()
+  /** Settings, blocks and that day's holds, read once (BKG-009). */
+  async function dayData(date: string) {
+    const [settings, blockSnap, slot] = await Promise.all([
+      getDoc(doc(db, 'settings', 'parlour')),
+      getDocs(collection(db, 'blocks')),
+      getDoc(doc(db, 'slots', date)),
+    ])
+    const blocks: Block[] = blockSnap.docs.map((d) => ({
+      id: d.id,
+      from: str(d.get('from')),
+      to: str(d.get('to')),
+      start: typeof d.get('start') === 'string' ? str(d.get('start')) : null,
+      end: typeof d.get('end') === 'string' ? str(d.get('end')) : null,
+      reason: str(d.get('reason')),
+    }))
+    return {
+      settings: readSettings((f) => settings.get(f) as unknown),
+      blocks,
+      held: readHolds(slot.get('holds')),
+    }
+  }
   return {
     now: () => new Date(),
     // BKG-007: read what the decision needs once, then confirm in a transaction that re-reads the booking, so a
@@ -105,6 +133,64 @@ export function firebaseRequestStore(): RequestStore {
         return null
       })
     },
+    // BKG-009: what she may suggest — the booking days, and the free times that day for this request's length.
+    async suggestTimes(r, date) {
+      const { settings, blocks, held } = await dayData(date)
+      const now = new Date()
+      return {
+        days: bookingDays(now, settings.rules),
+        times: daySlots({ date, now, settings, blocks, held: without(held, r.id), minutes: r.minutes })
+          .times.filter((t) => !t.full && !(date === r.date && t.time === r.start))
+          .map((t) => t.time),
+      }
+    },
+    // One transaction: the request (still waiting) and the day (time still free) are re-read; the request becomes
+    // Suggested and its hold moves to the suggested time, freeing the original one (C-040, C-045).
+    async suggest(r, date, start) {
+      if (expiresAt(r, new Date()) <= new Date())
+        return { kind: 'expired' as const, at: expiresAt(r, new Date()) }
+      const { settings, blocks } = await dayData(date)
+      const ref = doc(db, 'bookings', r.id)
+      const oldSlot = doc(db, 'slots', r.date)
+      const newSlot = doc(db, 'slots', date)
+      const attempt = runTransaction(db, async (tx) => {
+        const booking = await tx.get(ref)
+        const held = readHolds((await tx.get(newSlot)).get('holds'))
+        const oldHolds: unknown = date === r.date ? null : (await tx.get(oldSlot)).get('holds')
+        const status = str(booking.get('status'))
+        if (status === 'cancelled') return { kind: 'cancelled' as const }
+        if (status !== 'requested') return { kind: 'answered' as const }
+        const free = daySlots({
+          date,
+          now: new Date(),
+          settings,
+          blocks,
+          held: without(held, r.id),
+          minutes: r.minutes,
+        }).times.some((t) => t.time === start && !t.full)
+        if (!free) return { kind: 'taken' as const }
+        tx.update(ref, {
+          status: 'suggested',
+          suggestedDate: date,
+          suggestedStart: start,
+          suggestedAt: serverTimestamp(),
+        })
+        const hold = { start, minutes: r.minutes }
+        if (date === r.date) tx.set(newSlot, { holds: { [r.id]: hold }, lastHold: r.id }, { merge: true })
+        else {
+          if (oldHolds && typeof oldHolds === 'object' && r.id in oldHolds)
+            tx.update(oldSlot, new FieldPath('holds', r.id), deleteField())
+          tx.set(newSlot, { holds: { [r.id]: hold }, lastHold: r.id }, { merge: true })
+        }
+        return null
+      })
+      // The rules judge expiry by the server's clock: a refusal means it expired meanwhile.
+      return attempt.catch((e: unknown) => {
+        if ((e as { code?: unknown }).code === 'permission-denied')
+          return { kind: 'expired' as const, at: expiresAt(r, new Date()) }
+        throw e
+      })
+    },
     watch(cb, onError) {
       let raw: Raw[] | undefined
       let menu: MenuData | undefined
@@ -123,7 +209,7 @@ export function firebaseRequestStore(): RequestStore {
       }
       const stopRequests = onSnapshot(
         // Sorted on the phone (oldest first), so no composite index is needed.
-        query(collection(db, 'bookings'), where('status', '==', 'requested')),
+        query(collection(db, 'bookings'), where('status', 'in', ['requested', 'suggested'])),
         (snap) => {
           raw = snap.docs.map((d) => {
             const data = d.data({ serverTimestamps: 'estimate' })
@@ -138,6 +224,10 @@ export function firebaseRequestStore(): RequestStore {
               totalPrice: num(data.totalPrice),
               createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : null,
               expiryHours: num(data.expiryHours),
+              status: str(data.status),
+              suggestedDate: str(data.suggestedDate),
+              suggestedStart: str(data.suggestedStart),
+              suggestedAt: data.suggestedAt instanceof Timestamp ? data.suggestedAt.toDate() : null,
             }
           })
           // Names live in customers/{uid} (C-017): watch each customer shown, once, and stop when she leaves the list.

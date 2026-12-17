@@ -49,6 +49,9 @@ function read(snap: DocumentSnapshot): SavedBooking | null {
     status: str(d.status),
     createdAt: d.createdAt instanceof Timestamp ? d.createdAt.toDate() : null,
     declineReason: str(d.declineReason),
+    suggestedDate: str(d.suggestedDate),
+    suggestedStart: str(d.suggestedStart),
+    suggestedAt: d.suggestedAt instanceof Timestamp ? d.suggestedAt.toDate() : null,
   }
 }
 
@@ -76,11 +79,27 @@ export function firebaseBookingStore(): BookingStore {
       ),
     // BKG-012: the booking is cancelled and its hold removed together (the hold is named in `released` so the
     // rules can check it is hers).
+    // BKG-009: she takes the suggested time; its hold is already there.
+    async accept(id) {
+      const ref = doc(db, 'bookings', id)
+      await runTransaction(db, async (tx) => {
+        const b = await tx.get(ref)
+        tx.update(ref, {
+          status: 'confirmed',
+          date: str(b.get('suggestedDate')),
+          start: str(b.get('suggestedStart')),
+          acceptedAt: serverTimestamp(),
+        })
+      })
+    },
     async cancel(id) {
       const ref = doc(db, 'bookings', id)
       await runTransaction(db, async (tx) => {
         const booking = await tx.get(ref)
-        const slotRef = doc(db, 'slots', str(booking.get('date')))
+        // A suggestion's hold is on the suggested day (BKG-009).
+        const day: unknown =
+          booking.get('status') === 'suggested' ? booking.get('suggestedDate') : booking.get('date')
+        const slotRef = doc(db, 'slots', str(day))
         const holds: unknown = (await tx.get(slotRef)).get('holds')
         tx.update(ref, { status: 'cancelled', cancelledAt: serverTimestamp() })
         if (holds && typeof holds === 'object' && id in holds)
