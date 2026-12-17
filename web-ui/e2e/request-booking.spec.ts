@@ -3,14 +3,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { timeLabel } from '../src/booking/availability'
 import { shortDate } from '../src/booking/blocks'
-import { parlourDate } from '../src/booking/slots'
-import { ADMIN, DOCS } from './support'
+import { ADMIN, DOCS, testDay } from './support'
 
-// 3 or 4 days ahead, never a Tuesday (the seeded weekly day off), whatever time the test runs.
-const DAY =
-  [3, 4]
-    .map((n) => parlourDate(new Date(Date.now() + n * 86_400_000)))
-    .find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 2) ?? ''
+// Open all afternoon and evening, inside the notice and window (support.ts).
+const DAY = testDay()
 
 interface Value {
   stringValue?: string

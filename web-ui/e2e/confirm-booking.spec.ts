@@ -2,15 +2,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { timeLabel } from '../src/booking/availability'
 import { shortDate } from '../src/booking/blocks'
-import { parlourDate } from '../src/booking/slots'
-import { ADMIN, DOCS } from './support'
+import { ADMIN, DOCS, testDay } from './support'
 
 const OWNER = { email: process.env.SEED_OWNER_EMAIL ?? '', password: process.env.SEED_OWNER_PASSWORD ?? '' }
-// 3 or 4 days ahead, never a Tuesday (the seeded weekly day off).
-const DAY =
-  [3, 4]
-    .map((n) => parlourDate(new Date(Date.now() + n * 86_400_000)))
-    .find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 2) ?? ''
+// Open all afternoon and evening, inside the notice and window (support.ts).
+const DAY = testDay()
 const made: string[] = []
 
 async function ownerRequests(page: Page) {
