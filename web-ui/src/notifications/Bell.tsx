@@ -11,6 +11,7 @@ export function Bell({ bell, to }: { bell: string; to: string }) {
   return (
     <Link
       to={to}
+      aria-busy={state.status === 'loading'}
       aria-label={unread > 0 ? `Notifications, ${String(unread)} unread` : 'Notifications'}
       className="relative inline-flex min-h-tap min-w-tap items-center justify-center rounded-round text-ink"
     >

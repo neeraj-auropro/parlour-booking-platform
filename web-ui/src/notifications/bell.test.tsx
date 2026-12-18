@@ -76,6 +76,7 @@ describe('NTF-001 bell', () => {
     const router = show(<Bell bell="owner" to="/owner/notifications" />, store)
     store.emit('owner', { items: [], unread: 0 })
     const bell = screen.getByRole('link', { name: 'Notifications' })
+    expect(bell).toHaveAttribute('aria-busy', 'false')
     expect(within(bell).queryByText(/\d/)).toBeNull()
     // A customer requests a booking: the same bell, still on screen, now shows it.
     store.emit('owner', { items: [item('b1', 'requested', 0)], unread: 1 })

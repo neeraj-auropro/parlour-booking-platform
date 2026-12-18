@@ -30,6 +30,7 @@ async function itemsAbout(bell: string, bookingId: string) {
   return (body.documents ?? [])
     .filter((d) => d.fields.bookingId?.stringValue === bookingId)
     .map((d) => d.name.split('/').pop())
+    .sort()
 }
 
 async function ownerSignIn(page: Page) {
@@ -75,7 +76,7 @@ test("AC-1: a booking event appears in that person's bell with an unread count, 
     const owner = await ownerContext.newPage()
     await ownerSignIn(owner)
     const ownerBell = owner.getByRole('link', { name: /^Notifications/ })
-    await expect(ownerBell).toBeVisible()
+    await expect(ownerBell).toHaveAttribute('aria-busy', 'false')
     const before = await unread(ownerBell)
 
     // A customer requests a booking: the owner's bell counts it at once (no reload).
@@ -91,6 +92,7 @@ test("AC-1: a booking event appears in that person's bell with an unread count, 
 
     // Her bell is empty until the owner confirms; then it shows 1 unread, on the page she already has open.
     const customerBell = page.getByRole('link', { name: /^Notifications/ })
+    await expect(customerBell).toHaveAttribute('aria-busy', 'false')
     await expect(customerBell).toHaveAttribute('aria-label', 'Notifications')
     const uid = (await storedUser(page))?.uid ?? ''
     made.push(`notifications/${uid}/items/${id}_confirmed`)
@@ -127,10 +129,9 @@ test('V-1: cancelling tells the owner exactly once; the customer who cancelled g
     .getByRole('button', { name: 'Yes, cancel' })
     .click()
   await expect(page.getByRole('heading', { name: 'Booking cancelled' })).toBeVisible()
-  await expect.poll(() => itemsAbout('owner', id)).toEqual([`${id}_requested`, `${id}_cancelled`])
+  await expect.poll(() => itemsAbout('owner', id)).toEqual([`${id}_cancelled`, `${id}_requested`])
   expect(await itemsAbout(uid, id)).toEqual([])
-  await expect(page.getByRole('link', { name: /^Notifications/ })).toHaveAttribute(
-    'aria-label',
-    'Notifications',
-  )
+  const bell = page.getByRole('link', { name: /^Notifications/ })
+  await expect(bell).toHaveAttribute('aria-busy', 'false')
+  await expect(bell).toHaveAttribute('aria-label', 'Notifications')
 })
