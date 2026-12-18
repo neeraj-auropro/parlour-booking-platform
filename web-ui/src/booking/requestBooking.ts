@@ -2,6 +2,7 @@ import { doc, getDocFromServer, runTransaction, serverTimestamp, type Firestore 
 import type { Held } from './availability'
 import type { NewBooking } from './bookingStore'
 import { readHolds } from './holds'
+import { writeNotice } from '../notifications/writeNotice'
 
 /** Her time was taken by someone else first. `held` is the day's holds as the transaction read them. */
 export class SlotTaken extends Error {
@@ -50,6 +51,14 @@ export async function requestBooking(
         { holds: { [id]: { start: booking.start, minutes: booking.minutes } }, lastHold: id },
         { merge: true },
       )
+      // NTF-001: the owner's bell, in the same write.
+      writeNotice(tx, db, {
+        bookingId: id,
+        kind: 'requested',
+        date: booking.date,
+        start: booking.start,
+        customerId: booking.customerId,
+      })
     })
   }
 }

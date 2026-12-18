@@ -18,7 +18,8 @@ const ownerPage =
       | 'OwnerBlocks'
       | 'OwnerPackages'
       | 'OwnerRules'
-      | 'OwnerBooking',
+      | 'OwnerBooking'
+      | 'OwnerNotifications',
   ) =>
   async () => {
     const pages = await import('../owner/pages')
@@ -55,6 +56,11 @@ export const routes: RouteObject[] = [
         path: 'booking/:id',
         lazy: async () => ({ Component: (await import('../booking/BookingStatus')).default }),
       },
+      // NTF-001: her notifications, opened from the bell.
+      {
+        path: 'notifications',
+        lazy: async () => ({ Component: (await import('../notifications/NotificationsPage')).default }),
+      },
       // The review form is CX-012 (C-043): the invitation already links here.
       { path: 'booking/:id/review', element: <Placeholder title="Leave a review" story="CX-012" /> },
       { path: '*', element: <NotFound /> },
@@ -71,6 +77,7 @@ export const routes: RouteObject[] = [
       { index: true, lazy: ownerPage('OwnerToday') },
       { path: 'requests', lazy: ownerPage('OwnerRequests') },
       { path: 'booking/:id', lazy: ownerPage('OwnerBooking') },
+      { path: 'notifications', lazy: ownerPage('OwnerNotifications') },
       { path: 'calendar', lazy: ownerPage('OwnerCalendar') },
       { path: 'settings', lazy: ownerPage('OwnerSettings') },
       { path: 'settings/categories', lazy: ownerPage('OwnerCategories') },
