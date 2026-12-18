@@ -1,0 +1,25 @@
+import { createContext } from 'react'
+import type { Notice } from './notices'
+
+/** One item in a bell (NTF-001). */
+export interface BellItem extends Notice {
+  /** `{bookingId}_{kind}` */
+  id: string
+  /** When it arrived (the server's time); null for a moment while her own write is pending. */
+  at: Date | null
+  read: boolean
+}
+
+/** The newest items (newest first) and how many are unread in the whole bell. */
+export interface BellData {
+  items: BellItem[]
+  unread: number
+}
+
+/** Firebase implements it; tests use an in-memory store. */
+export interface BellStore {
+  /** Live: calls `cb` now and on every change; `onError` if the bell can't be read. Returns an unsubscribe. */
+  watch: (bell: string, cb: (d: BellData) => void, onError: () => void) => () => void
+}
+
+export const BellStoreContext = createContext<BellStore | null>(null)

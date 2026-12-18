@@ -106,4 +106,33 @@ describe('expire unanswered requests on the emulator', () => {
     expect((await db.doc('bookings/sugg').get()).get('status')).toBe('expired')
     expect((await db.doc('slots/2026-12-18').get()).get('holds')).toEqual({})
   })
+
+  it("V-1 (NTF-001): expiry puts exactly one item in the customer's bell, and running again adds none", async () => {
+    await h.seed((db) =>
+      db.doc('bookings/ntf').set({ ...booking(new Date(Date.now() - 5 * HOUR)), date: '2026-12-19' }),
+    )
+    const mine = async () =>
+      (await h.db('customer').collection(`notifications/${UID.customer}/items`).get()).docs
+        .filter((d) => d.get('bookingId') === 'ntf')
+        .map((d) => ({ id: d.id, ...d.data() }))
+    expect(await mine()).toEqual([])
+    expect((await expireRequests(fs(), new Date())).expired).toContain('ntf')
+    const items = await mine()
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({
+      id: 'ntf_expired',
+      bookingId: 'ntf',
+      kind: 'expired',
+      date: '2026-12-19',
+      start: '16:00',
+      read: false,
+    })
+    // Stamped with the server's time, the same moment as the booking's expiredAt.
+    const expiredAt = (await h.db('owner').doc('bookings/ntf').get()).get('expiredAt') as {
+      toMillis(): number
+    }
+    expect((items[0] as unknown as { at: { toMillis(): number } }).at.toMillis()).toBe(expiredAt.toMillis())
+    await expireRequests(fs(), new Date())
+    expect(await mine()).toHaveLength(1)
+  })
 })

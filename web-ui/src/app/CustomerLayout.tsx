@@ -1,5 +1,9 @@
+import { lazy, Suspense } from 'react'
 import { Outlet } from 'react-router'
 import { TabBar } from './TabBar'
+
+// NTF-001: its own chunk, so the customer screens paint before Firebase loads.
+const CustomerBell = lazy(() => import('../notifications/CustomerBell'))
 
 const TABS = [
   { to: '/', label: 'Home', end: true },
@@ -12,7 +16,13 @@ const TABS = [
 export function CustomerLayout() {
   return (
     <div className="mx-auto min-h-screen max-w-content bg-bg text-ink">
-      <main className="flex flex-col gap-4 px-4 pt-4 pb-above-tabbar">
+      {/* NTF-001: the bell, top right; the row keeps its height so nothing shifts when it appears. */}
+      <header className="flex min-h-tap justify-end px-2 pt-2">
+        <Suspense fallback={null}>
+          <CustomerBell />
+        </Suspense>
+      </header>
+      <main className="flex flex-col gap-4 px-4 pb-above-tabbar">
         <Outlet />
       </main>
       <TabBar label="Main" tabs={TABS} />

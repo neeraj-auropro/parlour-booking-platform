@@ -14,6 +14,7 @@ export const OwnerCalendar = () => (
   </div>
 )
 export { OwnerRequests } from './requests/OwnerRequests'
+export { OwnerNotifications } from './OwnerNotifications'
 export { OwnerBooking } from './booking/OwnerBooking'
 export { OwnerCategories } from './categories/OwnerCategories'
 export { OwnerServices } from './services/OwnerServices'
