@@ -37,7 +37,7 @@ export interface ParlourContact {
   cancelCutoffHours: number
   /** settings/parlour.whatsapp — a placeholder until the person gives it (C-008). */
   phone: string
-  /** CX-009: settings/parlour.name, shown on her status page (a placeholder until the person gives it, C-008). */
+  /** CX-009: settings/parlour.name, shown on her status page ('' when none is set; a placeholder until the person gives it, C-008). */
   name: string
 }
 

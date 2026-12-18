@@ -23,7 +23,9 @@ export interface Step {
   state: StepState
 }
 
-const steps = (...s: [string, StepState][]): Step[] => s.map(([label, state]) => ({ label, state }))
+// Labels start with a capital, so a name like "the parlour" (no name set yet) still reads as a sentence.
+const steps = (...s: [string, StepState][]): Step[] =>
+  s.map(([label, state]) => ({ label: label.charAt(0).toUpperCase() + label.slice(1), state }))
 
 /** Where her booking stands: what is done, where it is now, and what is still to come. */
 export function statusSteps(status: string, parlour: string): Step[] {

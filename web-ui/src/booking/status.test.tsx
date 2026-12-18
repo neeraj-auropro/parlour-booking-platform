@@ -325,6 +325,7 @@ describe('booking status page (CX-009)', () => {
     expect(chip()).toBe('Status: Suggested')
     expect(current()).toEqual(['Parlour suggested another time'])
     expect(screen.getByRole('button', { name: 'Accept 5:30 PM' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Message the parlour on WhatsApp' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
 
     // Confirmed: add it to her calendar, change or cancel it.
@@ -387,5 +388,56 @@ describe('booking status page (CX-009)', () => {
     expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Add to calendar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Message the parlour on WhatsApp' })).not.toBeInTheDocument()
+  })
+
+  it('AC-1: a service name with an emoji does not break her confirmed booking page', async () => {
+    const ring = {
+      kind: 'service' as const,
+      id: 's9',
+      name: `${'x'.repeat(42)}\u{1F48D} Bridal`,
+      minutes: 60,
+      price: 900,
+    }
+    setup(statusStore({ ...BOOKING, status: 'confirmed', items: [ring] }))
+    expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add to calendar' })).toBeInTheDocument()
+  })
+
+  it('AC-1: while a move she asked for is pending, the page and calendar keep her confirmed time', async () => {
+    setup(
+      statusStore({ ...BOOKING, status: 'confirmed', reschedule: { date: '2026-12-17', start: '17:30' } }),
+    )
+    expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
+    expect(chip()).toBe('Status: Confirmed')
+    expect(current()).toEqual(['Confirmed'])
+    expect(screen.getByText('Wed 16 Dec · 4:00 PM · Parlour')).toBeInTheDocument()
+    expect(
+      decodeURIComponent(screen.getByRole('link', { name: 'Add to calendar' }).getAttribute('href') ?? ''),
+    ).toContain('DTSTART:20261216T103000Z')
+    expect(
+      screen.getByText('You asked to move it to Thu 17 Dec at 5:30 PM. Waiting for the parlour.'),
+    ).toBeInTheDocument()
+  })
+
+  it('AC-1: without a parlour name the steps still read as sentences and the date line has no gap', async () => {
+    const store = statusStore({
+      ...BOOKING,
+      status: 'suggested',
+      suggestedDate: '2026-12-17',
+      suggestedStart: '17:30',
+      suggestedAt: new Date('2026-12-12T04:20:00Z'),
+    })
+    store.watchParlour = (cb) => {
+      cb({ cancelCutoffHours: 3, phone: '+91 90000 00000', name: '' })
+      return () => undefined
+    }
+    setup(store)
+    expect(
+      await screen.findByRole('heading', { name: 'The parlour suggests another time' }),
+    ).toBeInTheDocument()
+    expect(current()).toEqual(['The parlour suggested another time'])
+    // The top card's line and the details card both read just the date and time (no trailing name or gap).
+    expect(screen.getAllByText('Wed 16 Dec · 4:00 PM')).toHaveLength(2)
+    expect(screen.queryByText(/· the parlour/)).not.toBeInTheDocument()
   })
 })

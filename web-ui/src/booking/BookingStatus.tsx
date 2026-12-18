@@ -46,7 +46,7 @@ export default function BookingStatus() {
   useEffect(
     () =>
       store.watchParlour(setParlour, () => {
-        setParlour({ cancelCutoffHours: 3, phone: '', name: 'the parlour' })
+        setParlour({ cancelCutoffHours: 3, phone: '', name: '' })
       }),
     [store],
   )
@@ -132,7 +132,7 @@ export default function BookingStatus() {
       </div>
     )
   const chip = statusChip(b.status)
-  const parlourName = parlour?.name ?? 'the parlour'
+  const parlourName = parlour?.name || 'the parlour'
   const now = store.now()
   const message =
     ['requested', 'suggested', 'confirmed'].includes(b.status) && parlour
@@ -173,7 +173,7 @@ export default function BookingStatus() {
                           : 'Your booking'}
         </h1>
         <p className="text-muted">
-          {`${shortDate(b.date)} · ${timeLabel(b.start)}${parlour ? ` · ${parlour.name}` : ''}`}
+          {`${shortDate(b.date)} · ${timeLabel(b.start)}${parlour?.name ? ` · ${parlour.name}` : ''}`}
         </p>
       </div>
       {b.status === 'requested' && (

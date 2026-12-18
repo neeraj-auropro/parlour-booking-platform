@@ -27,10 +27,28 @@ function icsText(s: string): string {
   return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
 }
 
-/** Lines longer than 75 octets are folded: CRLF then a space (RFC 5545 §3.1); 60 characters keeps under it. */
+const utf8 = new TextEncoder()
+
+/**
+ * Lines longer than 75 octets are folded: CRLF then a space (RFC 5545 §3.1). Counted in UTF-8 bytes and cut only
+ * between code points, so an emoji or a Telugu letter is never split (a split emoji breaks `encodeURIComponent`).
+ */
 function fold(line: string): string {
   const parts: string[] = []
-  for (let i = 0; i < line.length; i += 60) parts.push(line.slice(i, i + 60))
+  let part = ''
+  let size = 0
+  for (const ch of line) {
+    const bytes = utf8.encode(ch).length
+    // The first line holds 75 octets; each continuation line starts with a space, leaving 74.
+    if (size + bytes > (parts.length === 0 ? 75 : 74)) {
+      parts.push(part)
+      part = ''
+      size = 0
+    }
+    part += ch
+    size += bytes
+  }
+  parts.push(part)
   return parts.join('\r\n ')
 }
 
@@ -56,10 +74,15 @@ export function calendarFile(id: string, v: Visit, parlour: string, now: Date): 
     .join('\r\n')
 }
 
-/** wa.me wants the number as digits only, with the country code; null when no usable number is set. */
+/**
+ * wa.me wants the number as digits only, with the country code; null when no usable number is set. A number saved
+ * the Indian way without it ("90000 00000", "090000 00000") gets +91, or WhatsApp would read "90" as Turkey.
+ */
 export function messageLink(phone: string, v: Visit): string | null {
-  const digits = phone.replace(/\D/g, '')
-  if (digits.length < 10) return null
+  let digits = phone.replace(/\D/g, '')
+  if (!phone.trim().startsWith('+')) digits = digits.replace(/^0+/, '')
+  if (digits.length === 10) digits = `91${digits}`
+  if (digits.length < 11) return null
   const text = `Hello, about my booking on ${shortDate(v.date)} at ${timeLabel(v.start)} (${services(v)}).`
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
 }

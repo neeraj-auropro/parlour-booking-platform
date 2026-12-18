@@ -1,6 +1,6 @@
 # Implementation review: CX-009 Booking status page
 **Status**: Done
-**Branch**: story/CX-009-booking-status-page  ·  **Issue**: #56  ·  **PR**: —
+**Branch**: story/CX-009-booking-status-page  ·  **Issue**: #56  ·  **PR**: #117
 
 ## Plan
 
@@ -134,3 +134,32 @@ Commands (in `web-ui/`, run 2026-12-18):
 
 ## Stubbed
 None. The parlour name and number are the C-008 placeholders in `settings/parlour` until the person gives them.
+
+## Review fixes (PR #117 independent review: 1 must-fix, 3 should-fix, 3 nits)
+Each fix has a test that was run and seen failing first:
+- **Must-fix: an emoji in a service name crashed her confirmed booking page.** The `.ics` folding cut at 60
+  UTF-16 units, which could split an emoji's surrogate pair, so `encodeURIComponent` threw during render
+  (`URIError: URI malformed`).
+  - Folding now counts UTF-8 octets (75 per line, 74 after the leading space) and cuts only between code points.
+  - Tests:
+    - `AC-1: an emoji at the fold is never split, so the page can still build the calendar link` (unit)
+    - `AC-1: a service name with an emoji does not break her confirmed booking page` (screen; before the fix: "React Router caught … URIError")
+    - `AC-1: Telugu or Hindi service names fold within 75 octets per line` (before the fix: `expected 136 to be less than or equal to 75`)
+    - The earlier fold test now measures octets.
+- **Should-fix: WhatsApp number without the country code.** "90000 00000" and "09000000000" now become
+  `wa.me/919000000000`. Before the fix: `expected '/9000000000' to be '/919000000000'`.
+- **Should-fix: Add to calendar on real phones.** Playwright cannot prove the calendar import. The button is
+  kept, and the real-phone check is recorded in C-047 for the tier release pass, with the fallback (hide it on
+  the iPhone if it does nothing there).
+- **Should-fix: test gaps.**
+  - Message is now asserted in the suggested state.
+  - New test: `AC-1: while a move she asked for is pending, the page and calendar keep her confirmed time`. It
+    passed on the first run because the behaviour was already right; it stays as a guard.
+- **Nit: lowercase fallback name.** Steps now start with a capital ("The parlour suggested another time"). With
+  no name set, the date line shows only the date and time, and the store gives `''` instead of "the parlour".
+  - Tests: `AC-1: each step starts with a capital letter…` (unit) and `AC-1: without a parlour name the steps
+    still read as sentences and the date line has no gap` (screen). Both failed first.
+- **Declined:**
+  - Announcing the first status on page load: the live region exists so that changes are announced, and the
+    heading already gives the status when the page opens.
+  - `LOCATION` in the `.ics`: there is no address yet (open question 7), recorded in C-047.

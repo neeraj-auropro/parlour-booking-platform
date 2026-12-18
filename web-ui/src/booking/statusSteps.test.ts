@@ -50,3 +50,12 @@ describe('booking status steps (CX-009)', () => {
     expect(states('no-show')).toEqual(['Requested:done', 'Confirmed:done', 'Missed:now'])
   })
 })
+
+describe('booking status steps without a parlour name (CX-009)', () => {
+  it('AC-1: each step starts with a capital letter, so "the parlour" reads as a sentence', () => {
+    expect(statusSteps('suggested', 'the parlour')[1].label).toBe('The parlour suggested another time')
+    expect(statusSteps('confirmed', 'the parlour')[1].label).toBe('The parlour answered')
+    expect(statusSteps('requested', 'the parlour')[1].label).toBe('Waiting for the parlour')
+    expect(statusSteps('declined', 'the parlour')[1].label).toBe('Declined by the parlour')
+  })
+})
