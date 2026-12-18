@@ -68,6 +68,10 @@ def check_states(checks):
         groups.setdefault((c.get("workflow") or "", c.get("name") or "?", c.get("event") or ""), []).append(c)
     out = {}
     for key, runs in groups.items():
+        # A run cancelled because a newer one replaced it (CI concurrency) says nothing; it counts only
+        # when every run of the check was cancelled.
+        kept = [r for r in runs if (r.get("state") or "").upper() != "CANCELLED"]
+        runs = kept or runs
         if any(_state(r).startswith("still running") for r in runs):
             out[key] = next(_state(r) for r in runs if _state(r).startswith("still running"))
             continue

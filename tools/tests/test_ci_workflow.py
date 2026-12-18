@@ -61,6 +61,32 @@ class Ci(unittest.TestCase):
         for step in ["npm run test:scaffold", "pre-commit", "fetch-depth: 0", "node-version-file: web-ui/.nvmrc"]:
             self.assertIn(step, scaffold, f"Scaffold tests is missing {step}")
 
+    def test_minutes_saved(self):
+        """CI minutes: a newer CI run for the same PR or branch cancels the older one; the scaffold tests
+        run in full only when setup files changed, on release PRs and on main, still reporting as a check"""
+        for name, text, key in [("ci.yml", CI, r" \|\| github\.ref"), ("pr-policy.yml", POLICY, "")]:
+            self.assertRegex(text, r"\nconcurrency:\n\s+group: .*github\.event\.pull_request\.number" + key, name)
+            self.assertIn("cancel-in-progress: true", text, name)
+        scaffold = CI_JOBS["Scaffold tests"]
+        self.assertNotRegex(scaffold, r"^    if:", "the job itself must always run and report")
+        self.assertIn("python tools/scaffold-changed.py", scaffold)
+        self.assertIn("refs/heads/main", scaffold, "pushes to main must always run the scaffold tests")
+        self.assertIn("github.base_ref", scaffold, "release PRs into main must run them in full")
+        steps = scaffold.split("\n      - ")
+        for step in ["setup-node", "npm ci", "npm run test:scaffold", "name: Install pre-commit"]:
+            block = next(b for b in steps if step in b)
+            self.assertIn("steps.scope.outputs.run == 'true'", block, f"{step} must wait on the decision")
+
+    def test_repo_hooks_always_run(self):
+        """The repo-wide hooks (secrets, .env files, large files, YAML/JSON, whitespace) run on every PR,
+        also when the scaffold tests are skipped; only the app hooks, which App checks covers, are left out"""
+        scaffold = CI_JOBS["Scaffold tests"]
+        block = next(b for b in scaffold.split("\n      - ") if "pre_commit run --all-files" in b)
+        self.assertIn("steps.scope.outputs.run != 'true'", block)
+        self.assertIn("SKIP: fe-prettier,fe-eslint,fe-typecheck,fe-unit-tests", block)
+        for stage in ["pre-commit", "pre-push"]:
+            self.assertIn(f"--hook-stage {stage}", block)
+
     def test_merge_command_requires_ci_jobs(self):
         """AC-2: the merge command requires exactly the checks CI defines"""
         spec = importlib.util.spec_from_file_location("merge_pr", ROOT / "tools" / "merge-pr.py")
