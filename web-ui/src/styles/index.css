@@ -28,6 +28,9 @@
   --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-hero-from: var(--hero-from);
+  --color-hero-to: var(--hero-to);
+  --color-on-hero: var(--on-hero);
 
   --spacing: initial;
   --spacing-*: initial;
@@ -44,6 +47,8 @@
   /* tab bar bottom padding: clears the iPhone home indicator in the installed app */
   --spacing-safe: calc(var(--space-1) + env(safe-area-inset-bottom));
   --spacing-skeleton: calc(var(--tap) + var(--space-4));
+  /* home hero illustration (CX-001): two tap heights */
+  --spacing-hero-art: calc(var(--tap) * 2);
 
   --text-*: initial;
   --text-caption: var(--fs-xs);

@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore'
 import { bookingDays, daySlots, type Held } from '../../booking/availability'
 import type { Block } from '../../booking/blocks'
-import { readSettings } from '../../booking/firebaseSlotStore'
+import { readSettings } from '../../booking/readSettings'
 import { readHolds } from '../../booking/holds'
 import { firebaseMenuStore } from '../../booking/firebaseMenuStore'
 import type { MenuData, SelectedItem } from '../../booking/selection'

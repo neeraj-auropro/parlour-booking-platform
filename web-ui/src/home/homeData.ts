@@ -1,0 +1,111 @@
+// CX-001: the home page's data, without the Firebase SDK. settings/parlour is public (ACC-006), so one plain
+// Firestore REST read is enough — phones on 4G don't download Firebase just to see the home page (AC-1).
+import { readSettings } from '../booking/readSettings'
+import { firebaseSettings } from '../firebase/config'
+import type { HomeStore, ParlourHome } from './homeStore'
+
+type RestValue = Record<string, unknown>
+
+/** A Firestore REST value (`{ stringValue: 'x' }`, `{ mapValue: { fields } }`, …) as a plain value. */
+function plain(v: unknown): unknown {
+  if (!v || typeof v !== 'object') return null
+  const r = v as RestValue
+  if ('stringValue' in r) return r.stringValue
+  if ('integerValue' in r) return Number(r.integerValue)
+  if ('doubleValue' in r) return Number(r.doubleValue)
+  if ('booleanValue' in r) return r.booleanValue
+  if ('mapValue' in r) return fromRest(((r.mapValue as RestValue | null)?.fields ?? {}) as RestValue)
+  if ('arrayValue' in r) {
+    const values = (r.arrayValue as RestValue | null)?.values
+    return Array.isArray(values) ? values.map(plain) : []
+  }
+  return null
+}
+
+/** A REST document's `fields` as plain values. */
+export function fromRest(fields: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, plain(v)]))
+}
+
+const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+
+/** settings/parlour as the home page shows it; broken hours or breaks fall back as on the booking screens. */
+export function readHome(fields: Record<string, unknown>): ParlourHome {
+  const { hours, breaks } = readSettings((f) => fields[f])
+  return {
+    name: text(fields.name),
+    tagline: text(fields.tagline),
+    area: text(fields.area),
+    phone: text(fields.whatsapp),
+    hours,
+    breaks,
+  }
+}
+
+/** The number's digits with its country code, or null if it can't be a phone number. */
+function digits(phone: string): string | null {
+  const d = phone.replace(/\D/g, '')
+  return d.length >= 10 && d.length <= 15 ? d : null
+}
+
+export function telHref(phone: string): string | null {
+  const d = digits(phone)
+  return d ? `tel:+${d}` : null
+}
+
+export function whatsappHref(phone: string): string | null {
+  const d = digits(phone)
+  return d ? `https://wa.me/${d}` : null
+}
+
+/** Google Maps search for the parlour (no coordinates are stored; C-049). */
+export function mapsHref(name: string, area: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${area}`)}`
+}
+
+/**
+ * Reads `${base}/settings/parlour`. 404 = not set up yet (null); anything else not OK rejects. `early` hands over
+ * a read already started (index.html starts one while the app downloads, AC-1); it is used once, later loads
+ * (Try again) fetch afresh.
+ */
+export function restHomeStore(
+  base: string,
+  apiKey: string,
+  get: typeof fetch = fetch,
+  early?: () => Promise<Response> | undefined,
+): HomeStore {
+  let first = early
+  return {
+    async load() {
+      const started = first?.()
+      first = undefined
+      const res = await (started ?? get(`${base}/settings/parlour?key=${encodeURIComponent(apiKey)}`))
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`settings/parlour: HTTP ${String(res.status)}`)
+      const body = (await res.json()) as { fields?: Record<string, unknown> }
+      return readHome(fromRest(body.fields ?? {}))
+    },
+  }
+}
+
+/** The read index.html started for the home page (production only), if any — taken at most once. */
+function takeEarlyRead(): Promise<Response> | undefined {
+  const w = window as { parlourHome?: Promise<Response> }
+  const p = w.parlourHome
+  delete w.parlourHome
+  return p
+}
+
+/** The app's store: the emulator in development (C-009), Firestore's REST endpoint otherwise. */
+export function defaultHomeStore(): HomeStore {
+  const s = firebaseSettings(import.meta.env)
+  // `import.meta.env.DEV` is false in production builds, so the emulator address is removed (FND-006 AC-2).
+  const host =
+    import.meta.env.DEV && s.emulators ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com'
+  return restHomeStore(
+    `${host}/v1/projects/${s.options.projectId}/databases/(default)/documents`,
+    s.options.apiKey,
+    fetch,
+    takeEarlyRead,
+  )
+}
