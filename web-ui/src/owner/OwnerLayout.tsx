@@ -1,5 +1,7 @@
 import { Outlet } from 'react-router'
 import { TabBar } from '../app/TabBar'
+import { Bell } from '../notifications/Bell'
+import { OWNER_BELL } from '../notifications/notices'
 
 const TABS = [
   { to: '/owner', label: 'Today', end: true },
@@ -12,7 +14,11 @@ const TABS = [
 export function OwnerLayout() {
   return (
     <div data-area="owner-area" className="mx-auto min-h-screen max-w-content bg-bg text-ink">
-      <main className="flex flex-col gap-4 px-4 pt-4 pb-above-tabbar">
+      {/* NTF-001: the owner's bell, top right on every owner screen. */}
+      <header className="flex min-h-tap justify-end px-2 pt-2">
+        <Bell bell={OWNER_BELL} to="/owner/notifications" />
+      </header>
+      <main className="flex flex-col gap-4 px-4 pb-above-tabbar">
         <Outlet />
       </main>
       <TabBar label="Owner" tabs={TABS} />

@@ -17,6 +17,7 @@ import type { Block } from './blocks'
 import { readSettings } from './firebaseSlotStore'
 import { readHolds } from './holds'
 import type { BookingStore, SavedBooking } from './bookingStore'
+import { writeNotice } from '../notifications/writeNotice'
 import { requestBooking } from './requestBooking'
 import type { SelectedItem } from './selection'
 
@@ -148,6 +149,13 @@ export function firebaseBookingStore(): BookingStore {
         )
         if (!free) throw new Error('taken')
         tx.update(ref, { reschedule: { date, start, requestedAt: serverTimestamp() } })
+        writeNotice(tx, db, {
+          bookingId: id,
+          kind: 'reschedule-asked',
+          date,
+          start,
+          customerId: str(b.get('customerId')),
+        })
         tx.set(
           slotRef,
           { holds: { [`${id}_new`]: { start, minutes } }, lastHold: `${id}_new` },
@@ -160,11 +168,15 @@ export function firebaseBookingStore(): BookingStore {
       const ref = doc(db, 'bookings', id)
       await runTransaction(db, async (tx) => {
         const b = await tx.get(ref)
-        tx.update(ref, {
-          status: 'confirmed',
-          date: str(b.get('suggestedDate')),
-          start: str(b.get('suggestedStart')),
-          acceptedAt: serverTimestamp(),
+        const date = str(b.get('suggestedDate'))
+        const start = str(b.get('suggestedStart'))
+        tx.update(ref, { status: 'confirmed', date, start, acceptedAt: serverTimestamp() })
+        writeNotice(tx, db, {
+          bookingId: id,
+          kind: 'accepted',
+          date,
+          start,
+          customerId: str(b.get('customerId')),
         })
       })
     },
@@ -185,6 +197,13 @@ export function firebaseBookingStore(): BookingStore {
           status: 'cancelled',
           cancelledAt: serverTimestamp(),
           ...(move ? { reschedule: deleteField() } : {}),
+        })
+        writeNotice(tx, db, {
+          bookingId: id,
+          kind: 'cancelled',
+          date: str(booking.get('date')),
+          start: str(booking.get('start')),
+          customerId: str(booking.get('customerId')),
         })
         const has = (h: unknown, key: string) => Boolean(h && typeof h === 'object' && key in h)
         // Each day's write names the booking in `released`, so the rules can check the holds are hers.
