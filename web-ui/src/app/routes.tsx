@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router'
+import { HomePage } from '../home/HomePage'
 import { Skeleton } from '../ui'
 import { CustomerLayout } from './CustomerLayout'
 import { ErrorScreen } from './ErrorScreen'
@@ -32,7 +33,8 @@ export const routes: RouteObject[] = [
     element: <CustomerLayout />,
     errorElement: <ErrorScreen />,
     children: [
-      { index: true, element: <Placeholder title="Home" story="CX-001" /> },
+      // Home (CX-001) is in the entry chunk so it draws at once; it reads its data without Firebase.
+      { index: true, element: <HomePage /> },
       // Menu (BKG-001): its own lazy chunk, so Firebase never loads on the home page.
       { path: 'menu', lazy: async () => ({ Component: (await import('../booking/MenuPage')).default }) },
       { path: 'bookings', element: <Placeholder title="My bookings" story="CX-010" /> },

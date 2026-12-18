@@ -1,0 +1,236 @@
+import { useContext, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
+import { timeLabel } from '../booking/availability'
+import { DAYS } from '../booking/slots'
+import { EmptyState, ErrorState, Skeleton } from '../ui'
+import { BASE_CONTROL } from '../ui/Button'
+import { defaultHomeStore, mapsHref, telHref, whatsappHref } from './homeData'
+import { HomeStoreContext, type ParlourHome } from './homeStore'
+
+/** Shown before the owner has set the parlour up (C-008 placeholder name). */
+const FALLBACK_NAME = 'Parlour'
+const CARD = 'flex flex-col gap-2 rounded-card border border-line bg-surface p-4'
+
+/**
+ * Placeholder hero art (C-008, C-048): drawn inline in token colours, so it costs no extra download and never
+ * shifts the layout. Replace with the parlour's real photo when she sends one.
+ */
+function HeroArt() {
+  const petals = [0, 72, 144, 216, 288]
+  return (
+    <svg
+      viewBox="0 0 160 160"
+      role="img"
+      aria-label="Flower illustration"
+      className="size-hero-art shrink-0 fill-on-hero stroke-on-hero"
+    >
+      <circle cx="80" cy="80" r="76" fillOpacity=".14" stroke="none" />
+      <circle cx="80" cy="80" r="56" fillOpacity=".12" stroke="none" />
+      <path
+        d="M80 150c0-34 4-58 18-78"
+        fill="none"
+        strokeOpacity=".8"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path d="M84 118c-18-2-30-12-34-28 16 0 28 10 34 28z" fillOpacity=".55" stroke="none" />
+      <path d="M90 100c12-12 26-16 40-12-6 14-20 20-40 12z" fillOpacity=".45" stroke="none" />
+      <g transform="translate(100 56)" stroke="none">
+        {petals.map((a) => (
+          <ellipse
+            key={a}
+            rx="10"
+            ry="18"
+            fillOpacity=".9"
+            transform={`rotate(${String(a)}) translate(0 -22)`}
+          />
+        ))}
+        <circle r="9" className="fill-accent" />
+      </g>
+      <g transform="translate(52 64) scale(.6)" stroke="none">
+        {petals.map((a) => (
+          <ellipse
+            key={a}
+            rx="10"
+            ry="18"
+            fillOpacity=".7"
+            transform={`rotate(${String(a)}) translate(0 -22)`}
+          />
+        ))}
+        <circle r="9" className="fill-accent" />
+      </g>
+    </svg>
+  )
+}
+
+function Hours({ home }: { home: ParlourHome }) {
+  const open = DAYS.filter(({ key }) => home.hours[key])
+  if (open.length === 0) return <p className="text-muted">Hours coming soon.</p>
+  return (
+    <>
+      <dl className="flex flex-col gap-1 text-small">
+        {DAYS.map(({ key, name }) => {
+          const day = home.hours[key]
+          return (
+            <div key={key} className="flex justify-between gap-3">
+              <dt>{name}</dt>
+              <dd className="text-muted">
+                {day ? `${timeLabel(day.open)} – ${timeLabel(day.close)}` : 'Closed'}
+              </dd>
+            </div>
+          )
+        })}
+      </dl>
+      {home.breaks.map((b) => (
+        <p key={b.start} className="text-small text-muted">
+          Break {timeLabel(b.start)} – {timeLabel(b.end)}
+        </p>
+      ))}
+    </>
+  )
+}
+
+/**
+ * Prototype `#home` (CX-001): who the parlour is, Book now, timings, location and how to reach her. The hero
+ * and Book now draw at once; the parlour's details come from one small read and show skeletons meanwhile (V-1).
+ * Open-now, offers, popular services, reviews and install are CX-003, CX-004, CX-002, CX-008 and CX-013.
+ */
+export function HomePage() {
+  const injected = useContext(HomeStoreContext)
+  const store = useMemo(() => injected ?? defaultHomeStore(), [injected])
+  // undefined = loading; null = not set up yet
+  const [home, setHome] = useState<ParlourHome | null | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let live = true
+    store.load().then(
+      (h) => {
+        if (live) setHome(h)
+      },
+      () => {
+        if (live) setFailed(true)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [store, attempt])
+
+  const loading = home === undefined && !failed
+  // On an error the real name is unknown: greet rather than show the placeholder as if it were her name.
+  const name = failed ? 'Welcome' : home?.name || FALLBACK_NAME
+  const tagline = home?.tagline || 'Beauty care, by appointment'
+  const tel = home ? telHref(home.phone) : null
+  const wa = home ? whatsappHref(home.phone) : null
+
+  return (
+    <>
+      {/* skeleton height in both states (two lines of the name fit), so nothing below moves when it arrives */}
+      <header className="flex h-skeleton items-center">
+        {loading ? (
+          <div className="w-1/2">
+            <Skeleton lines={1} label="Loading the parlour's name" />
+          </div>
+        ) : (
+          <h1 className="line-clamp-2 font-heading text-heading">{name}</h1>
+        )}
+      </header>
+
+      <section
+        aria-labelledby="hero-title"
+        className="flex flex-col gap-2 overflow-hidden rounded-sheet bg-linear-135 from-hero-from to-hero-to px-5 pt-5 text-on-hero"
+      >
+        <p className="truncate text-caption font-semibold uppercase">{home?.area || ' '}</p>
+        <h2 id="hero-title" className="line-clamp-2 h-hero-title font-heading text-display">
+          {tagline}
+        </h2>
+        <p>See real free times and request a booking in a minute. No account needed.</p>
+        <div className="flex items-end justify-between gap-3">
+          <Link
+            to="/menu"
+            className={`${BASE_CONTROL} mb-5 border-transparent bg-on-hero text-hero-from focus-visible:outline-on-hero`}
+          >
+            Book now
+          </Link>
+          <HeroArt />
+        </div>
+      </section>
+
+      {failed && (
+        <ErrorState
+          title="Couldn't load the parlour's details."
+          message="Check your connection and try again."
+          onRetry={() => {
+            setFailed(false)
+            setAttempt((n) => n + 1)
+          }}
+        />
+      )}
+
+      {loading && <Skeleton lines={3} label="Loading timings and location" />}
+
+      {home !== undefined && (
+        <>
+          {(tel || wa) && (
+            <div className="flex flex-wrap gap-2">
+              {tel && (
+                <a
+                  href={tel}
+                  aria-label="Call the parlour"
+                  className={`${BASE_CONTROL} flex-1 bg-primary text-primary-ink`}
+                >
+                  Call
+                </a>
+              )}
+              {wa && (
+                <a
+                  href={wa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Chat on WhatsApp (opens WhatsApp)"
+                  className={`${BASE_CONTROL} flex-1 border-line bg-surface text-ink`}
+                >
+                  WhatsApp
+                </a>
+              )}
+            </div>
+          )}
+
+          {home ? (
+            <>
+              <section aria-labelledby="hours-title" className={CARD}>
+                <h2 id="hours-title" className="font-heading text-title">
+                  Hours
+                </h2>
+                <Hours home={home} />
+              </section>
+              {home.area && (
+                <section aria-labelledby="where-title" className={CARD}>
+                  <h2 id="where-title" className="font-heading text-title">
+                    Location
+                  </h2>
+                  <p>{home.area}</p>
+                  <a
+                    href={mapsHref(name, home.area)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="self-start font-semibold text-primary underline"
+                  >
+                    Get directions<span className="sr-only"> (opens Google Maps)</span>
+                  </a>
+                </section>
+              )}
+            </>
+          ) : (
+            <EmptyState
+              title="Hours coming soon."
+              text="The parlour is setting up. You can still look at the services."
+            />
+          )}
+        </>
+      )}
+    </>
+  )
+}

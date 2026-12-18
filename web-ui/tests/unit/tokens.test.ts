@@ -162,6 +162,10 @@ describe('design tokens', () => {
       ['danger', 'surface'],
       ['info', 'info-soft'],
       ['info', 'surface'],
+      // CX-001 hero: white text on both ends of the gradient; Book now is hero-from on white
+      ['on-hero', 'hero-from'],
+      ['on-hero', 'hero-to'],
+      ['hero-from', 'on-hero'],
     ]
     const failing: string[] = []
     for (const [theme, v] of [

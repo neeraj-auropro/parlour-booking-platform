@@ -26,7 +26,8 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${String(PORT)}`, trace: 'retain-on-failure' },
   projects: [
     { name: 'android', use: { ...devices['Pixel 7'], viewport: { width: 360, height: 780 } } },
-    { name: 'iphone', use: { ...devices['iPhone 14'] } },
+    // CX-001's speed check throttles through Chrome DevTools, which WebKit lacks: it runs on Android only.
+    { name: 'iphone', use: { ...devices['iPhone 14'] }, testIgnore: 'home-speed.spec.ts' },
   ],
   webServer: {
     command: `npx --no-install vite --port ${String(PORT)} --strictPort --host 127.0.0.1`,
