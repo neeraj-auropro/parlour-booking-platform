@@ -46,7 +46,8 @@ test('AC-2: another account opening an admin page sees the customer home', async
   expect(res.ok).toBe(true)
   await page.goto('/owner/requests')
   await signIn(page, email, 'customer-pass-123')
-  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+  // the customer home (CX-001)
+  await expect(page.getByRole('link', { name: 'Book now' })).toBeVisible()
   await expect(page).toHaveURL(new URL('/', page.url()).href) // exactly the customer home
   await expect(page.getByRole('navigation', { name: 'Owner' })).toHaveCount(0)
 })

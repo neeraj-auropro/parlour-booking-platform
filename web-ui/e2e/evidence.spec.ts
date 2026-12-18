@@ -33,6 +33,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('status', { name: /Loading/ }).first()).toBeVisible()
     await shot('2-loading')
     release()
+    await expect(page.getByRole('region', { name: 'Location' })).toBeVisible()
     await page.unroute('**/documents/settings/parlour?*')
     // Error: the read fails (offline).
     await page.route('**/documents/settings/parlour?*', (route) => route.abort())

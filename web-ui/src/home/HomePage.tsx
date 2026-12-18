@@ -126,7 +126,8 @@ export function HomePage() {
 
   return (
     <>
-      <header className="flex min-h-tap items-center">
+      {/* skeleton height in both states, so nothing below moves when the name arrives */}
+      <header className="flex h-skeleton items-center">
         {loading ? (
           <div className="w-1/2">
             <Skeleton lines={1} label="Loading the parlour's name" />
@@ -146,7 +147,10 @@ export function HomePage() {
         </h2>
         <p>See real free times and request a booking in a minute. No account needed.</p>
         <div className="flex items-end justify-between gap-3">
-          <Link to="/menu" className={`${BASE_CONTROL} mb-5 border-transparent bg-on-hero text-hero-from`}>
+          <Link
+            to="/menu"
+            className={`${BASE_CONTROL} mb-5 border-transparent bg-on-hero text-hero-from focus-visible:outline-on-hero`}
+          >
             Book now
           </Link>
           <HeroArt />

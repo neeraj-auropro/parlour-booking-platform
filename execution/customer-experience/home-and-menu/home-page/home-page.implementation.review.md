@@ -1,5 +1,5 @@
 # Implementation review: CX-001 Home page
-**Status**: In progress
+**Status**: Done
 **Branch**: story/CX-001-home-page  ·  **Issue**: #48  ·  **PR**: —
 
 ## Plan
@@ -22,13 +22,13 @@
 | File | Change |
 |---|---|
 | `web-ui/src/home/homeStore.ts` | `ParlourHome` type, `HomeStore` interface + context, `readHome()` parser, link helpers |
-| `web-ui/src/home/firebaseHomeStore.ts` | live `settings/parlour` read |
+| `web-ui/src/home/homeData.ts` | one Firestore REST read of `settings/parlour` (no Firebase SDK), parser, link helpers |
 | `web-ui/src/home/HomePage.tsx` | the screen: loading / empty / error / success |
-| `web-ui/src/home/hero.svg` | placeholder hero image |
+| `web-ui/index.html` | starts that read while the app downloads (production only) |
 | `web-ui/src/home/home.test.tsx` | screen tests (AC-1, V-1, states, axe) |
 | `web-ui/src/app/routes.tsx` | index route renders `HomePage` |
 | `web-ui/tests/rules/home-page.test.ts` | rules tests: everyone reads, only the owner writes the home details |
-| `web-ui/e2e/home.spec.ts` | e2e on the emulators: content, 2-second budget, skeleton while data is held back |
+| `web-ui/e2e/home.spec.ts`, `home-speed.spec.ts` | e2e on the emulators: content; skeleton while data is held back; 2-second budget on the production build |
 | `web-ui/e2e/evidence.spec.ts` | CX-001 screenshots |
 | `knowledge/clarification-index.md` | C-048, C-049 (market practice) |
 
@@ -60,3 +60,71 @@ editing name/tagline/area/WhatsApp in the owner screens (no story asks for it ye
 
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12-18.
+
+### Changes to the plan (made while building; standing approval D-007)
+- **No Firebase SDK on the home page.** The first speed run with the SDK-free REST read still measured 2117 ms;
+  the read only started after the app's JavaScript had downloaded and run. `index.html` now starts it while the
+  app downloads (production only; development reads the emulator from the app) and the page takes it once:
+  1595 ms, then 1408 ms. `readSettings` moved out of `firebaseSlotStore.ts` into the pure `readSettings.ts` so the
+  home page can parse hours without importing Firebase (same code, two imports updated).
+- **Hero image** is an inline SVG drawn in token colours (no file, no request, no layout shift), not an `.svg`
+  file: raw colours are forbidden outside `tokens.css` (FND-003 V-1). Three hero tokens (`--hero-from`,
+  `--hero-to`, `--on-hero`) were added to `tokens.css` and the prototype together, with contrast pairs in the
+  token test (C-048).
+- **Speed test** lives in `e2e/home-speed.spec.ts`, run by the Android project only (`testIgnore` for iPhone in
+  `playwright.config.ts`): throttling needs Chrome DevTools, which WebKit lacks. No test is skipped.
+- Unit tests stub `fetch` to fail (no network in unit tests); older tests that looked for the placeholder
+  "Home" heading now look for Book now (shell, owner gate, owner sign-in e2e).
+
+## Built
+- `HomePage` (prototype `#home`): name in the top bar; hero with area, tagline, "See real free times…", Book now
+  (→ `/menu`) and the flower illustration; Call (`tel:`) and WhatsApp (`wa.me`); Hours (Mon–Sun in 12-hour time,
+  Closed, the break); Location (area, Get directions → Google Maps search, C-049).
+- States: loading (hero + Book now at once; skeletons for the name and details; the header keeps the skeleton's
+  height so nothing moves), error ("Couldn't load the parlour's details." + Try again, Book now still works),
+  empty (no settings yet: "Parlour", "Hours coming soon.", no call buttons), success.
+- No rule changes: `settings/parlour` is already public-read and owner-write (ACC-006); pinned by a CX-001 rules test.
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | screen `src/home/home.test.tsx` "AC-1: shows the parlour name, hero image, Book now, timings, location and call buttons" (+ REST parsing, links, early read); rules `tests/rules/home-page.test.ts` (read: every identity; name/tagline/area/whatsapp changes: owner only); e2e `e2e/home.spec.ts` (Android + iPhone, no console errors, no sideways scroll, Book now → menu); e2e `e2e/home-speed.spec.ts` "AC-1: usable within 2 seconds on a mid-range phone over 4G" — production build, CPU ×4, 150 ms RTT, 1.6 Mbit/s: **1408–1595 ms** in three runs | pass |
+| V-1 | screen "V-1: skeletons show while the parlour details load; Book now is there from the first paint"; e2e "V-1: … the page is never blank" (data held back: skeletons and Book now shown; a MutationObserver sees no frame of `<main>` without Book now; Book now does not move when the data arrives) | pass |
+
+**Seen failing first**: the 7 screen/data tests failed before the implementation (placeholder page, stubbed
+`homeData.ts`); the 3 home e2e tests failed against the placeholder home page (routes reverted, Android:
+3 failed); the first speed run failed at 2117 ms and passed after the early read.
+The rules test pins existing rules (no rule change): with `settings/parlour` writable by anyone it fails.
+
+**Mutations** (each failed a test, then restored): page blank while loading; no details skeleton; raw `tel:`
+number; early read reused; break dropped; 24-hour times; missing document treated as an error; settings writable
+by anyone (rules).
+
+## Verified
+| Item | Verdict | Evidence |
+|---|---|---|
+| AC-1 | ✅ | tests above (screen, rules, e2e, speed) |
+| V-1 | ✅ | screen + e2e above |
+| ui: matches the prototype `#home` | ✅ | `screenshots/*-1-home.*` (Android ones saved as JPEG to stay under the 500 KB hook); the parts of `#home` owned by other stories are absent by design (C-048) |
+| ui: loading, empty, error, success | ✅ | screenshots `-2-loading`, `-3-error`, `-1-home`; empty and error in `home.test.tsx` |
+| ui: 360 px Android and iPhone | ✅ | e2e on both projects; no sideways scroll asserted |
+| ui: no console errors, no layout shift | ✅ | AC-1 e2e collects console errors/warnings (none); V-1 e2e asserts Book now's box is unchanged when the data arrives |
+| ui: keyboard, names, focus | ✅ | every control is a native link with a name (axe in all screen states); Book now on the hero has a white focus ring (`focus-visible:outline-on-hero`), the rest use the global ring |
+| ui: reduced motion, contrast | ✅ | only motion is the skeleton shimmer (`motion-safe:`); hero token pairs added to the FND-003 contrast test (white on both gradient ends ≥ 4.5, Book now text) |
+| data: rules in the same PR | ✅ | no rule needed changing; `tests/rules/home-page.test.ts` pins them |
+| data: rules for every identity | ✅ | rules suite: 35 files / 104 tests, the new file included |
+| data: transactions | ✅ | n/a — the page only reads |
+| data: server timestamps | ✅ | n/a — no writes, no clock use |
+| data: no personal data public | ✅ | `settings/parlour` holds only the parlour's own business details (placeholders); `parlour-data.test.ts` keeps personal keys out |
+| process: READY | ✅ | `check-deps --story CX-001` → `🟢 S4 READY CX-001 home-page` |
+| process: branch from latest dev | ✅ | `git switch -c story/CX-001-home-page origin/dev` at `da5df3d` |
+| process: plan before code | ✅ | Plan section; standing approval D-007 |
+| process: tests named by ID, seen failing | ✅ | see Proved |
+| process: check, build, rules | ✅ | `npm run check`: 35 files / 294 tests pass; build ok (entry 108.8 kB gzip, no Firebase); `npm run test:rules` pass |
+| process: scope | ✅ | out-of-story parts left to CX-002/003/004/008/013; extras (tokens, `readSettings` move, test updates) recorded above |
+
+## Deviations
+- C-048, C-049 (market practice).
+- Locally, `owner-sign-in.spec.ts` "stays signed in after reloading" fails on iPhone with WebKit's "Send failed
+  since rewinding of the data stream failed" — the same known local flake recorded in BKG-006; that test never
+  renders the home page. CI is the judge.
