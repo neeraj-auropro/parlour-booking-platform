@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A newer edit or push to the same PR cancels the run it replaces (CI minutes).
+concurrency:
+  group: pr-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   pr-policy:
     name: PR policy

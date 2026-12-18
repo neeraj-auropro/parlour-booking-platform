@@ -100,6 +100,11 @@ class Refuses(unittest.TestCase):
         self.assertRefused("Scaffold tests", checks=others("Scaffold tests") + [check("Scaffold tests", "skipping")])
         self.assertRefused("App checks", checks=others("App checks") + [check("App checks", "cancel")])
 
+    def test_only_cancelled_runs_refused(self):
+        """AC-2: a check whose every run was cancelled is not green"""
+        self.assertRefused("App checks", checks=others("App checks")
+                           + [check("App checks", "cancel"), check("App checks", "cancel", started=ZERO)])
+
     def test_latest_run_failed(self):
         """AC-2: refuses when the latest run failed after an earlier pass"""
         self.assertRefused("PR policy", "failing",
@@ -185,6 +190,12 @@ class Merges(unittest.TestCase):
     def test_latest_run_passed(self):
         """AC-3: uses the latest run when a check failed then passed"""
         self.assertMerged("--squash", checks=[check("PR policy", "fail", started="2026-12-04T09:00:00Z")] + green())
+
+    def test_cancelled_run_superseded(self):
+        """CI minutes: a run cancelled because a newer one replaced it (concurrency) is ignored when the
+        same check has another run - even a cancelled one that never started"""
+        self.assertMerged("--squash", checks=green() + [check("PR policy", "cancel", started=ZERO)])
+        self.assertMerged("--squash", checks=green() + [check("App checks", "cancel", started="2026-12-04T11:00:00Z")])
 
     def test_pending_exit_code_with_json(self):
         """AC-3: still reads checks when gh exits non-zero but prints valid JSON"""
