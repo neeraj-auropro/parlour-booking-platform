@@ -90,7 +90,7 @@ export async function seesTheHomePage(page: Page) {
     'href',
     'tel:+919000000000',
   )
-  await expect(page.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Chat on WhatsApp (opens WhatsApp)' })).toHaveAttribute(
     'href',
     'https://wa.me/919000000000',
   )

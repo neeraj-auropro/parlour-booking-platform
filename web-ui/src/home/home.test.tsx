@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
 import { axeViolations } from '../test/axe'
-import { fromRest, mapsHref, readHome, restHomeStore, telHref, whatsappHref } from './homeData'
+import { fromRest, mapsHref, readHome, restHomeStore, takeEarlyRead, telHref, whatsappHref } from './homeData'
 import { HomeStoreContext, type HomeStore, type ParlourHome } from './homeStore'
 
 const HOME: ParlourHome = {
@@ -70,7 +70,7 @@ describe('home page', () => {
       'href',
       'tel:+919000000000',
     )
-    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Chat on WhatsApp (opens WhatsApp)' })).toHaveAttribute(
       'href',
       'https://wa.me/919000000000',
     )
@@ -105,6 +105,8 @@ describe('home page', () => {
       .mockResolvedValueOnce(HOME)
     setup({ load })
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the parlour's details.")
+    // Not the placeholder name, which would look like the parlour's real name (PR review finding).
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Welcome')
     expect(screen.getByRole('link', { name: 'Book now' })).toBeInTheDocument()
     expect(await axeViolations(document.body, { page: true })).toEqual([])
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
@@ -193,5 +195,16 @@ describe('home data', () => {
     expect(get).not.toHaveBeenCalled()
     expect((await store.load())?.name).toBe('Fresh')
     expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('AC-1: an early read is used only on a fresh page load, never one left over from minutes ago', () => {
+    const w = window as unknown as { parlourHome?: Promise<Response> }
+    const read = Promise.resolve(new Response('{}'))
+    w.parlourHome = read
+    expect(takeEarlyRead(9_000)).toBe(read)
+    expect(w.parlourHome).toBeUndefined()
+    w.parlourHome = read
+    expect(takeEarlyRead(60_000)).toBeUndefined()
+    expect(w.parlourHome).toBeUndefined()
   })
 })

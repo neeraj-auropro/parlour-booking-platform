@@ -88,12 +88,18 @@ export function restHomeStore(
   }
 }
 
-/** The read index.html started for the home page (production only), if any — taken at most once. */
-function takeEarlyRead(): Promise<Response> | undefined {
+/** An early read is only used this long after the page loaded; one left over from an earlier visit is stale. */
+const EARLY_READ_MS = 10_000
+
+/**
+ * The read index.html started for the home page (production only), if any — taken at most once, and only while
+ * the page is fresh (`msSinceLoad` = `performance.now()`), so a visit to home minutes later reads afresh.
+ */
+export function takeEarlyRead(msSinceLoad = performance.now()): Promise<Response> | undefined {
   const w = window as { parlourHome?: Promise<Response> }
   const p = w.parlourHome
   delete w.parlourHome
-  return p
+  return msSinceLoad <= EARLY_READ_MS ? p : undefined
 }
 
 /** The app's store: the emulator in development (C-009), Firestore's REST endpoint otherwise. */
@@ -106,6 +112,6 @@ export function defaultHomeStore(): HomeStore {
     `${host}/v1/projects/${s.options.projectId}/databases/(default)/documents`,
     s.options.apiKey,
     fetch,
-    takeEarlyRead,
+    () => takeEarlyRead(),
   )
 }

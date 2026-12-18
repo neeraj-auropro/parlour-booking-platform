@@ -78,9 +78,16 @@ test.describe('speed', () => {
   })
 
   test('AC-1: usable within 2 seconds on a mid-range phone over 4G', async ({ page }) => {
-    await page.route(`https://firestore.googleapis.com/v1/projects/${SPEED_PROJECT}/**`, async (route) => {
+    // Exactly the URL the app must read; anything else is a 404 (a typo in index.html or homeData.ts fails here).
+    const EXPECTED = `https://firestore.googleapis.com/v1/projects/${SPEED_PROJECT}/databases/(default)/documents/settings/parlour?key=speed-key`
+    const asked: string[] = []
+    await page.route('https://firestore.googleapis.com/**', async (route) => {
+      asked.push(route.request().url())
       await new Promise((r) => setTimeout(r, 450))
-      const res = await fetch(`${DOCS}/settings/parlour`)
+      const res =
+        route.request().url() === EXPECTED
+          ? await fetch(`${DOCS}/settings/parlour`)
+          : new Response('{}', { status: 404 })
       await route.fulfill({
         status: res.status,
         contentType: 'application/json',
@@ -121,5 +128,7 @@ test.describe('speed', () => {
     console.log(`CX-001 home usable after ${String(Math.round(ms))} ms (4G, CPU x4)`)
     expect(ms).toBeLessThanOrEqual(2000)
     await seesTheHomePage(page)
+    // One read, started by index.html and taken by the page — not a second one.
+    expect(asked).toEqual([EXPECTED])
   })
 })

@@ -119,21 +119,22 @@ export function HomePage() {
   }, [store, attempt])
 
   const loading = home === undefined && !failed
-  const name = home?.name || FALLBACK_NAME
+  // On an error the real name is unknown: greet rather than show the placeholder as if it were her name.
+  const name = failed ? 'Welcome' : home?.name || FALLBACK_NAME
   const tagline = home?.tagline || 'Beauty care, by appointment'
   const tel = home ? telHref(home.phone) : null
   const wa = home ? whatsappHref(home.phone) : null
 
   return (
     <>
-      {/* skeleton height in both states, so nothing below moves when the name arrives */}
+      {/* skeleton height in both states (two lines of the name fit), so nothing below moves when it arrives */}
       <header className="flex h-skeleton items-center">
         {loading ? (
           <div className="w-1/2">
             <Skeleton lines={1} label="Loading the parlour's name" />
           </div>
         ) : (
-          <h1 className="font-heading text-heading">{name}</h1>
+          <h1 className="line-clamp-2 font-heading text-heading">{name}</h1>
         )}
       </header>
 
@@ -141,8 +142,8 @@ export function HomePage() {
         aria-labelledby="hero-title"
         className="flex flex-col gap-2 overflow-hidden rounded-sheet bg-linear-135 from-hero-from to-hero-to px-5 pt-5 text-on-hero"
       >
-        <p className="text-caption font-semibold uppercase">{home?.area || ' '}</p>
-        <h2 id="hero-title" className="font-heading text-display">
+        <p className="truncate text-caption font-semibold uppercase">{home?.area || ' '}</p>
+        <h2 id="hero-title" className="line-clamp-2 h-hero-title font-heading text-display">
           {tagline}
         </h2>
         <p>See real free times and request a booking in a minute. No account needed.</p>
@@ -188,7 +189,7 @@ export function HomePage() {
                   href={wa}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Chat on WhatsApp"
+                  aria-label="Chat on WhatsApp (opens WhatsApp)"
                   className={`${BASE_CONTROL} flex-1 border-line bg-surface text-ink`}
                 >
                   WhatsApp

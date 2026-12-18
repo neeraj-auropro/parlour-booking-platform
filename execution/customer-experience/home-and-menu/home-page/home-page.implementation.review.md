@@ -128,3 +128,27 @@ by anyone (rules).
 - Locally, `owner-sign-in.spec.ts` "stays signed in after reloading" fails on iPhone with WebKit's "Send failed
   since rewinding of the data stream failed" — the same known local flake recorded in BKG-006; that test never
   renders the home page. CI is the judge.
+
+## Review fixes (PR #116 independent review: nothing must-fix; 4 should-fix, 5 nits)
+1. **Speed test checks the exact URL** (should-fix 1, done): the route answers only the exact
+   `settings/parlour?key=…` URL and returns 404 for anything else, and the test asserts the page made exactly
+   that one read. Mutation: a wrong path in `index.html`'s early read makes the speed test fail.
+2. **No hero shift with real values** (should-fix 2, done): the tagline always takes two lines of space
+   (`h-hero-title`, `line-clamp-2`) and the area one (`truncate`). New e2e
+   "V-1: a long name, tagline and area load without moving Book now or overflowing the header" sets long values
+   in the emulator. It failed on the previous page (Book now moved) and passes now.
+3. **Long names** (should-fix 3, done differently): `min-h-skeleton` would let the header grow after loading and
+   move the hero, which goes against V-1. Instead the name is clamped to two lines (`line-clamp-2`), which fit
+   the fixed 64 px header (2 × 20 px × 1.5). The same e2e checks the name stays inside the header.
+4. **2-second budget on CI** (should-fix 4, no change): CI measured **1118 ms** (App checks run for this PR),
+   faster than this machine (1408–1917 ms while other sessions share it). The 2000 ms threshold is unchanged.
+- Nits done: the error state greets "Welcome" instead of showing the placeholder name; an early read is used
+  only within 10 s of page load (`takeEarlyRead`, unit-tested), so a later visit reads afresh; the WhatsApp
+  link is named "Chat on WhatsApp (opens WhatsApp)".
+- Nits declined: an inline-script CSP hash (no CSP exists; to add with one); the iPhone `testIgnore` for the
+  speed test and the public business number are stated in the PR.
+
+Full suite before push: `npm run check` 35 files / 295 tests; build OK; `generate` no diff; `lint-plan` OK;
+`test-tools` OK; rules 35 files / 104 tests; full e2e 124 passed. The 5 failures were rerun: the 2 home tests
+failed on the test's own locator bug (fixed) and pass; iPhone hold-slot and pending-requests pass on rerun
+(flaky locally, files not touched here); iPhone owner-sign-in AC-1 is the known local WebKit flake (green on CI).
