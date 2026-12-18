@@ -1,6 +1,6 @@
 # Implementation review: NTF-001 Notification bell
 **Status**: Done
-**Branch**: story/NTF-001-notification-bell  ·  **Issue**: #41  ·  **PR**: —
+**Branch**: story/NTF-001-notification-bell  ·  **Issue**: #41  ·  **PR**: #115
 
 ## Plan
 
@@ -151,3 +151,17 @@ one; the write helper guarantees one per change).
 
 ## Stubbed
 Nothing. Marking read (the count going down) is NTF-002.
+
+## Review fixes (PR #115 independent review: nothing must-fix)
+- Fixed: switching to another person's bell (a uid change without sign-out) briefly showed the previous count →
+  `useBell` keeps state with its bell; test `AC-1: switching to another person's bell never shows the previous count`
+  (failed before the fix).
+- Fixed: an expired *suggestion*'s item named the original time; now the suggested time, like its *suggested* item;
+  test `V-1: an unanswered suggestion's expiry is about the suggested time` (failed before the fix).
+- Accepted: a repeated move ask/answer on one booking refreshes its one item rather than adding a second — as decided
+  in C-050 (the unread count is still right: the item becomes unread and newest again).
+- Accepted: Done / No-show are now transactions (they read the booking for the item), so offline they fail at once
+  with the screen's existing error instead of waiting; the interface already says they reject when offline.
+- Not changed (pre-existing BKG-007/009 behaviour, out of scope): any refusal on confirm/suggest is reported as
+  "expired".
+- After the fixes: `npm run check` 36 files, 303 tests passed; worker 24 passed.

@@ -219,6 +219,42 @@ describe("V-1: every booking change tells exactly one person, once, in the chang
     expect(only()).toEqual(told(CUSTOMER, 'no-show'))
   })
 
+  it("V-1: an unanswered suggestion's expiry is about the suggested time", async () => {
+    const committed: unknown[][] = []
+    await expireRequests(
+      {
+        root: 'r',
+        runQuery: () =>
+          Promise.resolve([
+            {
+              name: 'r/bookings/b1',
+              updateTime: 't',
+              fields: {
+                status: { stringValue: 'suggested' },
+                customerId: { stringValue: CUSTOMER },
+                date: { stringValue: D },
+                start: { stringValue: '16:00' },
+                suggestedDate: { stringValue: D2 },
+                suggestedStart: { stringValue: '17:30' },
+                expiryHours: { integerValue: '4' },
+                suggestedAt: { timestampValue: new Date(Date.now() - 5 * 3_600_000).toISOString() },
+              },
+            },
+          ]),
+        commit: (writes) => {
+          committed.push(writes)
+          return Promise.resolve(true)
+        },
+      },
+      new Date(),
+    )
+    const item = committed[0].find((w) => JSON.stringify(w).includes('/notifications/')) as {
+      update: { fields: Data }
+    }
+    expect(item.update.fields.date).toEqual({ stringValue: D2 })
+    expect(item.update.fields.start).toEqual({ stringValue: '17:30' })
+  })
+
   it("V-1: the Worker's expiry tells the customer, in the same commit", async () => {
     const committed: unknown[][] = []
     const name = 'projects/p/databases/(default)/documents/bookings/b1'

@@ -5,17 +5,27 @@ import { firebaseBellStore } from './firebaseBellStore'
 export type BellState =
   { status: 'loading' } | { status: 'ready'; data: BellData } | { status: 'error'; retry: () => void }
 
+const LOADING: BellState = { status: 'loading' }
+
 /** A bell, live (NTF-001 AC-1). The store comes from context (tests) or Firebase. */
 export function useBell(bell: string): BellState {
   const injected = useContext(BellStoreContext)
-  const [state, setState] = useState<BellState>({ status: 'loading' })
+  // Kept with the bell (and attempt) it belongs to, so switching to another person's bell never shows the previous
+  // count, and Try again shows loading at once.
+  const [shown, setShown] = useState<{ bell: string; attempt: number; state: BellState }>({
+    bell,
+    attempt: 0,
+    state: LOADING,
+  })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
+    const put = (state: BellState) => {
+      setShown({ bell, attempt, state })
+    }
     const failed = () => {
-      setState({
+      put({
         status: 'error',
         retry: () => {
-          setState({ status: 'loading' })
           setAttempt((n) => n + 1)
         },
       })
@@ -24,7 +34,7 @@ export function useBell(bell: string): BellState {
       return (injected ?? firebaseBellStore()).watch(
         bell,
         (data) => {
-          setState({ status: 'ready', data })
+          put({ status: 'ready', data })
         },
         failed,
       )
@@ -34,5 +44,5 @@ export function useBell(bell: string): BellState {
       return undefined
     }
   }, [injected, bell, attempt])
-  return state
+  return shown.bell === bell && shown.attempt === attempt ? shown.state : LOADING
 }

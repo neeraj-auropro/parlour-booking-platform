@@ -116,6 +116,28 @@ describe('NTF-001 bell', () => {
     )
   })
 
+  it("AC-1: switching to another person's bell never shows the previous count", () => {
+    const store = fakeBells()
+    const router = createMemoryRouter([
+      { path: '/', element: <Bell bell="a" to="/notifications" /> },
+      { path: '/b', element: <Bell bell="b" to="/notifications" /> },
+    ])
+    render(
+      <BellStoreContext.Provider value={store}>
+        <RouterProvider router={router} />
+      </BellStoreContext.Provider>,
+    )
+    store.emit('a', { items: [], unread: 3 })
+    expect(screen.getByRole('link', { name: 'Notifications, 3 unread' })).toBeInTheDocument()
+    act(() => {
+      void router.navigate('/b')
+    })
+    const bell = screen.getByRole('link', { name: 'Notifications' })
+    expect(bell).toHaveAttribute('aria-busy', 'true')
+    store.emit('b', { items: [], unread: 1 })
+    expect(bell).toHaveAccessibleName('Notifications, 1 unread')
+  })
+
   it('AC-1: the list shows the newest first with what happened and when, and opens the booking', async () => {
     const store = fakeBells()
     const router = show(<NotificationsList bell="owner" audience="owner" />, store)

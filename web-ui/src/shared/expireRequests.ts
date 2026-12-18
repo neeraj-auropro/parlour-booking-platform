@@ -122,8 +122,9 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<ExpiryRe
           fields: {
             bookingId: { stringValue: id },
             kind: { stringValue: 'expired' },
-            date: { stringValue: d.fields.date?.stringValue ?? '' },
-            start: { stringValue: d.fields.start?.stringValue ?? '' },
+            // An unanswered suggestion is about the suggested time, like its *suggested* item.
+            date: { stringValue: date },
+            start: { stringValue: (suggested ? d.fields.suggestedStart : d.fields.start)?.stringValue ?? '' },
             read: { booleanValue: false },
           },
         },
