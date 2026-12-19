@@ -20,6 +20,8 @@ export interface BellData {
 export interface BellStore {
   /** Live: calls `cb` now and on every change; `onError` if the bell can't be read. Returns an unsubscribe. */
   watch: (bell: string, cb: (d: BellData) => void, onError: () => void) => () => void
+  /** NTF-002: marks one item read (the live count follows). Rejects if refused; offline it is queued. */
+  markRead: (bell: string, id: string) => Promise<void>
 }
 
 export const BellStoreContext = createContext<BellStore | null>(null)
