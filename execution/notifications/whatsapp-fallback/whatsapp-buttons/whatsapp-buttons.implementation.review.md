@@ -1,0 +1,84 @@
+# Implementation review: NTF-007 WhatsApp message buttons
+**Status**: In progress
+**Branch**: story/NTF-007-whatsapp-buttons  ·  **Issue**: #47  ·  **PR**: —
+
+## Plan
+
+### Approach
+- **Where**: the owner's booking screen `/owner/booking/:id` (prototype `#owner-booking`). BKG-010 already shows a
+  plain `wa.me/91…` link there. NTF-007 turns it into **Message on WhatsApp**, which opens WhatsApp to the
+  customer's number with a ready message for the booking's status. The owner can still edit the message in
+  WhatsApp before she sends it. These are free click-to-chat links only: no WhatsApp Business API (₹0 rule).
+- **Message per status (C-052, market practice)**: the message gives the customer's name, the parlour's name,
+  the day, time and services, and a link to her booking page (`<origin>/booking/<id>`):
+  - requested: "we have your request … we'll confirm shortly"
+  - suggested: "we can't do <time>; could you come <suggested day/time> instead? Please accept or pick another time"
+  - confirmed: "your booking … is confirmed. See you then!"
+  - declined: "sorry, we can't take your request …" plus her decline reason when there is one
+  - cancelled: "your booking … is cancelled"
+  - expired: "sorry we couldn't answer your request in time; please choose another time"
+  - done: "thank you for visiting today"
+  - no-show: "we missed you … would you like to book another time?"
+  - anything else: "about your booking on …"
+- **Number**: the same rule as CX-009's `messageLink`: digits only; a number without `+` loses leading zeros; 10
+  digits get `91`; fewer than 11 digits means no button. This lives in a shared `src/booking/whatsapp.ts`
+  (`whatsappLink(phone, text)`). CX-009 (#117, not merged yet) should call it rather than repeat the rule; whichever
+  PR merges second makes that one-line switch.
+- **Encoding (V-1)**: the text is passed through `encodeURIComponent` as `?text=`, so `&`, `#`, `?`, `+`, `%`,
+  emoji and Telugu in names or services stay inside the message and never break the link.
+- **Parlour name**: read live from `settings/parlour.name` (public; the placeholder "Parlour" until the person gives
+  the real name, C-008). If it can't be read, the message says "the parlour" (the button still works).
+- **Button (C-053)**: the AC names it "Message on WhatsApp", so that is the visible label, with her number on a
+  second line ("98765 43210"). The prototype says "WhatsApp <number>"; the AC's wording wins and the number stays
+  visible. No `aria-label` override, so the accessible name contains the visible text (WCAG 2.5.3). It opens in a
+  new tab (`target="_blank" rel="noreferrer"`), as CX-009 does; on phones the WhatsApp app takes it.
+
+### Files
+| File | Change |
+|---|---|
+| `web-ui/src/booking/whatsapp.ts` (new) | `whatsappNumber(phone)` and `whatsappLink(phone, text)`: the shared wa.me rule |
+| `web-ui/src/booking/whatsapp.test.ts` (new) | number rule and encoding (V-1) |
+| `web-ui/src/notifications/ownerMessage.ts` (new) | `ownerMessage(booking, customer, parlourName, bookingUrl)`: the text for each status |
+| `web-ui/src/notifications/ownerMessage.test.ts` (new) | AC-1 per status, V-1 symbols |
+| `web-ui/src/owner/booking/ownerBookingStore.ts` | adds `suggested` (date, start), `declineReason`, `parlourName` |
+| `web-ui/src/owner/booking/firebaseOwnerBookingStore.ts` | reads those fields; watches `settings/parlour` for the name |
+| `web-ui/src/owner/booking/OwnerBooking.tsx` | the Message on WhatsApp button with the ready message |
+| `web-ui/src/owner/booking/booking.test.tsx` | the BKG-010 link assertion follows the new label; NTF-007 screen tests |
+| `web-ui/e2e/whatsapp-buttons.spec.ts` (new) | AC-1 and V-1 end to end on the emulators (phone sizes) |
+| `knowledge/clarification-index.md` | C-052, C-053 |
+
+### Data & rules
+Reads only: `bookings/{id}` (`suggestedDate`, `suggestedStart`, `declineReason`, as well as what BKG-010
+already reads), `customers/{uid}` (name, phone), `settings/parlour` (name, already public). No writes and no rule
+changes.
+
+### Tests
+| ID | File | Title | Asserts | Level |
+|---|---|---|---|---|
+| AC-1 | `ownerMessage.test.ts` | `AC-1: the ready message matches each booking status` | the text for every status, with name, parlour, day, time, services, link; suggested time; decline reason | unit |
+| AC-1 | `booking.test.tsx` | `AC-1: Message on WhatsApp opens WhatsApp to her number with a message for the booking's status` | link `https://wa.me/919876543210?text=…` decodes to the confirmed message; follows a live status change to Declined | component |
+| AC-1 | `whatsapp-buttons.spec.ts` | `AC-1: Message on WhatsApp opens WhatsApp to her number with a message for the booking's status` | a seeded suggested booking: the link's number and decoded text, at Android and iPhone sizes | e2e |
+| V-1 | `whatsapp.test.ts` | `V-1: names with symbols are encoded and never break the link` | `&#?+%=/` emoji and Telugu round-trip through `URL.searchParams`; nothing leaks into the path or another query parameter | unit |
+| V-1 | `booking.test.tsx` | `V-1: a name with symbols stays inside the WhatsApp message` | name "Sneha & Co #1 ?x=y+50%" and a service "Facial + Wax": exact decoded text, only `text` as a parameter | component |
+| V-1 | `whatsapp-buttons.spec.ts` | `V-1: a name with symbols stays inside the WhatsApp message` | the same through Firestore and the real page | e2e |
+Also (no ID): number rule (10 digits → 91; +91 kept; 0-prefix dropped; too short → no button).
+
+### States
+- Loading / error / not found: unchanged from BKG-010 (skeleton, retry, "Booking not found").
+- No usable phone: no button (as before).
+- Parlour name not loaded yet or unreadable: "the parlour" in the text; the button never waits on it.
+- Success: the button is a plain link; WhatsApp opens. The status chip and message follow live status changes.
+
+### Risks
+- An unencoded `&`/`#` cuts the message short: V-1 tests decode the link and compare the whole text.
+- Wrong status text: one assertion per status.
+- A wrong country code (90 = Turkey): number-rule tests.
+- Diverging from CX-009's rule: one shared helper; noted for whichever PR merges second.
+
+### Out of scope
+The customer's own "Message" on her status page (CX-009), messages from the Requests list (no AC asks for it),
+sending anything automatically (would need the paid Business API), the real WhatsApp number and parlour name
+(C-008, from the person).
+
+### Approval
+Approved under standing approval D-007 (2026-12-04) and the 2026-12-11 instruction. Plan written 2026-12-19.

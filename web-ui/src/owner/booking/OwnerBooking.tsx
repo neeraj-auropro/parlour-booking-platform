@@ -5,6 +5,8 @@ import { shortDate } from '../../booking/blocks'
 import { ItemList } from '../../booking/ItemList'
 import { formatMinutes } from '../../booking/packages'
 import { formatPhone } from '../../booking/phone'
+import { whatsappLink, whatsappNumber } from '../../booking/whatsapp'
+import { ownerMessage } from '../../notifications/ownerMessage'
 import { rupees } from '../../booking/selection'
 import { Button, ErrorState, Skeleton } from '../../ui'
 import { firebaseOwnerBookingStore } from './firebaseOwnerBookingStore'
@@ -20,9 +22,9 @@ const STATUS: Record<string, string> = {
 }
 
 /**
- * Prototype `#owner-booking` (BKG-010): one booking — who, when, what, a WhatsApp link — and, once its start time
- * has passed, Mark done (counts toward earnings) or No-show (recorded against the customer). Today (ADM-001)
- * opens it (C-043).
+ * Prototype `#owner-booking` (BKG-010): one booking — who, when, what, Message on WhatsApp with a ready message for
+ * its status (NTF-007) — and, once its start time has passed, Mark done (counts toward earnings) or No-show
+ * (recorded against the customer). Today (ADM-001) opens it (C-043).
  */
 export function OwnerBooking() {
   const { id = '' } = useParams()
@@ -37,6 +39,7 @@ export function OwnerBooking() {
   // Refused by the server: not past the start by its clock yet, or the booking changed meanwhile.
   const [refusedNow, setRefusedNow] = useState(false)
   const [, setTick] = useState(0)
+  const [parlourName, setParlourName] = useState('')
 
   useEffect(
     () =>
@@ -51,6 +54,7 @@ export function OwnerBooking() {
       ),
     [store, id, attempt],
   )
+  useEffect(() => store.watchParlourName(setParlourName), [store])
   // Re-check every minute, so the buttons appear once the start time passes on an open screen.
   useEffect(() => {
     const t = setInterval(() => {
@@ -104,7 +108,11 @@ export function OwnerBooking() {
   const { booking: b, customer } = data.d
   const start = new Date(`${b.date}T${b.start}:00+05:30`)
   const started = store.now() >= start
-  const digits = customer.phone.replace(/\D/g, '')
+  const whatsapp = whatsappLink(
+    customer.phone,
+    ownerMessage(b, customer.name, parlourName, `${window.location.origin}/booking/${b.id}`),
+  )
+  const number = whatsappNumber(customer.phone) ?? ''
 
   return (
     <div data-area="owner-area" className="flex flex-col gap-4">
@@ -132,13 +140,17 @@ export function OwnerBooking() {
           <span>{rupees(b.totalPrice)}</span>
         </p>
         {b.note && <p className="text-muted">Note: {b.note}</p>}
-        {digits && (
+        {whatsapp && (
           <a
-            href={`https://wa.me/${digits.length === 10 ? `91${digits}` : digits}`}
-            aria-label={`WhatsApp ${customer.name}`}
-            className="inline-flex min-h-tap items-center justify-center rounded-round border border-line px-5 font-semibold"
+            href={whatsapp}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-tap flex-col items-center justify-center rounded-round border border-line px-5 py-2 text-center font-semibold"
           >
-            WhatsApp {formatPhone(customer.phone)}
+            <span>Message on WhatsApp</span>{' '}
+            <span className="text-small font-normal text-muted">
+              {number.startsWith('91') && number.length === 12 ? formatPhone(number.slice(2)) : `+${number}`}
+            </span>
           </a>
         )}
       </section>
