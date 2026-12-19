@@ -38,8 +38,8 @@ function item(v: unknown): SelectedItem[] {
   ]
 }
 
-/** A booking as she sees it; null when it doesn't exist. */
-function read(snap: DocumentSnapshot): SavedBooking | null {
+/** A booking as she sees it; null when it doesn't exist. Also used by her bookings list (CX-010). */
+export function readBooking(snap: DocumentSnapshot): SavedBooking | null {
   if (!snap.exists()) return null
   const d = snap.data({ serverTimestamps: 'estimate' })
   const items: unknown = d.items
@@ -222,7 +222,7 @@ export function firebaseBookingStore(): BookingStore {
     request: (id, booking, stillFree) => requestBooking(db, id, booking, stillFree),
     async find(id) {
       try {
-        return read(await getDocFromServer(doc(db, 'bookings', id)))
+        return readBooking(await getDocFromServer(doc(db, 'bookings', id)))
       } catch (e) {
         if (refused(e)) return null
         throw e
@@ -232,7 +232,7 @@ export function firebaseBookingStore(): BookingStore {
       onSnapshot(
         doc(db, 'bookings', id),
         (snap) => {
-          cb(read(snap))
+          cb(readBooking(snap))
         },
         (e) => {
           if (refused(e)) cb(null)
