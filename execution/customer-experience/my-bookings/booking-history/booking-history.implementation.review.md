@@ -54,3 +54,38 @@ Book again (CX-011), reviews (CX-012), owner's customer history (ADM), paging (h
 
 ### Approval
 Approved under standing approval D-007 (the person, 2026-12-04, recorded in memory). Plan written 2026-12-19.
+
+## Built
+- `MyBookings.tsx` (route `/bookings`, its own lazy chunk) replaces the placeholder. It shows "My bookings", then
+  the **Upcoming** and **Past** sections (each a labelled `<section>` with an `<h2>`). Each row is a card linking
+  to `/booking/{id}` with "date · time", the services and the CX-009 chip. States: skeleton, "No bookings yet"
+  with **Book a visit**, and ErrorState with retry. It re-checks every minute, so a booking whose time starts
+  moves to Past.
+- `history.ts` (`splitHistory`, India time), `historyStore.ts` (interface and context) and
+  `firebaseHistoryStore.ts` (live `customerId == uid` query; reuses the booking parser, now exported as
+  `readBooking`).
+- `CHIP_TONE` moved from `BookingStatus.tsx` to `statusSteps.ts`, so both pages share it.
+- C-057 recorded (market practice).
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | unit `history.test.ts`: `AC-1: upcoming bookings come first, soonest first; past ones after, most recent first`, `AC-1: the boundary is India time…`, `AC-1: no bookings, two empty lists` | pass |
+| AC-1 | screen `my-bookings.test.tsx`: `AC-1: upcoming bookings are listed first, then past ones` (section order, row order, links, chip, axe clean; a live change moves a row), past only, loading → empty, no session (nothing read), error → retry | pass |
+| AC-1 | rules `tests/rules/booking-history.test.ts`: `AC-1: she can watch her own bookings list, and nobody else's` (live query, every identity; she gets exactly her own) | pass |
+| AC-1 | e2e `e2e/booking-history.spec.ts`: `AC-1: My bookings lists her upcoming bookings first, then past ones` (a real guest session plus seeded upcoming, past and another customer's booking) | see the full-suite run |
+
+**Seen failing first**:
+- Unit and screen: the files failed to import the missing modules.
+- E2E 2/2: `getByRole('region', { name: 'Upcoming' })` not found on the placeholder.
+- Rules: the test passed before the change. No rule change is needed (the ACC-007 list rule already allows exactly
+  this query), so it pins the access the page relies on.
+
+While writing the screen test, I found a race in the test itself: data was pushed before the page subscribed. The
+fake store now refuses a push before the subscription, and the tests wait for it.
+
+**Mutations** (each made a test fail, then restored):
+- status ignored (2 failed)
+- past sorted oldest first (2)
+- UTC instead of India time (2)
+- Past listed before Upcoming (1)
