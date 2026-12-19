@@ -1,4 +1,5 @@
 // NTF-002: marking a bell item read. Rules only — runs inside the emulators: npm run test:rules
+import { deleteField, serverTimestamp } from 'firebase/firestore'
 import { afterAll, beforeAll, describe, it } from 'vitest'
 import { rulesHarness, UID, type Harness } from './harness'
 
@@ -38,6 +39,23 @@ beforeAll(async () => {
     await db.doc(HERS).set(item('b1', 'confirmed'))
     await db.doc(OWNERS).set(item('b1', 'requested'))
     await db.doc(`notifications/${UID.customer}/items/b2_done`).set(item('b2', 'done', true))
+    // A confirmed booking with a second move asked; the first move's "not approved" item she has already read.
+    await db.doc('bookings/r1').set({
+      customerId: UID.customer,
+      date: '2026-12-26',
+      start: '16:30',
+      minutes: 60,
+      items: [],
+      totalPrice: 900,
+      status: 'confirmed',
+      note: '',
+      expiryHours: 4,
+      createdAt: new Date(),
+      reschedule: { date: '2026-12-28', start: '12:00', requestedAt: new Date() },
+    })
+    await db
+      .doc(`notifications/${UID.customer}/items/r1_reschedule-declined`)
+      .set({ ...item('r1', 'reschedule-declined', true), date: '2026-12-27', start: '11:00' })
   })
 })
 afterAll(async () => {
@@ -61,5 +79,22 @@ describe('NTF-002 mark read', () => {
     )
     // Nor replaced wholesale.
     await h.expect((db) => db.doc(HERS).set({ ...item('b1', 'confirmed'), read: true }), NOBODY)
+  })
+
+  it('AC-1: a read item comes back unread when the same kind of booking change happens again (NTF-001 refresh)', async () => {
+    // The owner declines the second move: the item is rewritten, unread, about the newly asked time.
+    await h.expect((db) => {
+      const batch = db.batch()
+      batch.update(db.doc('bookings/r1'), { reschedule: deleteField() })
+      batch.set(db.doc(`notifications/${UID.customer}/items/r1_reschedule-declined`), {
+        bookingId: 'r1',
+        kind: 'reschedule-declined',
+        date: '2026-12-28',
+        start: '12:00',
+        at: serverTimestamp(),
+        read: false,
+      })
+      return batch.commit()
+    }, ONLY('owner'))
   })
 })

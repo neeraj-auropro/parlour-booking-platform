@@ -85,3 +85,9 @@ None.
 
 ## Stubbed
 Nothing.
+
+## Review fixes (PR #118 independent review: nothing must-fix)
+- Added (test gap): `AC-1: a read item comes back unread when the same kind of booking change happens again (NTF-001
+  refresh)` — guards the writer branch next to the new reader branch; mutation "no refresh of a read item" CAUGHT (4/4 rules mutants caught). Full suite after: check 307, rules 116, worker 24, build, plan OK; e2e 125 passed, iPhone hide-service + request-booking flaky (15/15 on re-run), owner-sign-in = known Windows-only.
+- Not changed (nit): middle-click (desktop, new tab) opens the booking without marking read — `click` doesn't fire;
+  phone-first app, tap and Enter are covered.
