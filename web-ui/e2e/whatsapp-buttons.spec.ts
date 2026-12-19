@@ -144,3 +144,33 @@ test('V-1: a name with symbols stays inside the WhatsApp message', async ({ page
     fullPage: true,
   })
 })
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the WhatsApp button is reachable by keyboard, with no console errors (${scheme})`, async ({
+    page,
+  }, info) => {
+    const problems: string[] = []
+    page.on('console', (m) => {
+      if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text())
+    })
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const id = `wa-keys-${scheme}-${info.project.name}`
+    await booking(id, { name: 'Sneha', phone: '9876543210' }, 'Fruit facial', { status: s('requested') })
+    await open(page, id, 'Sneha')
+    const link = page.getByRole('link', { name: 'Message on WhatsApp 98765 43210' })
+    // Tab to it; the focus ring shows (:focus-visible outline from the design tokens). Playwright's WebKit leaves
+    // links out of the Tab order (Safari's default), so the keyboard is proved on the Chromium (Android) project.
+    if (info.project.name !== 'iphone') {
+      const ringed = page.locator('a:focus-visible', { hasText: 'Message on WhatsApp' })
+      for (let n = 0; n < 40 && (await ringed.count()) === 0; n++) await page.keyboard.press('Tab')
+      await expect(ringed).toHaveCount(1)
+      await expect(link).toBeFocused()
+      await expect(link).not.toHaveCSS('outline-style', 'none')
+    } else await expect(link).toBeVisible()
+    await page.screenshot({
+      path: `test-results/evidence/NTF-007-requested-${scheme}-${info.project.name}.png`,
+      fullPage: true,
+    })
+    expect(problems).toEqual([])
+  })
+}

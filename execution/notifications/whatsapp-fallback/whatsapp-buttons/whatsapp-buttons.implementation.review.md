@@ -82,3 +82,39 @@ sending anything automatically (would need the paid Business API), the real What
 
 ### Approval
 Approved under standing approval D-007 (2026-12-04) and the 2026-12-11 instruction. Plan written 2026-12-19.
+
+## Built
+- `web-ui/src/booking/whatsapp.ts`: `whatsappNumber(phone)` (digits only; no `+` → leading zeros dropped; 10 digits →
+  `91…`; fewer than 11 → none) and `whatsappLink(phone, text)` → `https://wa.me/<number>?text=<encodeURIComponent>`.
+- `web-ui/src/notifications/ownerMessage.ts`: `ownerMessage(booking, name, parlour, bookingUrl)`, the text for each
+  status (C-052), ending with a link to her booking page.
+- `web-ui/src/owner/booking/OwnerBooking.tsx`: **Message on WhatsApp** with her number on a second line (C-053),
+  `target="_blank" rel="noreferrer"`; follows the live status; no button without a usable number.
+- `ownerBookingStore.ts` / `firebaseOwnerBookingStore.ts`: the booking now carries `suggested` and `declineReason`;
+  `watchParlourName` reads `settings/parlour.name` live ('' when unset or unreadable).
+- `knowledge/clarification-index.md`: C-052 (message per status), C-053 (button label).
+
+## Proved
+
+### Tests seen failing first (before the implementation, 2026-12-19)
+```
+ FAIL  src/booking/whatsapp.test.ts — Failed to resolve import "./whatsapp"
+ FAIL  src/notifications/ownerMessage.test.ts — Failed to resolve import "./ownerMessage"
+ × AC-1: marking a past confirmed booking Done … (link "Message on WhatsApp" not found)
+ × AC-1: Message on WhatsApp opens WhatsApp to her number with a message for the booking's status
+ × AC-1: a suggested time is in the message
+ × V-1: a name with symbols stays inside the WhatsApp message
+      Tests  4 failed | 8 passed (12)
+```
+After the implementation: `Tests  18 passed (18)`.
+
+### Mutations (each restored afterwards; every one failed at least one test)
+| Mutation | Failed tests |
+|---|---|
+| `encodeURIComponent` → `encodeURI` (`&`, `#`, `?`, `+` unescaped) | both V-1 |
+| text not encoded at all | V-1 ×2, AC-1 ×2 |
+| no `91` for a 10-digit number | number rule, V-1, AC-1 ×3 |
+| confirmed says "We have your booking…" | AC-1 ×2, V-1 ×2, no-parlour-name |
+| decline reason dropped | AC-1 (unit), AC-1 (screen, live change to Declined) |
+| suggested time replaced by the original time | AC-1 (unit), AC-1 suggested (screen) |
+| screen always sends the confirmed message | AC-1 (screen) ×2 |
