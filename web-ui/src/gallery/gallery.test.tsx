@@ -3,7 +3,7 @@
 // set of compressed sizes for the browser to choose from, never one big file (V-1).
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { axeViolations } from '../test/axe'
 import { Gallery } from './Gallery'
@@ -28,14 +28,24 @@ function photo(n: number, category = 'Bridal'): Photo {
 
 const PHOTOS = [photo(1), photo(2, 'Hair'), photo(3), photo(4, 'Hair'), photo(5), photo(6)]
 
+let router: ReturnType<typeof createMemoryRouter>
+
 function show(photos: Photo[] = PHOTOS) {
-  return render(
-    <MemoryRouter>
-      <main>
-        <Gallery photos={photos} />
-      </main>
-    </MemoryRouter>,
+  router = createMemoryRouter(
+    [
+      { path: '/', element: <p>Home</p> },
+      {
+        path: '/gallery',
+        element: (
+          <main>
+            <Gallery photos={photos} />
+          </main>
+        ),
+      },
+    ],
+    { initialEntries: ['/', '/gallery'], initialIndex: 1 },
   )
+  return render(<RouterProvider router={router} />)
 }
 
 const tiles = () => within(screen.getByRole('list', { name: 'Photos' })).getAllByRole('listitem')
@@ -162,12 +172,14 @@ describe('CX-005 full-screen viewer', () => {
   it('AC-1: it stops at the first and the last photo', async () => {
     show()
     await userEvent.click(within(tiles()[0]).getByRole('button'))
-    expect(screen.getByRole('button', { name: 'Previous photo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Previous photo' })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Previous photo' }))
     drag(80, 300)
     expect(viewer()).toHaveAccessibleName('Photo 1 of 6')
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     await userEvent.click(within(tiles()[5]).getByRole('button'))
-    expect(screen.getByRole('button', { name: 'Next photo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next photo' })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Next photo' }))
     drag(300, 80)
     expect(viewer()).toHaveAccessibleName('Photo 6 of 6')
   })
@@ -182,6 +194,76 @@ describe('CX-005 full-screen viewer', () => {
     await userEvent.keyboard('{ArrowLeft}')
     await userEvent.click(screen.getByRole('button', { name: 'Previous photo' }))
     expect(viewer()).toHaveAccessibleName('Photo 1 of 6')
+  })
+
+  it('AC-1: at the last photo, focus stays on the Next button inside the viewer', async () => {
+    show()
+    await userEvent.click(within(tiles()[4]).getByRole('button'))
+    const next = screen.getByRole('button', { name: 'Next photo' })
+    next.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(viewer()).toHaveAccessibleName('Photo 6 of 6')
+    expect(next).toHaveFocus()
+  })
+
+  it('AC-1: a press on ‹ or › is not captured by the swipe, so the tap reaches the button', async () => {
+    show()
+    await userEvent.click(within(tiles()[0]).getByRole('button'))
+    const captured: Element[] = []
+    const stage = screen.getByTestId('viewer-stage')
+    stage.setPointerCapture = () => {
+      captured.push(stage)
+    }
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Next photo' }), {
+      pointerId: 2,
+      clientX: 340,
+      isPrimary: true,
+    })
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Next photo' }), {
+      pointerId: 2,
+      clientX: 340,
+      isPrimary: true,
+    })
+    expect(captured).toEqual([])
+    fireEvent.pointerDown(stage, { pointerId: 3, clientX: 200, isPrimary: true })
+    expect(captured).toEqual([stage])
+  })
+
+  it('AC-1: each new photo is announced to screen readers', async () => {
+    show()
+    await userEvent.click(within(tiles()[0]).getByRole('button'))
+    await userEvent.keyboard('{ArrowRight}')
+    expect(viewer().querySelector('[aria-live="polite"]')).toHaveTextContent('Photo 2 of 6: Sample photo 2')
+  })
+
+  it('AC-1: arrow keys with Alt, Ctrl or Cmd are left to the browser', async () => {
+    show()
+    await userEvent.click(within(tiles()[1]).getByRole('button'))
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', altKey: true })
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', ctrlKey: true })
+    expect(viewer()).toHaveAccessibleName('Photo 2 of 6')
+  })
+
+  it("AC-1: the phone's Back closes the viewer and stays on the gallery; × goes back the same way", async () => {
+    show()
+    await userEvent.click(within(tiles()[1]).getByRole('button'))
+    await userEvent.keyboard('{ArrowRight}')
+    await act(async () => {
+      await router.navigate(-1)
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/gallery')
+    await userEvent.click(within(tiles()[0]).getByRole('button'))
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/gallery')
+  })
+
+  it('AC-1: a full-screen photo that fails to load says so', async () => {
+    show()
+    await userEvent.click(within(tiles()[0]).getByRole('button'))
+    fireEvent.error(within(viewer()).getByRole('img', { name: 'Sample photo 1' }))
+    expect(within(viewer()).getByText("Couldn't load this photo.")).toBeInTheDocument()
   })
 
   it('AC-1: the next and previous photos are already loading, so a swipe never shows a blank', async () => {

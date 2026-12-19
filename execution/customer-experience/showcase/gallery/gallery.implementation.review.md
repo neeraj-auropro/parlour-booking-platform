@@ -1,5 +1,5 @@
 # Implementation review: CX-005 Photo gallery
-**Status**: In progress
+**Status**: Done
 **Branch**: story/CX-005-gallery  ·  **Issue**: #52  ·  **PR**: —
 
 ## Plan
@@ -78,3 +78,66 @@ Before/after slider (CX-006), reviews (CX-007/CX-008), owner uploads (future, D-
 
 ### Approval
 Approved under standing approval D-007 (2026-12-04; standing approval for stories), 2026-12-19.
+
+## Built
+| Commit | What |
+|---|---|
+| `a902306` | Tests first (component, real-file budget, Playwright), then `tools/gallery.py` + 12 placeholder photos as WebP sizes, `/gallery` grid, tile, viewer, swipe, `useModal`/`trapTab` moved from `Dialog.tsx` to `ui/modal.ts` (Dialog behaviour unchanged; its tests pass), C-054…C-056 |
+| follow-up | Fixes found by the e2e run: keys heard on the whole document (after a touch swipe focus is not in the viewer); focus returns to the tile of the photo she was viewing (Safari does not focus a tapped button). Screenshots. Merge of `origin/dev` (CX-009) |
+| review fixes | Independent review (see PR): ‹ › taps were swallowed by pointer capture on real phones (MUST) — a press starting on a button is no longer captured; `aria-disabled` at the ends keeps focus; each photo announced (`aria-live`); pinch-zoom allowed; Back closes the viewer (C-058); Alt/Ctrl/Cmd+arrows left to the browser; safe-area padding; full-screen load error message; no iPhone long-press menu; tool converts to sRGB, flattens transparency on white, never writes EXIF/XMP/ICC; file test checks for metadata chunks |
+
+## Proved
+Red first (stub `Gallery` returning null, real files absent):
+```
+tests/unit/gallery-files.test.ts   4 failed (ENOENT photos.generated.json)
+src/gallery/gallery.test.tsx       19 failed | 2 passed (21)   (the 2: "one category → no chips", "grid has no axe violations" — trivially true for an empty render)
+```
+Mutation checks (each reverted after):
+| Mutation | Caught by |
+|---|---|
+| swipe direction reversed | `AC-1: swiping left shows the next photo…` |
+| any drag moves (no threshold) | `AC-1: a small drag does not change the photo` |
+| `srcset` only the largest file | 3 × `V-1:` component tests |
+| every tile eager | `AC-1: the first four photos load at once…` |
+| no fade-in | `AC-1: loads progressively…` |
+| no neighbour preloading | `AC-1: the next and previous photos are already loading…` |
+| a 3000 px JPEG dropped into `public/gallery` | `V-1: nothing else is served … no camera original` |
+| tiles `sizes="1600px"` (e2e, both phones) | `V-1: the phone downloads…` — "Expected ≤ 829.5 / ≤ 1038, Received 1600" |
+| press on ‹ › captured | `AC-1: a press on ‹ or › is not captured by the swipe…` |
+
+Image tool: `python tools/run.py gallery` on the 12 samples (originals ≈ 1.4 MB JPEG, 3000×4000) → 360 px 0–2 KB, 720 px 2–5 KB, 1080 px 3–9 KB, 1600 px 6–17 KB; a rebuild reproduces the committed files byte for byte (no git diff). sRGB/alpha/metadata paths checked on synthetic images (transparent → white; embedded ICC → converted, no `ICCP`/`EXIF` chunk written).
+
+Gallery e2e (`npx playwright test e2e/gallery.spec.ts --repeat-each 2`, emulators): `8 passed`.
+Full local suite before push: see "Full suite" below.
+
+## Verified
+| §9 item | Verdict | Evidence |
+|---|---|---|
+| AC-1 proved by a named test | ✅ | `e2e/gallery.spec.ts` "AC-1: photos load progressively, open full-screen on tap and can be swiped" (Android 360 px + iPhone): images held back → previews shown, no box moves when they arrive, layout shift < 0.01 (Chromium); tap → viewer fills the width; mouse swipe left/right; ‹ › taps; real CDP touch swipe on Android; Back; Escape + focus. 25 component tests `AC-1:` |
+| V-1 compressed, sized for the screen | ✅ | `tests/unit/gallery-files.test.ts` (5 × `V-1:` on the real files: WebP, true widths ≤ 1600, 360 px ≤ 45 KB, any ≤ 300 KB, no metadata, nothing else / no JPEG or > 300 KB in `public/`); e2e `V-1:` (grid file ≤ 2 × shown × DPR and ≤ 100 KB; full screen ≤ 300 KB) |
+| Matches the prototype screen | ✅ | `#gallery`: title, chips, 2-column square grid (`grid2`/`.photo`); reviews and the before/after chip are CX-008/CX-006 (C-055). Screenshots `screenshots/*-{1-loading,2-grid-with-error,3-bridal,4-full-screen}.webp` |
+| Loading, empty, error, success states | ✅ | loading = blurred previews (`1-loading`); error = tile "Couldn't load" + Try again (`2-grid-with-error`) and viewer "Couldn't load this photo."; empty = "Photos coming soon" + See services (component test); success = grid and viewer |
+| 360 px Android Chrome and iPhone Safari | ✅ | both Playwright projects pass the gallery spec; screenshots for both |
+| No console errors; no layout shift | ✅ | fixed squares before load, e2e box comparison + layout-shift < 0.01; no console errors from the gallery in the runs (the Vite `HydrateFallback` warning is the app shell's, pre-existing) |
+| Keyboard; accessible names; focus visible | ✅ | tiles are buttons "Open <alt>"; viewer: Close, Previous/Next photo, arrows, Escape, Tab trapped, focus returned to the photo; axe clean on grid and viewer (component tests); global `:focus-visible` outline |
+| Reduced motion; contrast AA light/dark | ✅ | fades and slides use `--motion` (0 ms with reduced motion); viewer uses the ink/bg token pair (AA proved by FND-003 V-2) in both themes; screenshots in light and dark |
+| Firestore rules updated in the same PR | n/a | no Firestore data (D-002, C-054) |
+| Rules tests for the five identities | n/a | as above; full rules suite still passes |
+| Transactions | n/a | no state changes |
+| Server timestamps | n/a | no writes |
+| No personal data public | ✅ | placeholder abstract pictures and generic captions; tool strips metadata; originals git-ignored; real photos need the customer's consent (tool docstring, C-055) |
+| Issue READY when work started | ✅ | `check-story-dependencies.py --story CX-005` → `🟢 S4 READY CX-005 gallery` |
+| Branch name, cut from latest dev | ✅ | `story/CX-005-gallery` from `origin/dev` 770296c; `origin/dev` (CX-009) merged in and re-tested |
+| Plan written and approved before coding | ✅ | Plan above, approved under D-007 |
+| Every AC/V has a test seen failing | ✅ | Proved → red run |
+| `npm run check` + build pass locally, rules tests | ✅ | Full suite below |
+| No changes outside scope | ✅ | Dialog helpers moved (no behaviour change) so the viewer can share them; decisions C-054…C-058 |
+| Review complete, Status Done | ✅ | this file |
+| PR template, Closes #52, CI green | see PR | |
+| Reviewed with /review-pr | see PR | |
+
+## Deviations
+C-054 (no rules test: no Firestore data), C-055 and C-058 (market-practice behaviour), C-056 (home link open, for CX-001/CX-008).
+
+## Stubbed
+Photos are 12 abstract placeholders (C-008) until the owner sends real ones (`python tools/run.py gallery`). No link to `/gallery` from the home page yet (C-056).

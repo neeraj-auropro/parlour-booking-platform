@@ -48,13 +48,31 @@ def pillow():
 
 def webp(img, quality):
     buf = io.BytesIO()
-    img.save(buf, "WEBP", quality=quality, method=6)
+    img.save(buf, "WEBP", quality=quality, method=6, exif=b"", xmp=b"")  # never camera metadata (GPS)
     return buf.getvalue()
 
 
 def sized(Image, img, width):
     height = round(img.height * width / img.width)
     return img.resize((width, height), Image.LANCZOS)
+
+
+def upright_srgb(Image, ImageOps, opened):
+    """Upright, in sRGB (iPhone photos are Display P3: unconverted they look dull), on white if transparent."""
+    from PIL import ImageCms
+    img = ImageOps.exif_transpose(opened)
+    icc = img.info.get("icc_profile")
+    if icc:
+        mode = "RGBA" if "A" in img.getbands() else "RGB"
+        img = ImageCms.profileToProfile(img, ImageCms.ImageCmsProfile(io.BytesIO(icc)),
+                                        ImageCms.createProfile("sRGB"), outputMode=mode)
+    if "A" in img.getbands() or img.mode == "P":
+        rgba = img.convert("RGBA")
+        img = Image.new("RGB", rgba.size, "white")
+        img.paste(rgba, mask=rgba.getchannel("A"))
+    img = img.convert("RGB")
+    img.info.pop("icc_profile", None)  # now plain sRGB: no profile travels into the served files
+    return img
 
 
 def build():
@@ -74,7 +92,7 @@ def build():
         if not src.exists():
             sys.exit(f"missing original: {src}")
         with Image.open(src) as opened:
-            img = ImageOps.exif_transpose(opened).convert("RGB")  # upright; drops camera metadata
+            img = upright_srgb(Image, ImageOps, opened)
         widths = [w for w in WIDTHS if w <= img.width] or [img.width]
         files = []
         for w in widths:

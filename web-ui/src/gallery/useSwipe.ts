@@ -40,6 +40,9 @@ export function useSwipe(step: (by: 1 | -1) => void, canPrev: boolean, canNext: 
         if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
         start.current = { id: e.pointerId, x: e.clientX, t: e.timeStamp }
         setDragging(true)
+        // Capture keeps the moves coming if the finger leaves the area, but a captured pointer's click goes to the
+        // capturing element: never capture a press that starts on a button (‹ ›), or its tap would be lost.
+        if (e.target instanceof Element && e.target.closest('button')) return
         try {
           e.currentTarget.setPointerCapture(e.pointerId)
         } catch {

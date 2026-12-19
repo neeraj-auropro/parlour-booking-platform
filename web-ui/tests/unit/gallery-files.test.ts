@@ -80,6 +80,27 @@ describe('CX-005 gallery files', () => {
     }
   })
 
+  it('V-1: no served file carries camera metadata (EXIF, XMP: where GPS lives) or a colour profile', () => {
+    for (const p of manifest().photos) {
+      for (const f of p.files) {
+        const b = readFileSync(path.join(PUBLIC, f.src))
+        const chunks: string[] = []
+        for (
+          let at = 12;
+          at + 8 <= b.length;
+          at += 8 + b.readUInt32LE(at + 4) + (b.readUInt32LE(at + 4) % 2)
+        ) {
+          chunks.push(b.toString('ascii', at, at + 4))
+        }
+        expect(chunks.length, f.src).toBeGreaterThan(0)
+        expect(
+          chunks.filter((c) => ['EXIF', 'XMP ', 'ICCP'].includes(c)),
+          f.src,
+        ).toEqual([])
+      }
+    }
+  })
+
   it('V-1: the files are compressed — the phone-grid size within 45 KB, any size within 300 KB', () => {
     for (const p of manifest().photos) {
       p.files.forEach((f, i) => {

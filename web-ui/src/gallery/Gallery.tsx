@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { EmptyState } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
 import { PhotoTile } from './PhotoTile'
@@ -13,9 +13,28 @@ const EAGER = 4
 /** CX-005 gallery (prototype `#gallery`): category chips, a two-column grid, a tap opens the photo full screen. */
 export function Gallery({ photos }: { photos: Photo[] }) {
   const [category, setCategory] = useState<string | null>(null)
-  const [open, setOpen] = useState<number | null>(null)
   const categories = categoriesOf(photos)
   const shown = category === null ? photos : photos.filter((p) => p.category === category)
+
+  // The open photo lives in the history entry, so the phone's Back closes the viewer instead of leaving the gallery
+  // (C-058). Opening adds an entry; moving between photos replaces it. × and Escape close the viewer at once and then
+  // step history back to the entry before: Safari ignores a script's history.back() without a tap (Escape is not
+  // one), so the screen must not wait for it.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [closedKey, setClosedKey] = useState<string | null>(null)
+  const openId = closedKey === location.key ? undefined : (location.state as { photo?: string } | null)?.photo
+  const found = openId === undefined ? -1 : shown.findIndex((p) => p.id === openId)
+  const open = found < 0 ? null : found
+  const pushed = useRef(false)
+  const show = (i: number, replace: boolean) => {
+    void navigate(location, { state: { photo: shown[i].id }, replace })
+  }
+  const close = () => {
+    setClosedKey(location.key)
+    if (pushed.current) void navigate(-1)
+    else void navigate(location, { state: null, replace: true }) // opened from a reloaded entry: nothing to go back to
+  }
   const list = useRef<HTMLUListElement>(null)
   const last = useRef<number | null>(null)
 
@@ -26,6 +45,7 @@ export function Gallery({ photos }: { photos: Photo[] }) {
       last.current = open
       return
     }
+    pushed.current = false // closed, by any route (×, Escape or Back)
     if (last.current === null) return
     const tile = list.current?.querySelectorAll<HTMLButtonElement>('li button')[last.current]
     last.current = null
@@ -74,7 +94,8 @@ export function Gallery({ photos }: { photos: Photo[] }) {
                 photo={p}
                 eager={i < EAGER}
                 onOpen={() => {
-                  setOpen(i)
+                  pushed.current = true
+                  show(i, false)
                 }}
               />
             ))}
@@ -85,10 +106,10 @@ export function Gallery({ photos }: { photos: Photo[] }) {
         <PhotoViewer
           photos={shown}
           index={open}
-          onIndex={setOpen}
-          onClose={() => {
-            setOpen(null)
+          onIndex={(i) => {
+            show(i, true)
           }}
+          onClose={close}
         />
       )}
     </section>

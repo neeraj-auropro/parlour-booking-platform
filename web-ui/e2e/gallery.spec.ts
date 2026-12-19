@@ -86,6 +86,12 @@ test('AC-1: photos load progressively, open full-screen on tap and can be swiped
   await swipe(page, 'right')
   await expect(viewer(page)).toHaveAccessibleName(`Photo 1 of ${String(photos.length)}`)
 
+  // The › and ‹ buttons, tapped.
+  await viewer(page).getByRole('button', { name: 'Next photo' }).click()
+  await expect(viewer(page)).toHaveAccessibleName(`Photo 2 of ${String(photos.length)}`)
+  await viewer(page).getByRole('button', { name: 'Previous photo' }).click()
+  await expect(viewer(page)).toHaveAccessibleName(`Photo 1 of ${String(photos.length)}`)
+
   // A real finger on Android Chrome (touch events, not a mouse).
   if (browserName === 'chromium') {
     const cdp = await page.context().newCDPSession(page)
@@ -100,8 +106,15 @@ test('AC-1: photos load progressively, open full-screen on tap and can be swiped
     await expect(viewer(page)).toHaveAccessibleName(`Photo 2 of ${String(photos.length)}`)
   }
 
-  // Escape closes; she is back on the grid, on the photo she was looking at.
   const at = browserName === 'chromium' ? 1 : 0
+  // The phone's Back closes the viewer and stays on the gallery.
+  await page.goBack()
+  await expect(viewer(page)).toBeHidden()
+  await expect(page).toHaveURL(/\/gallery$/)
+  await tiles(page).nth(at).getByRole('button').click()
+  await expect(viewer(page)).toBeVisible()
+
+  // Escape closes; she is back on the grid, on the photo she was looking at.
   await page.keyboard.press('Escape')
   await expect(viewer(page)).toBeHidden()
   await expect(tiles(page).nth(at).getByRole('button')).toBeFocused()
