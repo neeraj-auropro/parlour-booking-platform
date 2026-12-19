@@ -109,6 +109,7 @@ export function firebaseBookingStore(): BookingStore {
             cancelCutoffHours:
               typeof cut === 'number' && Number.isInteger(cut) && cut >= 0 && cut <= 72 ? cut : 3,
             phone: str(snap.get('whatsapp')),
+            name: str(snap.get('name')).trim(),
           })
         },
         onError,

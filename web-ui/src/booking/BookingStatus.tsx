@@ -1,6 +1,9 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Button, Dialog, ErrorState, Skeleton } from '../ui'
+import { BASE_CONTROL } from '../ui/Button'
+import { calendarFile, messageLink } from './calendar'
+import { statusChip, statusSteps, type StepState, type Tone } from './statusSteps'
 import { timeLabel } from './availability'
 import { shortDate } from './blocks'
 import { BookingStoreContext, type ParlourContact, type SavedBooking } from './bookingStore'
@@ -11,7 +14,10 @@ import { RescheduleDialog } from './RescheduleDialog'
 import { formatMinutes } from './packages'
 import { rupees } from './selection'
 
-/** BKG-003: the waiting state of her booking (the full status page with every state comes later). */
+/**
+ * Her booking's status page (CX-009): live status chip, heading and timeline, the details, and the actions allowed
+ * now. Built up by BKG-003 (waiting), BKG-007/008/009/010/011 (owner's answers), BKG-012 (cancel), BKG-013 (move).
+ */
 export default function BookingStatus() {
   const { id = '' } = useParams()
   const injected = useContext(BookingStoreContext)
@@ -40,7 +46,7 @@ export default function BookingStatus() {
   useEffect(
     () =>
       store.watchParlour(setParlour, () => {
-        setParlour({ cancelCutoffHours: 3, phone: '' })
+        setParlour({ cancelCutoffHours: 3, phone: '', name: '' })
       }),
     [store],
   )
@@ -125,27 +131,51 @@ export default function BookingStatus() {
         </Link>
       </div>
     )
+  const chip = statusChip(b.status)
+  const parlourName = parlour?.name || 'the parlour'
+  const now = store.now()
+  const message =
+    ['requested', 'suggested', 'confirmed'].includes(b.status) && parlour
+      ? messageLink(parlour.phone, b)
+      : null
+  const calendar =
+    b.status === 'confirmed' && now < new Date(`${b.date}T${b.start}:00+05:30`)
+      ? `data:text/calendar;charset=utf-8,${encodeURIComponent(calendarFile(id, b, parlourName, now))}`
+      : null
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-heading">
-        {b.status === 'requested'
-          ? 'Waiting for the parlour to confirm'
-          : b.status === 'confirmed'
-            ? "You're booked!"
-            : b.status === 'declined'
-              ? 'Request declined'
-              : b.status === 'cancelled'
-                ? 'Booking cancelled'
-                : b.status === 'done'
-                  ? 'Thanks for visiting!'
-                  : b.status === 'no-show'
-                    ? 'Missed appointment'
-                    : b.status === 'expired'
-                      ? 'Request expired'
-                      : b.status === 'suggested'
-                        ? 'The parlour suggests another time'
-                        : 'Your booking'}
-      </h1>
+      <div className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface p-4 text-center">
+        <p
+          role="status"
+          aria-label="Booking status"
+          className={`inline-flex items-center rounded-round px-3 py-1 text-small font-semibold ${CHIP_TONE[chip.tone]}`}
+        >
+          <span className="sr-only">Status: </span>
+          {chip.label}
+        </p>
+        <h1 className="font-heading text-heading">
+          {b.status === 'requested'
+            ? 'Waiting for the parlour to confirm'
+            : b.status === 'confirmed'
+              ? "You're booked!"
+              : b.status === 'declined'
+                ? 'Request declined'
+                : b.status === 'cancelled'
+                  ? 'Booking cancelled'
+                  : b.status === 'done'
+                    ? 'Thanks for visiting!'
+                    : b.status === 'no-show'
+                      ? 'Missed appointment'
+                      : b.status === 'expired'
+                        ? 'Request expired'
+                        : b.status === 'suggested'
+                          ? 'The parlour suggests another time'
+                          : 'Your booking'}
+        </h1>
+        <p className="text-muted">
+          {`${shortDate(b.date)} · ${timeLabel(b.start)}${parlour?.name ? ` · ${parlour.name}` : ''}`}
+        </p>
+      </div>
       {b.status === 'requested' && (
         <p className="text-muted">
           {b.createdAt
@@ -262,6 +292,22 @@ export default function BookingStatus() {
           See you on {shortDate(b.date)} at {timeLabel(b.start)}. Pay at the parlour after your visit.
         </p>
       )}
+      <ol aria-label="Progress" className="ml-2 flex flex-col gap-3 border-l-2 border-line pl-4">
+        {statusSteps(b.status, parlourName).map((step) => (
+          <li
+            key={step.label}
+            aria-current={step.state === 'now' ? 'step' : undefined}
+            className={`relative before:absolute before:top-2 before:-left-5 before:size-3 before:rounded-full ${STEP_DOT[step.state]} ${
+              step.state === 'todo' ? 'text-muted' : 'font-semibold'
+            }`}
+          >
+            {step.label}
+            {step.state !== 'now' && (
+              <span className="sr-only">{step.state === 'done' ? ' (done)' : ' (to come)'}</span>
+            )}
+          </li>
+        ))}
+      </ol>
       <section
         aria-label="Your booking"
         className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4"
@@ -275,10 +321,30 @@ export default function BookingStatus() {
         </p>
         {b.note && <p className="text-muted">Note: {b.note}</p>}
       </section>
+      {(calendar ?? message) && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {calendar && (
+            <a href={calendar} download="parlour-booking.ics" className={`${BASE_CONTROL} ${LINK_SECONDARY}`}>
+              Add to calendar
+            </a>
+          )}
+          {message && (
+            <a
+              href={message}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Message the parlour on WhatsApp"
+              className={`${BASE_CONTROL} ${LINK_SECONDARY} ${calendar ? '' : 'sm:col-span-2'}`}
+            >
+              Message
+            </a>
+          )}
+        </div>
+      )}
       {parlour && (
         <CancelArea
           booking={b}
-          now={store.now()}
+          now={now}
           tooLate={tooLate}
           parlour={parlour}
           onCancel={() => {
@@ -346,6 +412,20 @@ export default function BookingStatus() {
     </div>
   )
 }
+
+const CHIP_TONE: Record<Tone, string> = {
+  ok: 'bg-success-soft text-success',
+  warn: 'bg-warning-soft text-warning',
+  info: 'bg-info-soft text-info',
+  bad: 'bg-danger-soft text-danger',
+  neutral: 'bg-surface-2 text-ink',
+}
+const STEP_DOT: Record<StepState, string> = {
+  done: 'before:bg-success',
+  now: 'before:bg-primary before:ring-4 before:ring-primary-soft',
+  todo: 'before:bg-line',
+}
+const LINK_SECONDARY = 'border-line bg-surface text-ink'
 
 /**
  * BKG-012: Cancel booking while it may be cancelled — a request not yet answered any time before it starts
