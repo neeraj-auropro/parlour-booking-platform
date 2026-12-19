@@ -108,7 +108,19 @@ Mutation checks (each reverted after):
 Image tool: `python tools/run.py gallery` on the 12 samples (originals ≈ 1.4 MB JPEG, 3000×4000) → 360 px 0–2 KB, 720 px 2–5 KB, 1080 px 3–9 KB, 1600 px 6–17 KB; a rebuild reproduces the committed files byte for byte (no git diff). sRGB/alpha/metadata paths checked on synthetic images (transparent → white; embedded ICC → converted, no `ICCP`/`EXIF` chunk written).
 
 Gallery e2e (`npx playwright test e2e/gallery.spec.ts --repeat-each 2`, emulators): `8 passed`.
-Full local suite before push: see "Full suite" below.
+Full local suite before push (merged with `origin/dev` ba437a4, 2026-12-19 16:22):
+```
+npm run check      Test Files 40 passed (40) · Tests 356 passed (356)   (lint, prettier, tsc, vitest)
+npm run build      ✓ built
+npm run test:rules Test Files 36 passed (36) · Tests 114 passed (114)
+npm run test:e2e   127 passed · 80 skipped (evidence, opt-in) · 5 failed — all [iphone], none in the gallery:
+                   hide-service AC-1, packages AC-1 + V-1, profile AC-1 (timeouts in the 13-minute run),
+                   owner-sign-in AC-1 ("Send failed since rewinding of the data stream failed")
+generate           no diff · lint-plan passed · test-tools OK
+```
+Re-run of those four specs alone on this branch (`--project iphone`): `7 passed, 1 failed` — only owner-sign-in AC-1, the
+known Windows-WebKit-only failure (reproduced on `origin/dev` without any story's change by the NTF-001 session; passes on
+CI Linux). The others are timing flakes of Playwright-WebKit on Windows under the long run; they do not touch the gallery.
 
 ## Verified
 | §9 item | Verdict | Evidence |
