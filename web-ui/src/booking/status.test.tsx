@@ -35,7 +35,7 @@ function statusStore(booking: SavedBooking, now = NOW) {
       return () => undefined
     },
     watchParlour: (cb) => {
-      cb({ cancelCutoffHours: 3, phone: '+91 90000 00000' })
+      cb({ cancelCutoffHours: 3, phone: '+91 90000 00000', name: 'Parlour' })
       return () => undefined
     },
     rescheduleTimes: vi.fn((_id: string, date: string) =>
@@ -169,7 +169,7 @@ describe('cancel a booking (BKG-012)', () => {
   it('without a number she is still told to call, and the sentence ends cleanly', async () => {
     const store = statusStore({ ...BOOKING, status: 'confirmed' }, new Date('2026-12-16T08:30:00Z'))
     store.watchParlour = (cb) => {
-      cb({ cancelCutoffHours: 3, phone: '' })
+      cb({ cancelCutoffHours: 3, phone: '', name: 'Parlour' })
       return () => undefined
     }
     setup(store)
@@ -280,5 +280,164 @@ describe('a suggested time (BKG-009)', () => {
     expect(await screen.findByText('The time to answer has passed. Please book again.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+  })
+})
+
+describe('booking status page (CX-009)', () => {
+  const current = () =>
+    within(screen.getByRole('list', { name: 'Progress' }))
+      .getAllByRole('listitem')
+      .filter((li) => li.getAttribute('aria-current') === 'step')
+      .map((li) => li.textContent)
+  const chip = () => screen.getByRole('status', { name: 'Booking status' }).textContent
+
+  it('AC-1: the page updates live with a clear status, the details and the actions allowed now', async () => {
+    const store = statusStore(BOOKING)
+    setup(store)
+    // Requested: waiting for the parlour; she may withdraw it or message the parlour.
+    expect(
+      await screen.findByRole('heading', { name: 'Waiting for the parlour to confirm' }),
+    ).toBeInTheDocument()
+    expect(chip()).toBe('Status: Requested')
+    expect(screen.getByText('Wed 16 Dec · 4:00 PM · Parlour')).toBeInTheDocument()
+    expect(current()).toEqual(['Waiting for Parlour'])
+    expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Message the parlour on WhatsApp' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^https:\/\/wa\.me\/919000000000\?text=/),
+    )
+    expect(screen.queryByRole('link', { name: 'Add to calendar' })).not.toBeInTheDocument()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+
+    // The parlour suggests another time: she can accept or say no.
+    act(() => {
+      store.push({
+        ...BOOKING,
+        status: 'suggested',
+        suggestedDate: '2026-12-17',
+        suggestedStart: '17:30',
+        suggestedAt: new Date('2026-12-12T04:20:00Z'),
+      })
+    })
+    expect(
+      await screen.findByRole('heading', { name: 'The parlour suggests another time' }),
+    ).toBeInTheDocument()
+    expect(chip()).toBe('Status: Suggested')
+    expect(current()).toEqual(['Parlour suggested another time'])
+    expect(screen.getByRole('button', { name: 'Accept 5:30 PM' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Message the parlour on WhatsApp' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+
+    // Confirmed: add it to her calendar, change or cancel it.
+    act(() => {
+      store.push({ ...BOOKING, status: 'confirmed', date: '2026-12-17', start: '17:30' })
+    })
+    expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
+    expect(chip()).toBe('Status: Confirmed')
+    expect(screen.getByText('Thu 17 Dec · 5:30 PM · Parlour')).toBeInTheDocument()
+    expect(current()).toEqual(['Confirmed'])
+    const calendar = screen.getByRole('link', { name: 'Add to calendar' })
+    expect(calendar).toHaveAttribute('download', 'parlour-booking.ics')
+    expect(decodeURIComponent(calendar.getAttribute('href') ?? '')).toMatch(
+      /^data:text\/calendar;charset=utf-8,BEGIN:VCALENDAR[\s\S]*DTSTART:20261217T120000Z/,
+    )
+    expect(screen.getByRole('button', { name: 'Change time' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Message the parlour on WhatsApp' })).toBeInTheDocument()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+
+    // Done: only the review invitation is left.
+    act(() => {
+      store.push({ ...BOOKING, status: 'done', date: '2026-12-17', start: '17:30' })
+    })
+    expect(await screen.findByRole('heading', { name: 'Thanks for visiting!' })).toBeInTheDocument()
+    expect(chip()).toBe('Status: Done')
+    expect(current()).toEqual(['Visited'])
+    expect(screen.getByRole('link', { name: 'Leave a review' })).toBeInTheDocument()
+    for (const name of ['Add to calendar', 'Message the parlour on WhatsApp'])
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+    // The details stay on the page throughout.
+    expect(
+      within(screen.getByRole('region', { name: 'Your booking' })).getByText('Fruit facial'),
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['declined', 'Declined', 'Declined by Parlour'],
+    ['expired', 'Expired', 'Not answered in time'],
+    ['cancelled', 'Cancelled', 'Cancelled'],
+    ['no-show', 'No-show', 'Missed'],
+  ])('AC-1: a %s booking shows how it ended and only Book again', async (status, label, step) => {
+    setup(statusStore({ ...BOOKING, status }))
+    expect(await screen.findByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+    expect(chip()).toBe(`Status: ${label}`)
+    expect(current()).toEqual([step])
+    for (const name of ['Add to calendar', 'Message the parlour on WhatsApp'])
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+
+  it('AC-1: a confirmed booking that has started offers no calendar; no number means no Message', async () => {
+    const store = statusStore({ ...BOOKING, status: 'confirmed' }, new Date('2026-12-16T11:00:00Z'))
+    store.watchParlour = (cb) => {
+      cb({ cancelCutoffHours: 3, phone: '', name: 'Parlour' })
+      return () => undefined
+    }
+    setup(store)
+    expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add to calendar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Message the parlour on WhatsApp' })).not.toBeInTheDocument()
+  })
+
+  it('AC-1: a service name with an emoji does not break her confirmed booking page', async () => {
+    const ring = {
+      kind: 'service' as const,
+      id: 's9',
+      name: `${'x'.repeat(42)}\u{1F48D} Bridal`,
+      minutes: 60,
+      price: 900,
+    }
+    setup(statusStore({ ...BOOKING, status: 'confirmed', items: [ring] }))
+    expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add to calendar' })).toBeInTheDocument()
+  })
+
+  it('AC-1: while a move she asked for is pending, the page and calendar keep her confirmed time', async () => {
+    setup(
+      statusStore({ ...BOOKING, status: 'confirmed', reschedule: { date: '2026-12-17', start: '17:30' } }),
+    )
+    expect(await screen.findByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
+    expect(chip()).toBe('Status: Confirmed')
+    expect(current()).toEqual(['Confirmed'])
+    expect(screen.getByText('Wed 16 Dec · 4:00 PM · Parlour')).toBeInTheDocument()
+    expect(
+      decodeURIComponent(screen.getByRole('link', { name: 'Add to calendar' }).getAttribute('href') ?? ''),
+    ).toContain('DTSTART:20261216T103000Z')
+    expect(
+      screen.getByText('You asked to move it to Thu 17 Dec at 5:30 PM. Waiting for the parlour.'),
+    ).toBeInTheDocument()
+  })
+
+  it('AC-1: without a parlour name the steps still read as sentences and the date line has no gap', async () => {
+    const store = statusStore({
+      ...BOOKING,
+      status: 'suggested',
+      suggestedDate: '2026-12-17',
+      suggestedStart: '17:30',
+      suggestedAt: new Date('2026-12-12T04:20:00Z'),
+    })
+    store.watchParlour = (cb) => {
+      cb({ cancelCutoffHours: 3, phone: '+91 90000 00000', name: '' })
+      return () => undefined
+    }
+    setup(store)
+    expect(
+      await screen.findByRole('heading', { name: 'The parlour suggests another time' }),
+    ).toBeInTheDocument()
+    expect(current()).toEqual(['The parlour suggested another time'])
+    // The top card's line and the details card both read just the date and time (no trailing name or gap).
+    expect(screen.getAllByText('Wed 16 Dec · 4:00 PM')).toHaveLength(2)
+    expect(screen.queryByText(/· the parlour/)).not.toBeInTheDocument()
   })
 })

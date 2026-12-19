@@ -91,7 +91,7 @@ function bookingStore(overrides: Partial<BookingStore> = {}, serverHeld: Held = 
   const store: BookingStore = {
     now: () => NOW,
     watchParlour: (cb) => {
-      cb({ cancelCutoffHours: 3, phone: '+91 90000 00000' })
+      cb({ cancelCutoffHours: 3, phone: '+91 90000 00000', name: 'Parlour' })
       return () => undefined
     },
     cancel: vi.fn(() => Promise.resolve()),
