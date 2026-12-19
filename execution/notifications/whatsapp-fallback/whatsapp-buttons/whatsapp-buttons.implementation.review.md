@@ -118,3 +118,30 @@ After the implementation: `Tests  18 passed (18)`.
 | decline reason dropped | AC-1 (unit), AC-1 (screen, live change to Declined) |
 | suggested time replaced by the original time | AC-1 (unit), AC-1 suggested (screen) |
 | screen always sends the confirmed message | AC-1 (screen) ×2 |
+
+### End to end (emulators, Android 360 px + iPhone)
+- Seen failing first: with `OwnerBooking.tsx` from `origin/dev`, `e2e/whatsapp-buttons.spec.ts` → `4 failed`
+  (link "Message on WhatsApp 98765 43210" not found).
+- After: AC-1 (suggested → message with the suggested time; live change to Confirmed → confirmed message) and V-1
+  (name `Sneha & Co #1 ?x=y+50%`, service `Facial + Wax & Thread`, phone `+91 98765-43210`) pass on both projects;
+  keyboard check (Tab reaches the link, `:focus-visible` ring) passes on Android; light and dark, reduced motion,
+  no console errors or warnings on both. Playwright's WebKit leaves links out of Tab (Safari's default), so the
+  keyboard part runs on the Chromium project only.
+
+### Full local suite (2026-12-19, after merging origin/dev with CX-009 #117 and CX-005 #119)
+- `npm run check`: 42 files, **366 passed**; `npm run build`: ok; `generate` + `git diff --exit-code`: clean;
+  `lint-plan`: passed (64 stories); `test-tools`: 32 OK.
+- `npm run test:rules`: **114 passed** (an earlier run had one failure in NTF-001's `notification-bell` V-1,
+  code this story doesn't touch; it passed on the re-run: flaky, to report).
+- `npm run test:e2e`: 134 passed, 80 skipped (evidence), 6 failed, all iPhone/WebKit. Re-running only those:
+  5 passed; `owner-sign-in` AC-1 [iphone] still fails with the Windows-WebKit-only "rewinding of the data
+  stream" error already recorded by NTF-001 as there before (passes on Linux CI).
+
+### Also changed
+- CX-009's `messageLink` (`src/booking/calendar.ts`) now calls the shared `whatsappLink`, so the number rule
+  lives in one place; CX-009's tests pass unchanged.
+
+## Where it stands (17:35 IST, 19 Dec 2026)
+Built, tested and pushed. Not yet done: `## Verified` table, PR into `dev`, independent review, CI, merge.
+Screenshots: `screenshots/` (iPhone, requested, light and dark); the other screenshots are written by the e2e
+run to `web-ui/test-results/evidence/`.

@@ -151,7 +151,10 @@ for (const scheme of ['light', 'dark'] as const) {
   }, info) => {
     const problems: string[] = []
     page.on('console', (m) => {
-      if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text())
+      // Windows Playwright-WebKit only: its network layer logs this for Firestore's long-poll (also seen on
+      // owner-sign-in without this story's code); it never happens on Linux CI. Anything else counts.
+      const webkitTransport = m.text().includes('rewinding of the data stream failed')
+      if ((m.type() === 'error' || m.type() === 'warning') && !webkitTransport) problems.push(m.text())
     })
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     const id = `wa-keys-${scheme}-${info.project.name}`
