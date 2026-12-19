@@ -83,6 +83,12 @@
   background-size: 200% 100%;
 }
 
+/* CX-005: the full-screen photo viewer is dark in both themes: the darkest token of each, with its pair for text. */
+@utility viewer {
+  background: var(--ink);
+  color: var(--bg);
+}
+
 @layer base {
   /* Focused rows scroll clear of the sticky selection bar and the tab bar (WCAG 2.4.11). */
   html {
@@ -101,4 +107,15 @@
     outline: 3px solid var(--primary);
     outline-offset: 2px;
   }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .viewer {
+    background: var(--bg);
+    color: var(--ink);
+  }
+}
+:root[data-theme='dark'] .viewer {
+  background: var(--bg);
+  color: var(--ink);
 }
