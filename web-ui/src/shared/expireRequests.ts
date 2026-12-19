@@ -113,6 +113,23 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<ExpiryRe
         currentDocument: { updateTime: d.updateTime },
       },
     ]
+    // NTF-001: the customer's bell, in the same commit (one item per booking and kind: notices.ts).
+    const customerId = d.fields.customerId?.stringValue ?? ''
+    if (/^[A-Za-z0-9_-]+$/.test(customerId))
+      writes.push({
+        update: {
+          name: `${fs.root}/notifications/${customerId}/items/${id}_expired`,
+          fields: {
+            bookingId: { stringValue: id },
+            kind: { stringValue: 'expired' },
+            // An unanswered suggestion is about the suggested time, like its *suggested* item.
+            date: { stringValue: date },
+            start: { stringValue: (suggested ? d.fields.suggestedStart : d.fields.start)?.stringValue ?? '' },
+            read: { booleanValue: false },
+          },
+        },
+        updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+      })
     // A field in the mask but not in `fields` is removed: the hold goes, the rest of the day stays.
     if (/^\d{4}-\d{2}-\d{2}$/.test(date))
       writes.push({

@@ -1,6 +1,7 @@
-import { doc, increment, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
+import { doc, increment, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore'
 import type { SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
+import { writeNotice } from '../../notifications/writeNotice'
 import type { OwnerBookingData, OwnerBookingStore } from './ownerBookingStore'
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0)
@@ -86,15 +87,36 @@ export function firebaseOwnerBookingStore(): OwnerBookingStore {
         stopCustomer?.()
       }
     },
+    // NTF-001: each also tells the customer, in the same transaction (it reads the booking for her and the time).
     async markDone(id) {
-      await updateDoc(doc(db, 'bookings', id), { status: 'done', doneAt: serverTimestamp() })
+      const ref = doc(db, 'bookings', id)
+      await runTransaction(db, async (tx) => {
+        const b = await tx.get(ref)
+        tx.update(ref, { status: 'done', doneAt: serverTimestamp() })
+        writeNotice(tx, db, {
+          bookingId: id,
+          kind: 'done',
+          date: str(b.get('date')),
+          start: str(b.get('start')),
+          customerId: str(b.get('customerId')),
+        })
+      })
     },
     // The booking and the customer's count change together (AC-2).
     async markNoShow(id, customerId) {
-      const batch = writeBatch(db)
-      batch.update(doc(db, 'bookings', id), { status: 'no-show', noShowAt: serverTimestamp() })
-      batch.update(doc(db, 'customers', customerId), { noShows: increment(1), lastNoShow: id })
-      await batch.commit()
+      const ref = doc(db, 'bookings', id)
+      await runTransaction(db, async (tx) => {
+        const b = await tx.get(ref)
+        tx.update(ref, { status: 'no-show', noShowAt: serverTimestamp() })
+        tx.update(doc(db, 'customers', customerId), { noShows: increment(1), lastNoShow: id })
+        writeNotice(tx, db, {
+          bookingId: id,
+          kind: 'no-show',
+          date: str(b.get('date')),
+          start: str(b.get('start')),
+          customerId,
+        })
+      })
     },
   }
 }

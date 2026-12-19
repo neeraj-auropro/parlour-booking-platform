@@ -21,6 +21,7 @@ import { readHolds } from '../../booking/holds'
 import { firebaseMenuStore } from '../../booking/firebaseMenuStore'
 import type { MenuData, SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
+import { writeNotice } from '../../notifications/writeNotice'
 import { confirmProblem, type DayBooking } from './confirm'
 import { expiresAt, type PendingRequest, type RequestStore } from './requestStore'
 
@@ -46,6 +47,14 @@ function item(v: unknown): SelectedItem[] {
 }
 
 type Raw = Omit<PendingRequest, 'customerName'> & { customerId: string }
+
+/** NTF-001: who a change on this booking tells, and about which time (as read in the transaction). */
+const told = (bookingId: string, b: { get: (f: string) => unknown }) => ({
+  bookingId,
+  customerId: str(b.get('customerId')),
+  date: str(b.get('date')),
+  start: str(b.get('start')),
+})
 
 export function firebaseRequestStore(): RequestStore {
   const { db } = getFirebase()
@@ -105,9 +114,13 @@ export function firebaseRequestStore(): RequestStore {
       const ref = doc(db, 'bookings', r.id)
       try {
         return await runTransaction(db, async (tx) => {
-          const status = str((await tx.get(ref)).get('status'))
+          const b = await tx.get(ref)
+          const status = str(b.get('status'))
           const problem = confirmProblem(r, { now: new Date(), status, blocks, sameDay, capacity })
-          if (!problem) tx.update(ref, { status: 'confirmed', confirmedAt: serverTimestamp() })
+          if (!problem) {
+            tx.update(ref, { status: 'confirmed', confirmedAt: serverTimestamp() })
+            writeNotice(tx, db, { ...told(r.id, b), kind: 'confirmed' })
+          }
           return problem
         })
       } catch (e) {
@@ -128,6 +141,7 @@ export function firebaseRequestStore(): RequestStore {
         if (status === 'cancelled') return { kind: 'cancelled' as const }
         if (status !== 'requested') return { kind: 'answered' as const }
         tx.update(ref, { status: 'declined', declinedAt: serverTimestamp(), declineReason: reason })
+        writeNotice(tx, db, { ...told(r.id, booking), kind: 'declined' })
         const holds: unknown = slot.get('holds')
         if (holds && typeof holds === 'object' && r.id in holds)
           tx.update(slotRef, new FieldPath('holds', r.id), deleteField())
@@ -145,6 +159,7 @@ export function firebaseRequestStore(): RequestStore {
         const start = str((to as Record<string, unknown>).start)
         const minutes = num(b.get('minutes'))
         tx.update(ref, { date, start, reschedule: deleteField(), rescheduledAt: serverTimestamp() })
+        writeNotice(tx, db, { ...told(r.id, b), kind: 'reschedule-approved', date, start })
         const from = str(b.get('date'))
         if (from !== date) tx.update(doc(db, 'slots', from), new FieldPath('holds', r.id), deleteField())
         tx.update(
@@ -166,6 +181,12 @@ export function firebaseRequestStore(): RequestStore {
         const to: unknown = b.get('reschedule')
         if (!to || typeof to !== 'object') throw new Error('changed')
         tx.update(ref, { reschedule: deleteField() })
+        writeNotice(tx, db, {
+          ...told(r.id, b),
+          kind: 'reschedule-declined',
+          date: str((to as Record<string, unknown>).date),
+          start: str((to as Record<string, unknown>).start),
+        })
         tx.update(
           doc(db, 'slots', str((to as Record<string, unknown>).date)),
           new FieldPath('holds', `${r.id}_new`),
@@ -215,6 +236,7 @@ export function firebaseRequestStore(): RequestStore {
           suggestedStart: start,
           suggestedAt: serverTimestamp(),
         })
+        writeNotice(tx, db, { ...told(r.id, booking), kind: 'suggested', date, start })
         const hold = { start, minutes: r.minutes }
         if (date === r.date) tx.set(newSlot, { holds: { [r.id]: hold }, lastHold: r.id }, { merge: true })
         else {
