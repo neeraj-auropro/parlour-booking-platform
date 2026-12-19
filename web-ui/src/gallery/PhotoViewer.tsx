@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { trapTab, useModal } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
@@ -9,7 +9,7 @@ const ROUND = `${BASE_CONTROL} px-0 bg-surface text-ink border-line shadow-card`
 
 /**
  * Full-screen photo (CX-005 AC-1): fills the screen, swipe left or right (or arrow keys, or ‹ ›) to move, stops at the
- * first and last photo; Escape or × closes and focus returns to the photo tapped. The neighbours are mounted too, so
+ * first and last photo; Escape or × closes (the gallery then focuses the photo she was on). The neighbours are mounted too, so
  * they are already loading when she swipes, and the same image elements slide into place.
  */
 export function PhotoViewer({
@@ -36,18 +36,24 @@ export function PhotoViewer({
   }
   const swipe = useSwipe(step, canPrev, canNext)
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation()
-      onClose()
-    } else if (e.key === 'ArrowRight') {
-      step(1)
-    } else if (e.key === 'ArrowLeft') {
-      step(-1)
-    } else {
-      trapTab(e, panel.current)
+  // Keys are heard on the whole document: after a touch swipe focus may not be inside the viewer (CX-005 AC-1).
+  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined)
+  useEffect(() => {
+    keys.current = (e) => {
+      if (e.key === 'Escape') onClose()
+      else if (e.key === 'ArrowRight') step(1)
+      else if (e.key === 'ArrowLeft') step(-1)
     }
-  }
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      keys.current(e)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [])
 
   const slides = [index - 1, index, index + 1].filter((i) => i >= 0 && i < n)
   return createPortal(
@@ -57,7 +63,9 @@ export function PhotoViewer({
       aria-modal="true"
       aria-label={`Photo ${String(index + 1)} of ${String(n)}`}
       tabIndex={-1}
-      onKeyDown={onKeyDown}
+      onKeyDown={(e) => {
+        trapTab(e, panel.current)
+      }}
       className="viewer fixed inset-0 z-50 flex flex-col"
     >
       <div className="flex items-center justify-between gap-3 px-4 pt-2">

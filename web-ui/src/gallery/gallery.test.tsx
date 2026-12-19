@@ -191,14 +191,23 @@ describe('CX-005 full-screen viewer', () => {
     expect(slides.map((s) => s.getAttribute('data-photo'))).toEqual(['p2', 'p3', 'p4'])
   })
 
-  it('AC-1: Escape closes the viewer and focus goes back to the photo that opened it', async () => {
+  it('AC-1: Escape closes the viewer and focus goes to the photo she was looking at', async () => {
     show()
-    const opener = within(tiles()[3]).getByRole('button')
-    await userEvent.click(opener)
+    await userEvent.click(within(tiles()[3]).getByRole('button'))
     await userEvent.keyboard('{ArrowRight}')
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(opener).toHaveFocus()
+    expect(within(tiles()[4]).getByRole('button')).toHaveFocus()
+  })
+
+  it('AC-1: keys work even when focus is outside the viewer (after a touch swipe)', async () => {
+    show()
+    await userEvent.click(within(tiles()[0]).getByRole('button'))
+    ;(document.activeElement as HTMLElement).blur()
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    expect(viewer()).toHaveAccessibleName('Photo 2 of 6')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('AC-1: while open, the page behind cannot be reached or scrolled', async () => {

@@ -27,8 +27,8 @@
   as alt text): the photo fills the screen (`object-fit: contain`, `sizes="100vw"`), preview first, then sharp.
   **Swipe** left/right moves to the next/previous photo (pointer events, follows the finger, snaps on release when
   moved more than 15 % of the width or flicked); arrow keys and visible ‹ › buttons do the same; it stops at the first
-  and last photo (no wrap-around, like Google Photos/Instagram). Escape or the × button closes it and focus returns to the tile. While open, the page behind is inert and does not
-  scroll. Neighbouring photos are preloaded so a swipe never shows a blank.
+  and last photo (no wrap-around, like Google Photos/Instagram). Escape or the × button closes it and focus goes to the tile of the photo she was viewing. While open, the
+  page behind is inert and does not scroll. Neighbouring photos are preloaded so a swipe never shows a blank.
 - **Route** `/gallery` in its own lazy chunk (customer layout). The link to it from the home page belongs to the home
   page (CX-001, PR #116 still open); if CX-001 is merged before this PR, a "Gallery" link is added there as in the
   prototype home (`What customers say … Gallery`), otherwise it is recorded for CX-001/CX-008 (C-056).

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { EmptyState } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
@@ -16,6 +16,21 @@ export function Gallery({ photos }: { photos: Photo[] }) {
   const [open, setOpen] = useState<number | null>(null)
   const categories = categoriesOf(photos)
   const shown = category === null ? photos : photos.filter((p) => p.category === category)
+  const list = useRef<HTMLUListElement>(null)
+  const last = useRef<number | null>(null)
+
+  // On closing the viewer, focus the photo she was looking at (set here, not from the tap: Safari does not focus a
+  // tapped button, so there may be no opener to return to).
+  useEffect(() => {
+    if (open !== null) {
+      last.current = open
+      return
+    }
+    if (last.current === null) return
+    const tile = list.current?.querySelectorAll<HTMLButtonElement>('li button')[last.current]
+    last.current = null
+    tile?.focus()
+  }, [open])
 
   return (
     <section className="flex flex-col gap-4">
@@ -52,7 +67,7 @@ export function Gallery({ photos }: { photos: Photo[] }) {
               })}
             </div>
           )}
-          <ul role="list" aria-label="Photos" className="grid grid-cols-2 gap-3">
+          <ul ref={list} role="list" aria-label="Photos" className="grid grid-cols-2 gap-3">
             {shown.map((p, i) => (
               <PhotoTile
                 key={p.id}

@@ -100,10 +100,11 @@ test('AC-1: photos load progressively, open full-screen on tap and can be swiped
     await expect(viewer(page)).toHaveAccessibleName(`Photo 2 of ${String(photos.length)}`)
   }
 
-  // Escape closes; she is back on the grid.
+  // Escape closes; she is back on the grid, on the photo she was looking at.
+  const at = browserName === 'chromium' ? 1 : 0
   await page.keyboard.press('Escape')
   await expect(viewer(page)).toBeHidden()
-  await expect(first.getByRole('button')).toBeFocused()
+  await expect(tiles(page).nth(at).getByRole('button')).toBeFocused()
 })
 
 test('V-1: the phone downloads compressed WebP files sized for its screen, never an original', async ({
@@ -131,11 +132,14 @@ test('V-1: the phone downloads compressed WebP files sized for its screen, never
 
   // Full screen: a size for the screen, not the largest file.
   await tiles(page).first().getByRole('button').click()
-  const img = viewer(page).getByRole('img', { name: photos[0].alt })
-  await expect.poll(() => img.evaluate('(img) => img.complete && img.naturalWidth > 0')).toBe(true)
-  const full = await img.evaluate<{ natural: number; shown: number; dpr: number; src: string }, undefined>(
-    `(img) => ({ natural: img.naturalWidth, shown: innerWidth, dpr: devicePixelRatio,
-       src: new URL(img.currentSrc).pathname })`,
+  await expect(viewer(page).getByRole('img', { name: photos[0].alt })).toBeVisible()
+  const CURRENT = `document.querySelector('[role="dialog"] [data-testid="viewer-slide"]:not([aria-hidden]) img')`
+  await expect
+    .poll(() => page.evaluate<boolean>(`${CURRENT}.complete && ${CURRENT}.naturalWidth > 0`))
+    .toBe(true)
+  const full = await page.evaluate<{ natural: number; shown: number; dpr: number; src: string }>(
+    `({ natural: ${CURRENT}.naturalWidth, shown: innerWidth, dpr: devicePixelRatio,
+        src: new URL(${CURRENT}.currentSrc).pathname })`,
   )
   expect(full.natural).toBeLessThanOrEqual(1600)
   expect(full.natural).toBeLessThanOrEqual(Math.max(1080, 2 * full.shown * full.dpr))
