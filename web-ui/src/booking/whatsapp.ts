@@ -1,6 +1,6 @@
 /**
  * WhatsApp click-to-chat links (`wa.me`): free, no account, no Business API (₹0 rule). Used by the owner's ready
- * messages (NTF-007); the customer's "Message" on her status page (CX-009) follows the same number rule.
+ * messages (NTF-007); the customer's "Message" on her status page (CX-009) uses it too.
  */
 
 /**
