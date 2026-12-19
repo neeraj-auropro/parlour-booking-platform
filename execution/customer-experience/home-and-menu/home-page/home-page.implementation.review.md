@@ -152,3 +152,16 @@ Full suite before push: `npm run check` 35 files / 295 tests; build OK; `generat
 `test-tools` OK; rules 35 files / 104 tests; full e2e 124 passed. The 5 failures were rerun: the 2 home tests
 failed on the test's own locator bug (fixed) and pass; iPhone hold-slot and pending-requests pass on rerun
 (flaky locally, files not touched here); iPhone owner-sign-in AC-1 is the known local WebKit flake (green on CI).
+
+## Merged with dev after NTF-001 (#115), 2026-12-19
+- Conflicts were only `mocks/developer-board.html` (regenerated) and `knowledge/clarification-index.md` (both
+  sides added rows: C-048/049 and C-050/051, all kept).
+- The customer layout now has NTF-001's bell row above `<main>`. It is lazy-loaded, so the entry chunk still has
+  no Firebase. With the bell downloading Firebase alongside, the home page was usable after **1591 ms**.
+  Screenshots retaken.
+- Full suite on the merged tree: `npm run check` 312 tests; build; `generate` no diff; `lint-plan`; `test-tools`;
+  rules 36 files / 114 tests; e2e 129 passed, 4 failed. All 4 failures are on iPhone (WebKit), in specs this PR
+  does not touch, and none renders the home page: double-booking AC-1, hide-service AC-1, pending-requests AC-1,
+  and the known owner-sign-in WebKit flake (side-session note `windows-webkit-owner-sign-in-flake.md`). A rerun
+  of the first three was queued but could not get the shared emulator lock before the push deadline. CI (Linux)
+  is the judge.
