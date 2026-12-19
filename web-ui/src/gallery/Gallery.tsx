@@ -1,0 +1,117 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { EmptyState } from '../ui'
+import { BASE_CONTROL } from '../ui/Button'
+import { PhotoTile } from './PhotoTile'
+import { PhotoViewer } from './PhotoViewer'
+import { categoriesOf, type Photo } from './photos'
+
+const CHIP = 'min-h-tap shrink-0 rounded-round border px-4 font-semibold'
+/** The first two rows are on screen at once; the rest load as she scrolls near them. */
+const EAGER = 4
+
+/** CX-005 gallery (prototype `#gallery`): category chips, a two-column grid, a tap opens the photo full screen. */
+export function Gallery({ photos }: { photos: Photo[] }) {
+  const [category, setCategory] = useState<string | null>(null)
+  const categories = categoriesOf(photos)
+  const shown = category === null ? photos : photos.filter((p) => p.category === category)
+
+  // The open photo lives in the history entry, so the phone's Back closes the viewer instead of leaving the gallery
+  // (C-058). Opening adds an entry; moving between photos replaces it. × and Escape close the viewer at once and then
+  // step history back to the entry before: Safari ignores a script's history.back() without a tap (Escape is not
+  // one), so the screen must not wait for it.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [closedKey, setClosedKey] = useState<string | null>(null)
+  const openId = closedKey === location.key ? undefined : (location.state as { photo?: string } | null)?.photo
+  const found = openId === undefined ? -1 : shown.findIndex((p) => p.id === openId)
+  const open = found < 0 ? null : found
+  const pushed = useRef(false)
+  const show = (i: number, replace: boolean) => {
+    void navigate(location, { state: { photo: shown[i].id }, replace })
+  }
+  const close = () => {
+    setClosedKey(location.key)
+    if (pushed.current) void navigate(-1)
+    else void navigate(location, { state: null, replace: true }) // opened from a reloaded entry: nothing to go back to
+  }
+  const list = useRef<HTMLUListElement>(null)
+  const last = useRef<number | null>(null)
+
+  // On closing the viewer, focus the photo she was looking at (set here, not from the tap: Safari does not focus a
+  // tapped button, so there may be no opener to return to).
+  useEffect(() => {
+    if (open !== null) {
+      last.current = open
+      return
+    }
+    pushed.current = false // closed, by any route (×, Escape or Back)
+    if (last.current === null) return
+    const tile = list.current?.querySelectorAll<HTMLButtonElement>('li button')[last.current]
+    last.current = null
+    tile?.focus()
+  }, [open])
+
+  return (
+    <section className="flex flex-col gap-4">
+      <h1 className="font-heading text-heading">Gallery</h1>
+      {photos.length === 0 ? (
+        <EmptyState
+          title="Photos coming soon"
+          text="Our work will be shown here. Meanwhile, see what we offer."
+          action={
+            <Link to="/menu" className={`${BASE_CONTROL} border-line bg-surface text-ink`}>
+              See services
+            </Link>
+          }
+        />
+      ) : (
+        <>
+          {categories.length > 1 && (
+            <div role="group" aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4">
+              {[null, ...categories].map((c) => {
+                const on = category === c
+                return (
+                  <button
+                    key={c ?? 'all'}
+                    type="button"
+                    aria-pressed={on}
+                    className={`${CHIP} ${on ? 'border-primary bg-primary text-primary-ink' : 'border-line bg-surface'}`}
+                    onClick={() => {
+                      setCategory(c)
+                    }}
+                  >
+                    {c ?? 'All'}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <ul ref={list} role="list" aria-label="Photos" className="grid grid-cols-2 gap-3">
+            {shown.map((p, i) => (
+              <PhotoTile
+                key={p.id}
+                photo={p}
+                eager={i < EAGER}
+                onOpen={() => {
+                  pushed.current = true
+                  show(i, false)
+                }}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+      {open !== null && (
+        <PhotoViewer
+          photos={shown}
+          index={open}
+          onIndex={(i) => {
+            show(i, true)
+          }}
+          onClose={close}
+        />
+      )}
+    </section>
+  )
+}

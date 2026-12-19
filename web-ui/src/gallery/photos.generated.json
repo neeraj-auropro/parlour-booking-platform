@@ -1,0 +1,316 @@
+{
+  "photos": [
+    {
+      "id": "sample-01",
+      "alt": "Placeholder photo 1 (bridal)",
+      "category": "Bridal",
+      "width": 3000,
+      "height": 4000,
+      "preview": "data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAACQAwCdASoQABUAPu1mqk4ppaOiMAgBMB2JZgAAW9qgDjRieXOAAP7nK2dJ1r82VaG0UYqITclr/vj6YkiBxupRlUzA+RczUlhrKKuweXfPdNw99/Zb+2Qes7iL2yfr6llHTvtP9kQnJwAA",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-01-360-a19d06e5.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-01-720-5a511af5.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-01-1080-b6068ca0.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-01-1600-e5630a77.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-02",
+      "alt": "Placeholder photo 2 (bridal)",
+      "category": "Bridal",
+      "width": 3000,
+      "height": 4000,
+      "preview": "data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAABwBACdASoQABUAPu1oqk6ppiQiMAgBMB2JZACdMoR3Ir+AjSiccyzpvNIV9AD81Y1WwO9JQiqqsuaAwROkoexN9U7+Nj+H7h/jaPsLrg57w9+hMtc0IiL1g5D54lcVVY0XiNaMYkbEkAAA",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-02-360-9e6903c8.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-02-720-13107e1b.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-02-1080-f8afe9bf.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-02-1600-328a38ed.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-03",
+      "alt": "Placeholder photo 3 (makeup)",
+      "category": "Makeup",
+      "width": 4000,
+      "height": 3000,
+      "preview": "data:image/webp;base64,UklGRkIAAABXRUJQVlA4IDYAAADQAQCdASoQAAwAA4BaJaACsADO5XJ+QAD+VAZprtVtFwkKWyzyx2t8Q3+4Pnixtfba70qMAAA=",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-03-360-a0271308.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-03-720-24ca358b.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-03-1080-5e6eb532.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-03-1600-a5d0972a.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-04",
+      "alt": "Placeholder photo 4 (hair)",
+      "category": "Hair",
+      "width": 3000,
+      "height": 4000,
+      "preview": "data:image/webp;base64,UklGRnIAAABXRUJQVlA4IGYAAABQBACdASoQABUAPu1iqU2ppaOiMAgBMB2JQBOgA8THGfqlkraV1uitYeEAANyZpv5mVoPj+4HluAcXQKYrNawHmJj5JBGhnw0ivbie4cbEj3SvrwcbSAAtxvezfRFW2aHdYtNi0AA=",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-04-360-ab4c5468.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-04-720-e6ea4e3e.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-04-1080-6046d6f3.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-04-1600-873b141b.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-05",
+      "alt": "Placeholder photo 5 (bridal)",
+      "category": "Bridal",
+      "width": 3000,
+      "height": 4000,
+      "preview": "data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAAAwBACdASoQABUAPu1iqk4ppaQiMAgBMB2JagCdACP/4wP9rGCHk6ZhEYAA/uhfyCkEp+PTfvB65x8hhWaOlF3yfvYMamtIG17IXbaUmE2HapFfsRpsK/L9mfkfgOMT/7KUGwEBzKORybEDv3CICeRji7dKCZwM5LyAAA==",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-05-360-272fd912.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-05-720-d914057d.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-05-1080-9170ddc2.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-05-1600-c7b63254.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-06",
+      "alt": "Placeholder photo 6 (mehendi)",
+      "category": "Mehendi",
+      "width": 4000,
+      "height": 3000,
+      "preview": "data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAADwAQCdASoQAAwAA4BaJbACdAEJ9vuu8wAA/th5QnbtJ0Va55/1+DDHdpBnWdhls+6iU5IRZPkUVpy+rI7ZVF0JAAA=",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-06-360-08c6af6d.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-06-720-a5d12116.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-06-1080-2ac7ab00.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-06-1600-e2060f09.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-07",
+      "alt": "Placeholder photo 7 (makeup)",
+      "category": "Makeup",
+      "width": 3000,
+      "height": 4000,
+      "preview": "data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAACQAwCdASoQABUALrV2u12jqampiYC0SgAAudg1lPvkR49TRG0gAP7066RT99t0AwtuNOYzGMiWNX0ucSiTbLxWpmc9xhd6AAA=",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-07-360-49563a5a.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-07-720-271814e3.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-07-1080-ebbe65e4.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-07-1600-e19e5c20.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-08",
+      "alt": "Placeholder photo 8 (hair)",
+      "category": "Hair",
+      "width": 3000,
+      "height": 4000,
+      "preview": "data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAAAQBACdASoQABUAPu1iqk2ppaQiMAgBMB2JZACdMoR3ACm7vx/yKroyQAD+jB9t2NbQHQod78KsqmHFyXWRHTMym7T4hok7aJ3p7xZGVtlq1GWZvntVyvjA5cI6wqeIlElBfwAA",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-08-360-65299e8c.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-08-720-6b48adf5.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-08-1080-9cf859fb.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-08-1600-c8bc1f49.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-09",
+      "alt": "Placeholder photo 9 (bridal)",
+      "category": "Bridal",
+      "width": 4000,
+      "height": 3000,
+      "preview": "data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAADwAQCdASoQAAwAA4BaJbACdAEOyp1zLAAA/urpz5nG35FC6NRyya3/gx9lrPeWb7o7ZQKVcpdvpVuIAAA=",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-09-360-3abed0c8.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-09-720-d266d98d.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-09-1080-dcabe10d.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-09-1600-06e8672c.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-10",
+      "alt": "Placeholder photo 10 (mehendi)",
+      "category": "Mehendi",
+      "width": 3000,
+      "height": 4000,
+      "preview": "data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAAAQBACdASoQABUAPu1kqU2ppaQiMAgBMB2JbACdMoAB/hNDac4Wb72PwAD+V4GWDPPvf1qqRF+4x51030zGJ/xjLMIAjGEwT0w4fq6hI3wT9XAhBfJSUeHSX0sMQWtB6bckC2TQ4MilJ1l/JKI7EusPXvAassl1nAAAAA==",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-10-360-5fd01960.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-10-720-3cb2fa8a.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-10-1080-b0ef681e.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-10-1600-2154b946.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-11",
+      "alt": "Placeholder photo 11 (makeup)",
+      "category": "Makeup",
+      "width": 3000,
+      "height": 4000,
+      "preview": "data:image/webp;base64,UklGRoAAAABXRUJQVlA4IHQAAABwBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdMoR3ACk5R+/sY2b/v49oAAD7u/HdA/hv8gSFKr3W/z+Fw0yo0E3ytfRgYB5BnXNfpOLS787zhr6fwQqdWoeRmF06GoxUd5Gd/LjbvTChwwHxFQRYUrQAAA==",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-11-360-07a3850f.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-11-720-3292c858.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-11-1080-631e91c7.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-11-1600-b14d415b.webp"
+        }
+      ]
+    },
+    {
+      "id": "sample-12",
+      "alt": "Placeholder photo 12 (hair)",
+      "category": "Hair",
+      "width": 4000,
+      "height": 3000,
+      "preview": "data:image/webp;base64,UklGRkIAAABXRUJQVlA4IDYAAADQAQCdASoQAAwAA4BaJZQAAlwJrTz/AAD+4Ar+keOI6W6voLEAOxNvFiPitOp+3YqBDIboUAA=",
+      "files": [
+        {
+          "width": 360,
+          "src": "/gallery/sample-12-360-1892455f.webp"
+        },
+        {
+          "width": 720,
+          "src": "/gallery/sample-12-720-f134f753.webp"
+        },
+        {
+          "width": 1080,
+          "src": "/gallery/sample-12-1080-e5ca82a7.webp"
+        },
+        {
+          "width": 1600,
+          "src": "/gallery/sample-12-1600-594ab732.webp"
+        }
+      ]
+    }
+  ]
+}
