@@ -13,6 +13,7 @@ import { ItemList } from './ItemList'
 import { RescheduleDialog } from './RescheduleDialog'
 import { formatMinutes } from './packages'
 import { rupees } from './selection'
+import { PushOffer } from '../push/PushOffer'
 
 /**
  * Her booking's status page (CX-009): live status chip, heading and timeline, the details, and the actions allowed
@@ -184,6 +185,8 @@ export default function BookingStatus() {
           You don&apos;t need to do anything now.
         </p>
       )}
+      {/* NTF-003: the moment to offer notifications — she has just asked and is waiting for the answer. */}
+      {b.status === 'requested' && <PushOffer />}
       {b.status === 'done' && (
         <div className="flex flex-col gap-3">
           <p className="text-muted">We hope you loved it. A short review helps the parlour a lot.</p>
