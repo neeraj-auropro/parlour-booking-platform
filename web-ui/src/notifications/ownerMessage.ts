@@ -21,16 +21,21 @@ export function ownerMessage(b: MessageBooking, name: string, parlour: string, b
   const services = b.items.map((i) => i.name).join(', ')
   const at = (date: string, start: string) => `${shortDate(date)} at ${timeLabel(start)}`
   const when = `${at(b.date, b.start)} (${services})`
-  const reason = b.declineReason?.trim().replace(/[.!]*$/, '')
+  // Her reason as she wrote it, with a full stop only when it has no ending of its own.
+  const said = b.declineReason?.trim() ?? ''
+  const reason = !said || /[.!?]$/.test(said) ? said : `${said}.`
   const body: Record<string, string> = {
     requested: `We have your booking request for ${when}. We'll confirm it shortly.`,
     suggested: b.suggested
       ? `We can't do ${at(b.date, b.start)}. Could you come on ${at(b.suggested.date, b.suggested.start)} instead (${services})? Please accept it or choose another time.`
       : `We have suggested another time for your booking request for ${when}. Please accept it or choose another time.`,
     confirmed: `Your booking for ${when} is confirmed. See you then!`,
-    declined: `Sorry, we can't take your booking request for ${when}.${reason ? ` ${reason}.` : ''} You're welcome to choose another time.`,
+    declined: `Sorry, we can't take your booking request for ${when}.${reason ? ` ${reason}` : ''} You're welcome to choose another time.`,
     cancelled: `Your booking for ${when} is cancelled.`,
-    expired: `Sorry, we couldn't answer your booking request for ${when} in time. Please choose another time.`,
+    // The expiry job (BKG-011) also ends a suggestion she never answered; that one was hers to answer.
+    expired: b.suggested
+      ? `The time we suggested, ${at(b.suggested.date, b.suggested.start)} (${services}), has passed without an answer. Please choose another time.`
+      : `Sorry, we couldn't answer your booking request for ${when} in time. Please choose another time.`,
     done: 'Thank you for visiting us! We hope to see you again soon.',
     'no-show': `We missed you at your booking for ${when}. Would you like to choose another time?`,
   }

@@ -130,6 +130,37 @@ test("AC-1: Message on WhatsApp opens WhatsApp to her number with a message for 
   )
 })
 
+test('AC-1: the decline reason and an expired suggestion are read from the booking', async ({
+  page,
+}, info) => {
+  const id = `wa-declined-${info.project.name}`
+  await booking(id, { name: 'Sneha', phone: '9876543210' }, 'Fruit facial', {
+    status: s('declined'),
+    declinedAt: { timestampValue: new Date().toISOString() },
+    declineReason: s('Fully booked that day'),
+  })
+  await open(page, id, 'Sneha')
+  const origin = new URL(page.url()).origin
+  expect(await whatsapp(page)).toBe(
+    `Hello Sneha, this is Parlour. Sorry, we can't take your booking request for Wed 16 Dec at 4:00 PM (Fruit facial). Fully booked that day. You're welcome to choose another time.
+
+Your booking: ${origin}/booking/${id}`,
+  )
+  const other = `wa-expired-${info.project.name}`
+  await booking(other, { name: 'Sneha', phone: '9876543210' }, 'Fruit facial', {
+    status: s('expired'),
+    suggestedDate: s('2026-12-17'),
+    suggestedStart: s('11:30'),
+  })
+  await page.goto(`/owner/booking/${other}`)
+  await expect(page.getByRole('heading', { name: 'Sneha', level: 1 })).toBeVisible()
+  expect(await whatsapp(page)).toBe(
+    `Hello Sneha, this is Parlour. The time we suggested, Thu 17 Dec at 11:30 AM (Fruit facial), has passed without an answer. Please choose another time.
+
+Your booking: ${origin}/booking/${other}`,
+  )
+})
+
 test('V-1: a name with symbols stays inside the WhatsApp message', async ({ page }, info) => {
   const id = `wa-symbols-${info.project.name}`
   const name = 'Sneha & Co #1 ?x=y+50%'

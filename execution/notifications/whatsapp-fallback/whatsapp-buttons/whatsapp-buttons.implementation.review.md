@@ -165,3 +165,14 @@ After the implementation: `Tests  18 passed (18)`.
 ## Deviations
 - C-053: the button label follows the AC ("Message on WhatsApp") rather than the prototype ("WhatsApp <number>").
 - Keyboard reach is proved on Chromium only (Playwright WebKit doesn't Tab to links).
+
+## Review fixes (independent review, 2026-12-21: nothing must-fix)
+| Finding | Action |
+|---|---|
+| SHOULD: a suggestion that expires (BKG-011 expires `suggested` too) got "we couldn't answer in time" | Fixed: own message naming the suggested time; unit test `AC-1: a suggestion she never answered expires with its own message` (seen failing first) and e2e `AC-1: the decline reason and an expired suggestion are read from the booking`. C-052 updated. |
+| NIT: decline reason ending in `?` or `)` got an extra `.` | Fixed: a full stop is added only when the reason has no ending of its own; unit test (seen failing first). |
+| NIT: `declineReason` not read through Firestore in any test | Fixed: the e2e above seeds it in Firestore. |
+| NIT: confirmed booking with a pending move doesn't mention the move | Kept: the screen tells the owner to answer the move in Requests first; the message is still true. |
+| NIT: no new-tab cue on `target=_blank` | Kept: advisory, not AA; the label already says WhatsApp opens. Same as CX-009. |
+| NIT: BKG-010 href assertion is loose | Kept: the NTF-007 tests check the full decoded text, parameters and hash. |
+| NIT: status chip shows raw `suggested` / `expired` (BKG-010 code) | Out of scope: follow-up for the owner booking chip labels. |
