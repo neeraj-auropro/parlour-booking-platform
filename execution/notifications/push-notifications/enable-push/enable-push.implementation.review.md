@@ -1,5 +1,5 @@
 # Implementation review: NTF-003 Turn on notifications
-**Status**: In progress
+**Status**: Done
 **Branch**: story/NTF-003-enable-push  ·  **Issue**: #43  ·  **PR**: —
 
 ## Plan
@@ -61,3 +61,13 @@ FCM token, service worker, sending pushes (NTF-004); install button/manifest (CX
 
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12-21.
+
+## Built
+- `src/push/pushBackend.ts`: `PushBackend` (support / permission / request), `supportFor` (iPhone/iPad Safari not
+  installed → `ios-browser`; iPadOS detected by Mac UA + touch), browser implementation (Notification API,
+  `display-mode: standalone` / `navigator.standalone`; any browser error counts as "off").
+- `src/push/pushChoice.ts`: `pushOffer` (offer / ios-install / none), the remembered choice in `parlour:push`.
+  (Named apart from `PushOffer.tsx`: Windows file names ignore case.)
+- `src/push/PushOffer.tsx`: the offer card (Turn on / Not now; on / off result), the iPhone steps card (Got it).
+- `BookingStatus.tsx`: `<PushOffer />` while the booking is Requested.
+- `knowledge/clarification-index.md`: C-061, C-062.
