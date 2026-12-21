@@ -14,7 +14,7 @@ import {
 import { getFirebase } from '../firebase'
 import { bookingDays, daySlots } from './availability'
 import type { Block } from './blocks'
-import { readSettings } from './firebaseSlotStore'
+import { readSettings } from './readSettings'
 import { readHolds } from './holds'
 import type { BookingStore, SavedBooking } from './bookingStore'
 import { writeNotice } from '../notifications/writeNotice'

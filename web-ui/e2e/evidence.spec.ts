@@ -12,6 +12,35 @@ test.skip(!DIR, 'set EVIDENCE_DIR to capture screenshots')
 const STORY = process.env.EVIDENCE_STORY ?? ''
 
 for (const scheme of ['light', 'dark'] as const) {
+  test(`CX-001 home page states (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'CX-001', 'EVIDENCE_STORY=CX-001')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/')
+    await expect(page.getByRole('region', { name: 'Location' })).toBeVisible()
+    await shot('1-home')
+    // Loading: the parlour's details are held back.
+    let release: () => void = () => undefined
+    const held = new Promise<void>((r) => {
+      release = r
+    })
+    await page.route('**/documents/settings/parlour?*', async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.reload()
+    await expect(page.getByRole('status', { name: /Loading/ }).first()).toBeVisible()
+    await shot('2-loading')
+    release()
+    await expect(page.getByRole('region', { name: 'Location' })).toBeVisible()
+    await page.unroute('**/documents/settings/parlour?*')
+    // Error: the read fails (offline).
+    await page.route('**/documents/settings/parlour?*', (route) => route.abort())
+    await page.reload()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await shot('3-error')
+  })
   test(`ACC-003 guest details screens (${scheme})`, async ({ page }, info) => {
     test.skip(STORY !== 'ACC-003', 'EVIDENCE_STORY=ACC-003')
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })

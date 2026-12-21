@@ -66,7 +66,7 @@ function historyStore() {
 }
 
 /** The bell in the header (NTF-001) stays quiet: it never answers. */
-const quietBell: BellStore = { watch: () => () => undefined }
+const quietBell: BellStore = { watch: () => () => undefined, markRead: () => Promise.resolve() }
 
 function setup(store: HistoryStore, uid: string | null = 'guest-1') {
   // The header bell and this page both watch the session; fakeAuth keeps one listener, so fan it out here.
