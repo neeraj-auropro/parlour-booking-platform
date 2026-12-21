@@ -1,5 +1,5 @@
 # Implementation review: CX-010 Booking history
-**Status**: In progress
+**Status**: Done
 **Branch**: story/CX-010-booking-history  ·  **Issue**: #57  ·  **PR**: —
 
 ## Plan
@@ -73,7 +73,7 @@ Approved under standing approval D-007 (the person, 2026-12-04, recorded in memo
 | AC-1 | unit `history.test.ts`: `AC-1: upcoming bookings come first, soonest first; past ones after, most recent first`, `AC-1: the boundary is India time…`, `AC-1: no bookings, two empty lists` | pass |
 | AC-1 | screen `my-bookings.test.tsx`: `AC-1: upcoming bookings are listed first, then past ones` (section order, row order, links, chip, axe clean; a live change moves a row), past only, loading → empty, no session (nothing read), error → retry | pass |
 | AC-1 | rules `tests/rules/booking-history.test.ts`: `AC-1: she can watch her own bookings list, and nobody else's` (live query, every identity; she gets exactly her own) | pass |
-| AC-1 | e2e `e2e/booking-history.spec.ts`: `AC-1: My bookings lists her upcoming bookings first, then past ones` (a real guest session plus seeded upcoming, past and another customer's booking) | see the full-suite run |
+| AC-1 | e2e `e2e/booking-history.spec.ts`: `AC-1: My bookings lists her upcoming bookings first, then past ones` (a real guest session plus seeded upcoming, past and another customer's booking) | 2/2 (Android 360 px, iPhone) |
 
 **Seen failing first**:
 - Unit and screen: the files failed to import the missing modules.
@@ -89,3 +89,44 @@ fake store now refuses a push before the subscription, and the tests wait for it
 - past sorted oldest first (2)
 - UTC instead of India time (2)
 - Past listed before Upcoming (1)
+
+Commands (in `web-ui/`, 2026-12-21, HEAD 82ebe22 after merging dev #119; lock held for the whole suite):
+- `npm run check`, `npm run build`, `test-tools`, `generate` (no diff) and plan lint: all PASS
+- rules: `Test Files 37 passed (37)`, `Tests 115 passed (115)`
+- e2e: `128 passed`, 6 failed (all iPhone, in specs this story does not touch). Each was re-run alone under the lock:
+  - google-sign-in, hide-service, packages: pass alone (load flakes).
+  - owner-sign-in: the known Windows-WebKit "Send failed since rewinding of the data stream failed" failure.
+  - profile: fails about 1 in 5 locally after `page.reload()`. The trace shows the same Windows-WebKit transport
+    error. It passes in CI (Linux).
+  - booking-history: passes on both phones.
+
+## Verified
+| §9 item | Verdict | Evidence |
+|---|---|---|
+| AC-1 proved by a named test | ✅ | Tests and mutations above |
+| Matches the prototype screen | ✅ | `screenshots/CX-010-list-{android,iphone}.png` vs `#my-bookings`: title, UPCOMING / PAST labels, cards with date · time, services, chip. No "Book again" (CX-011) |
+| Loading, empty, error, success | ✅ | Screen tests: skeleton, "No bookings yet" + Book a visit, ErrorState + retry, list |
+| 360 px Android and iPhone | ✅ | e2e on both projects; screenshots |
+| No console errors; no layout shift | ✅ (see note) | Temporary Playwright check: no console errors on Android. On iPhone the only errors are the known Windows-WebKit network message. The skeleton is replaced by the list in the same column |
+| Keyboard, names, focus | ✅ | Same check (Android): Tab reaches each booking card and the tab bar, with a 3px solid outline. Each card's name is its date, services and status. WebKit skips links by default (Safari setting) |
+| Reduced motion; AA contrast light and dark | ✅ | axe-core 4.14.1 `wcag2a`+`wcag2aa` in the real browser: light `[]`, dark `[]` on both phones; `--motion` 0ms; `CX-010-list-dark-*.png` |
+| Rules in the same PR | ✅ | No rule change needed (read only; ACC-007 list rule) |
+| Rules tests for every identity | ✅ | `booking-history.test.ts`: signed out, guest, other guest, customer, other customer, owner |
+| Transactions | ✅ | No writes |
+| Server timestamps | ✅ | No writes; the phone clock only decides which section a row sits in (display) |
+| No personal data in public documents | ✅ | Only her own bookings, behind the rules |
+| READY when started | ✅ | `check-deps --story CX-010` → `🟢 S4 READY CX-010 booking-history` |
+| Branch name, cut from latest dev | ✅ | `story/CX-010-booking-history` from origin/dev; #119 merged in |
+| Plan approved before coding | ✅ | D-007 |
+| Every AC test failed first | ✅ | "Seen failing first" above |
+| check, build, rules pass | ✅ | Commands above |
+| No scope beyond the story | ✅ | Page, its store and logic, route, shared chip colours moved (no behaviour change), parser exported, tests, C-057 |
+| Review complete, Status Done | ✅ | This file |
+| PR template, Closes, CI green | ⏳ | In the PR |
+| `/review-pr` before merging | ⏳ | Independent review on the PR |
+
+## Deviations
+- C-057 (market practice).
+
+## Stubbed
+None.
