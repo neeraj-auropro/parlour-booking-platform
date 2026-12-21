@@ -35,20 +35,29 @@ async function request(page: Page, time: string) {
   made.push(`bookings/${id}`, `notifications/owner/items/${id}_requested`)
 }
 
+// Headless Chromium reports notifications as already blocked and Playwright cannot answer a real permission prompt,
+// so these tests give the page a stand-in Notification API: not asked yet, and "Allow" when asked. Re-installed on
+// every load, so after a reload only her remembered choice can stop the offer.
+const PHONE_THAT_WILL_ALLOW = `(() => {
+  const N = function () {}
+  N.permission = 'default'
+  N.requestPermission = () => { N.permission = 'granted'; return Promise.resolve('granted') }
+  Object.defineProperty(window, 'Notification', { value: N, configurable: true, writable: true })
+})()`
+
 const evidence = (name: string) => `test-results/evidence/NTF-003-${name}-${test.info().project.name}.png`
 
 test('AC-1: right after a request she is offered notifications with a reason; her choice is remembered', async ({
   page,
-  context,
 }) => {
   test.skip(test.info().project.name !== 'android', 'Android Chrome offer (iPhone Safari: AC-2)')
   test.slow()
+  await page.addInitScript(PHONE_THAT_WILL_ALLOW)
   await request(page, '12:30')
   const offer = page.getByRole('region', { name: "Get notified when it's confirmed" })
   await expect(offer).toContainText('Allow notifications so this phone can alert you')
   await page.screenshot({ path: evidence('offer'), fullPage: true })
   // She allows it in the browser's prompt.
-  await context.grantPermissions(['notifications'])
   await offer.getByRole('button', { name: 'Turn on' }).click()
   await expect(
     page.getByRole('status').filter({ hasText: 'Notifications allowed on this phone.' }),
@@ -64,6 +73,7 @@ test('V-1: declining never blocks booking or hides the in-app bell, and she is n
 }) => {
   test.skip(test.info().project.name !== 'android', 'Android Chrome offer')
   test.slow()
+  await page.addInitScript(PHONE_THAT_WILL_ALLOW)
   await request(page, '13:00')
   const offer = page.getByRole('region', { name: "Get notified when it's confirmed" })
   await offer.getByRole('button', { name: 'Not now' }).click()
