@@ -36,6 +36,11 @@ export const routes: RouteObject[] = [
       { index: true, element: <Placeholder title="Home" story="CX-001" /> },
       // Menu (BKG-001): its own lazy chunk, so Firebase never loads on the home page.
       { path: 'menu', lazy: async () => ({ Component: (await import('../booking/MenuPage')).default }) },
+      // CX-005: the photo gallery, its own lazy chunk (photos are files in the repo, D-002).
+      {
+        path: 'gallery',
+        lazy: async () => ({ Component: (await import('../gallery/GalleryPage')).default }),
+      },
       // My bookings (CX-010): its own lazy chunk, like the booking flow.
       {
         path: 'bookings',
