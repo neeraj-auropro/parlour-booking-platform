@@ -74,7 +74,7 @@ test('V-1: declining never blocks booking or hides the in-app bell, and she is n
   test.skip(test.info().project.name !== 'android', 'Android Chrome offer')
   test.slow()
   await page.addInitScript(PHONE_THAT_WILL_ALLOW)
-  await request(page, '13:00')
+  await request(page, '12:00')
   const offer = page.getByRole('region', { name: "Get notified when it's confirmed" })
   await offer.getByRole('button', { name: 'Not now' }).click()
   await expect(offer).toHaveCount(0)
