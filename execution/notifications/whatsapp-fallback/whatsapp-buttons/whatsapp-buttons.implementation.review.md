@@ -1,5 +1,5 @@
 # Implementation review: NTF-007 WhatsApp message buttons
-**Status**: In progress
+**Status**: Done
 **Branch**: story/NTF-007-whatsapp-buttons  ·  **Issue**: #47  ·  **PR**: —
 
 ## Plan
@@ -141,7 +141,27 @@ After the implementation: `Tests  18 passed (18)`.
 - CX-009's `messageLink` (`src/booking/calendar.ts`) now calls the shared `whatsappLink`, so the number rule
   lives in one place; CX-009's tests pass unchanged.
 
-## Where it stands (17:35 IST, 19 Dec 2026)
-Built, tested and pushed. Not yet done: `## Verified` table, PR into `dev`, independent review, CI, merge.
-Screenshots: `screenshots/` (iPhone, requested, light and dark); the other screenshots are written by the e2e
-run to `web-ui/test-results/evidence/`.
+## Verified
+| §9 item | Verdict | Evidence |
+|---|---|---|
+| **AC-1** proved by a named test | ✅ | `ownerMessage.test.ts` "AC-1: the ready message matches each booking status" (every status, suggested time, decline reason); `booking.test.tsx` "AC-1: Message on WhatsApp opens WhatsApp to her number…" (number `919876543210`, exact decoded text, follows a live change to Declined) and "AC-1: a suggested time is in the message"; `e2e/whatsapp-buttons.spec.ts` AC-1 (suggested → confirmed live, Android + iPhone). Failed before; mutations (wrong status text, reason dropped, suggested time lost, screen ignoring status) each caught. |
+| **V-1** symbols encoded | ✅ | `whatsapp.test.ts` V-1 (`&#?+%=/`, newline, Devanagari, Telugu, emoji round-trip; only `text` param; no `+` for spaces); `ownerMessage.test.ts` V-1; `booking.test.tsx` V-1; e2e V-1 through Firestore. `encodeURI` and no encoding mutants both caught. |
+| Matches the prototype screen | ✅ | `#owner-booking`: same card, button inside it below Total, outlined secondary style; label per AC (C-053), number kept on a second line. Screenshots in `screenshots/` (Android + iPhone, light + dark). |
+| Loading, empty, error, success states | ✅ | Loading/error/not found unchanged from BKG-010 (existing tests pass); no usable number → no button ("no usable phone number means no WhatsApp button"); parlour name unreadable → "the parlour" ("without the parlour name it still reads well"); success = link. |
+| 360 px Android and iPhone | ✅ | Playwright `android` (360×780) and `iphone` projects: all NTF-007 e2e pass on both. |
+| No console errors/warnings; no layout shift | ✅ | e2e "…no console errors (light/dark)" asserts none on both projects (except Windows-WebKit's own transport message, see Full local suite); the button renders with the booking (no late insert), the parlour name only changes the link text. |
+| Keyboard; accessible names; focus visible | ✅ | e2e: Tab reaches the link and `:focus-visible` outline shows (Chromium; WebKit leaves links out of Tab like Safari); accessible name = visible text "Message on WhatsApp 98765 43210"; axe clean in `booking.test.tsx`. |
+| Reduced motion; contrast AA light and dark | ✅ | No animation added; e2e runs with `reducedMotion: 'reduce'`; existing tokens only (`text-muted` on `surface`, `ink` on `surface`, already checked AA by FND-003 and axe in the screen test). |
+| Issue was READY | ✅ | `python tools/run.py check-deps --story NTF-007` → `🟢 S4 READY NTF-007 whatsapp-buttons` (2026-12-19). |
+| Branch named and cut from latest dev | ✅ | `story/NTF-007-whatsapp-buttons` from `origin/dev` 770296c; dev merged in since (#117, #119). |
+| Plan written and approved before coding | ✅ | `## Plan` above, approved under D-007, before the first test. |
+| Every AC/V has a test, each failed first | ✅ | `## Proved`: unit/screen 4 failed then 18 passed; e2e 4 failed with `origin/dev` screen. |
+| `npm run check`, build, rules pass | ✅ | `## Proved` → Full local suite (and the re-run before the PR). |
+| No changes outside scope | ✅ | `git diff origin/dev --stat`: every file is in the plan's Files table, plus `calendar.ts` (CX-009's link now calls the shared helper, planned under Approach → Number) and screenshots. No `.only`, `.skip`, `@ts-ignore`, `eslint-disable` or `any` added. |
+| Review complete, Status: Done | ✅ | This file. |
+| PR template, Closes #47, CI green | ⏳ | At PR time. |
+| Reviewed with `/review-pr` | ⏳ | At PR time (independent review subagent). |
+
+## Deviations
+- C-053: the button label follows the AC ("Message on WhatsApp") rather than the prototype ("WhatsApp <number>").
+- Keyboard reach is proved on Chromium only (Playwright WebKit doesn't Tab to links).
