@@ -1,9 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { BASE_CONTROL } from './Button'
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+import { trapTab, useModal } from './modal'
 
 export interface DialogProps {
   open: boolean
@@ -11,14 +9,6 @@ export interface DialogProps {
   onClose: () => void
   children: ReactNode
   variant?: 'dialog' | 'sheet'
-}
-
-/** Where focus goes when the element that opened the dialog has gone (e.g. its row was removed). */
-function fallbackFocus(): HTMLElement {
-  const main = document.querySelector<HTMLElement>('main, [role="main"]')
-  if (!main) return document.body
-  if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
-  return main
 }
 
 /**
@@ -33,26 +23,7 @@ export function Dialog({ open, title, onClose, children, variant = 'dialog' }: D
   // One detached host per dialog; the effect attaches it to <body> only while open.
   const [host] = useState(() => document.createElement('div'))
 
-  useEffect(() => {
-    if (!open) return
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    document.body.appendChild(host)
-    const siblings = [...document.body.children].filter((c) => c !== host && !c.hasAttribute('inert'))
-    siblings.forEach((c) => {
-      c.setAttribute('inert', '')
-    })
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    if (panel.current) (panel.current.querySelector<HTMLElement>(FOCUSABLE) ?? panel.current).focus()
-    return () => {
-      siblings.forEach((c) => {
-        c.removeAttribute('inert')
-      })
-      document.body.style.overflow = overflow
-      host.remove()
-      ;(opener?.isConnected ? opener : fallbackFocus()).focus()
-    }
-  }, [open, host])
+  useModal(open, host, panel)
 
   if (!open) return null
 
@@ -62,18 +33,7 @@ export function Dialog({ open, title, onClose, children, variant = 'dialog' }: D
       onClose()
       return
     }
-    if (e.key !== 'Tab' || !panel.current) return
-    const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)]
-    if (items.length === 0) return
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault()
-      first.focus()
-    }
+    trapTab(e, panel.current)
   }
 
   const sheet = variant === 'sheet'

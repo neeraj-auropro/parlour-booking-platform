@@ -4,3 +4,5 @@ coverage/
 package-lock.json
 test-results/
 playwright-report/
+# CX-005: written by tools/gallery.py
+src/gallery/photos.generated.json
