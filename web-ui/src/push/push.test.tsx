@@ -1,13 +1,22 @@
 // NTF-003: she is offered notifications once, at a sensible moment (right after a request), with a clear reason;
 // iPhone Safari is shown how to add the app first; declining never blocks anything.
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
+import { AuthBackendContext } from '../auth/backend'
+import { BellStoreContext, type BellStore } from '../notifications/bellStore'
+import { fakeAuth } from '../test/fakeAuth'
 import { BookingStoreContext, type BookingStore, type SavedBooking } from '../booking/bookingStore'
 import { axeViolations } from '../test/axe'
-import { PushBackendContext, supportFor, type PushBackend, type PushSupport } from './pushBackend'
+import {
+  PushBackendContext,
+  requestPermission,
+  supportFor,
+  type PushBackend,
+  type PushSupport,
+} from './pushBackend'
 import { pushOffer, PUSH_KEY } from './pushChoice'
 import { PushOffer } from './PushOffer'
 
@@ -80,12 +89,15 @@ describe('the offer', () => {
     const { unmount } = showOffer(backend)
     const card = screen.getByRole('region', { name: "Get notified when it's confirmed" })
     expect(card).toHaveTextContent(
-      "We'll tell you on this phone when the parlour confirms, declines or suggests another time — even when the app is closed.",
+      'Allow notifications so this phone can alert you when the parlour confirms, declines or suggests another time.',
     )
     expect(await axeViolations(card)).toEqual([])
     await userEvent.setup().click(within(card).getByRole('button', { name: 'Turn on' }))
     expect(backend.request).toHaveBeenCalledOnce()
-    expect(screen.getByRole('status')).toHaveTextContent('Notifications are on.')
+    const result = screen.getByRole('status')
+    expect(result).toHaveTextContent('Notifications allowed on this phone. Updates also show in the bell.')
+    // Focus moves to the result, so a screen reader reads it.
+    expect(result).toHaveFocus()
     expect(localStorage.getItem(PUSH_KEY)).toBe('yes')
     // Next time the page opens she is not asked again.
     unmount()
@@ -112,7 +124,7 @@ describe('the offer', () => {
     const card = screen.getByRole('region', { name: 'Get notified on iPhone' })
     const steps = within(card).getAllByRole('listitem')
     expect(steps.map((s) => s.textContent)).toEqual([
-      'Tap Share at the bottom of Safari.',
+      'Tap Share (the square with an arrow) in your browser.',
       'Choose Add to Home Screen.',
       'Open the app from your home screen, then turn on notifications.',
     ])
@@ -163,13 +175,29 @@ function statusPage(booking: SavedBooking, backend: PushBackend) {
     accept: vi.fn(),
     cancel: vi.fn(),
   } as unknown as BookingStore
+  // A guest session and her (empty) bell, so the layout's bell (NTF-001) is really on the page.
+  const auth = fakeAuth()
+  const bells: BellStore = {
+    watch: (_bell, cb) => {
+      cb({ items: [], unread: 0 })
+      return () => undefined
+    },
+    markRead: () => Promise.resolve(),
+  }
   render(
-    <PushBackendContext.Provider value={backend}>
-      <BookingStoreContext.Provider value={store}>
-        <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/booking/b1'] })} />
-      </BookingStoreContext.Provider>
-    </PushBackendContext.Provider>,
+    <AuthBackendContext.Provider value={auth}>
+      <BellStoreContext.Provider value={bells}>
+        <PushBackendContext.Provider value={backend}>
+          <BookingStoreContext.Provider value={store}>
+            <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/booking/b1'] })} />
+          </BookingStoreContext.Provider>
+        </PushBackendContext.Provider>
+      </BellStoreContext.Provider>
+    </AuthBackendContext.Provider>,
   )
+  act(() => {
+    auth.emit({ uid: 'guest-1', email: null, isAnonymous: true })
+  })
 }
 
 describe('on the booking status page', () => {
@@ -193,7 +221,48 @@ describe('on the booking status page', () => {
     expect(localStorage.getItem(PUSH_KEY)).toBe('no')
     expect(screen.getByRole('heading', { name: 'Waiting for the parlour to confirm' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeEnabled()
-    // The layout's bell row (NTF-001) is still there.
-    expect(screen.getByRole('banner')).toBeInTheDocument()
+    // Her bell (NTF-001) is still there, and focus went back to the page heading, not lost.
+    expect(await screen.findByRole('link', { name: /^Notifications/ })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Waiting for the parlour to confirm' })).toHaveFocus()
+  })
+
+  it('V-1: while the browser is still asking (or its prompt is ignored), Not now still works', async () => {
+    const backend: PushBackend = {
+      support: () => 'supported',
+      permission: () => 'default',
+      request: () => new Promise<NotificationPermission>(() => undefined), // never answers
+    }
+    statusPage(BOOKING, backend)
+    expect(await screen.findByRole('heading', { name: 'Waiting for the parlour to confirm' })).toBeVisible()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Turn on' }))
+    expect(screen.getByRole('button', { name: 'Turn on' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(screen.queryByRole('region', { name: "Get notified when it's confirmed" })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeEnabled()
+  })
+})
+
+describe('the browser question (real API shapes)', () => {
+  it('AC-1: promise-style and old callback-style browsers both give their answer; errors count as off', async () => {
+    expect(await requestPermission({ requestPermission: () => Promise.resolve('granted') })).toBe('granted')
+    // Old Safari: answers through the callback and returns nothing.
+    const callbackStyle = {
+      requestPermission: ((cb?: (p: NotificationPermission) => void) => {
+        setTimeout(() => cb?.('granted'), 0)
+        return undefined
+      }) as unknown as typeof Notification.requestPermission,
+    }
+    expect(await requestPermission(callbackStyle)).toBe('granted')
+    expect(await requestPermission({ requestPermission: () => Promise.reject(new Error('x')) })).toBe(
+      'denied',
+    )
+    const throwing = {
+      requestPermission: (() => {
+        throw new Error('x')
+      }) as unknown as typeof Notification.requestPermission,
+    }
+    expect(await requestPermission(throwing)).toBe('denied')
+    expect(await requestPermission(null)).toBe('denied')
   })
 })

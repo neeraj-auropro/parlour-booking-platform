@@ -14,6 +14,7 @@ import { RescheduleDialog } from './RescheduleDialog'
 import { formatMinutes } from './packages'
 import { rupees } from './selection'
 import { PushOffer } from '../push/PushOffer'
+import { PAGE_TITLE_ID } from '../push/pushChoice'
 
 /**
  * Her booking's status page (CX-009): live status chip, heading and timeline, the details, and the actions allowed
@@ -154,7 +155,7 @@ export default function BookingStatus() {
           <span className="sr-only">Status: </span>
           {chip.label}
         </p>
-        <h1 className="font-heading text-heading">
+        <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="font-heading text-heading">
           {b.status === 'requested'
             ? 'Waiting for the parlour to confirm'
             : b.status === 'confirmed'

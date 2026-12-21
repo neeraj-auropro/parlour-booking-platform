@@ -32,6 +32,30 @@ export function supportFor(env: Env): PushSupport {
   return env.hasNotification ? 'supported' : 'unsupported'
 }
 
+type NotificationApi = Pick<typeof Notification, 'requestPermission'>
+
+/**
+ * The browser's question. Older Safari answers through a callback instead of a promise, so both are listened to and
+ * the first answer wins; anything else (missing API, an error, no answer) counts as 'denied' — never a crash.
+ */
+export function requestPermission(api: NotificationApi | null): Promise<NotificationPermission> {
+  if (!api) return Promise.resolve('denied')
+  return new Promise((resolve) => {
+    const answer = (p: unknown) => {
+      resolve(p === 'granted' || p === 'denied' || p === 'default' ? p : 'denied')
+    }
+    try {
+      const r: unknown = api.requestPermission(answer)
+      if (r && typeof (r as Promise<unknown>).then === 'function')
+        (r as Promise<unknown>).then(answer, () => {
+          answer('denied')
+        })
+    } catch {
+      answer('denied')
+    }
+  })
+}
+
 export function browserPushBackend(): PushBackend {
   const hasNotification = typeof window !== 'undefined' && 'Notification' in window
   return {
@@ -47,13 +71,6 @@ export function browserPushBackend(): PushBackend {
         hasNotification,
       }),
     permission: () => (hasNotification ? Notification.permission : 'denied'),
-    request: async () => {
-      if (!hasNotification) return 'denied'
-      try {
-        return await Notification.requestPermission()
-      } catch {
-        return 'denied'
-      }
-    },
+    request: () => requestPermission(hasNotification ? Notification : null),
   }
 }

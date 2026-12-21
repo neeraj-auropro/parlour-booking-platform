@@ -45,12 +45,14 @@ test('AC-1: right after a request she is offered notifications with a reason; he
   test.slow()
   await request(page, '12:30')
   const offer = page.getByRole('region', { name: "Get notified when it's confirmed" })
-  await expect(offer).toContainText('even when the app is closed')
+  await expect(offer).toContainText('Allow notifications so this phone can alert you')
   await page.screenshot({ path: evidence('offer'), fullPage: true })
   // She allows it in the browser's prompt.
   await context.grantPermissions(['notifications'])
   await offer.getByRole('button', { name: 'Turn on' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Notifications are on.' })).toBeVisible()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Notifications allowed on this phone.' }),
+  ).toBeVisible()
   await page.screenshot({ path: evidence('on'), fullPage: true })
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Waiting for the parlour to confirm' })).toBeVisible()

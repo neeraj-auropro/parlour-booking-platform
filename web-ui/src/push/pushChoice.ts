@@ -3,6 +3,8 @@ import type { PushSupport } from './pushBackend'
 /** Her choice on this phone (C-061): asked once. Cleared with the other `parlour:` keys (ACC-002). */
 export const PUSH_KEY = 'parlour:push'
 export type PushChoice = 'yes' | 'no'
+/** Where focus goes when the offer closes: the status page's heading (BookingStatus gives it this id). */
+export const PAGE_TITLE_ID = 'booking-title'
 
 /** NTF-003: what the status page shows — the offer, the iPhone steps, or nothing (already decided or impossible). */
 export function pushOffer(s: {

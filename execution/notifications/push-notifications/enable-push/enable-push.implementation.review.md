@@ -71,3 +71,15 @@ Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12
 - `src/push/PushOffer.tsx`: the offer card (Turn on / Not now; on / off result), the iPhone steps card (Got it).
 - `BookingStatus.tsx`: `<PushOffer />` while the booking is Requested.
 - `knowledge/clarification-index.md`: C-061, C-062.
+
+## Review fixes (independent review: nothing must-fix)
+- Copy no longer promises pushes that need NTF-004: "Allow notifications so this phone can alert you when…";
+  result "Notifications allowed on this phone. Updates also show in the bell." C-061 now tells NTF-004 to register
+  silently where permission is already granted.
+- A browser prompt left open no longer traps her: Not now stays usable while asking; a late answer is ignored (test).
+- Old callback-style Safari and throwing browsers: `requestPermission()` listens to both forms, errors = off (test).
+- Focus: the result message takes focus (read out); closing the card returns focus to the page heading (tests).
+- V-1 unit test now asserts the bell link itself (guest session + bell store), not just the header.
+- iPhone step 1 reads "Tap Share (the square with an arrow) in your browser." (Chrome/Firefox on iPhone too).
+- Not changed: "Not now" is remembered for good on that phone (C-061: asked once); a later "turn on from the bell"
+  would be a new story. The prototype's small ghost button inside the banner became two normal buttons (tap size).
