@@ -36,6 +36,7 @@ function fakeBells() {
       })
     },
     watching: () => [...watchers.keys()],
+    markRead: () => Promise.resolve(),
   }
   return store
 }
