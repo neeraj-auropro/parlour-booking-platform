@@ -7,6 +7,8 @@ import {
   Timestamp,
   where,
   type QueryDocumentSnapshot,
+  doc,
+  updateDoc,
 } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
 import type { BellData, BellItem, BellStore } from './bellStore'
@@ -39,6 +41,10 @@ function read(d: QueryDocumentSnapshot): BellItem[] {
  */
 export function firebaseBellStore(): BellStore {
   return {
+    // NTF-002: only `read`, only to true (the rules allow nothing else).
+    async markRead(bell, id) {
+      await updateDoc(doc(getFirebase().db, 'notifications', bell, 'items', id), { read: true })
+    },
     watch(bell, cb, onError) {
       const { db } = getFirebase()
       const items = collection(db, 'notifications', bell, 'items')
