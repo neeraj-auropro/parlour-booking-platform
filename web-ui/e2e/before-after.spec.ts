@@ -76,6 +76,49 @@ test('AC-1: dragging the handle moves the comparison with the finger, and it wor
   expect(Math.abs(at.handle - (box.x + box.width * 0.1))).toBeLessThanOrEqual(2)
   await page.keyboard.press('End')
   await expect(slider(page)).toHaveAttribute('aria-valuenow', '100')
+  // At the end the grip (and its focus ring) stays inside the photo.
+  const grip = await slider(page).boundingBox()
+  const card = await page.getByTestId('compare-area').first().boundingBox()
+  if (!grip || !card) throw new Error('no grip')
+  expect(grip.x + grip.width).toBeLessThanOrEqual(card.x + card.width - 4)
+})
+
+test('AC-1: a finger scrolling the page over the photo leaves the handle alone; a tap moves it', async ({
+  page,
+  browserName,
+}) => {
+  await page.goto('/gallery')
+  await page
+    .getByRole('group', { name: 'Categories' })
+    .getByRole('button', { name: 'Before / after' })
+    .click()
+  await expect(slider(page)).toHaveAttribute('aria-valuenow', '50')
+  const box = await page.getByTestId('compare-area').first().boundingBox()
+  if (!box) throw new Error('no card')
+
+  if (browserName === 'chromium') {
+    // A real vertical swipe starting on the photo (Android Chrome): the page scrolls, the handle stays.
+    const cdp = await page.context().newCDPSession(page)
+    const x = box.x + box.width * 0.3
+    const startY = Math.min(box.y + box.height * 0.8, 700)
+    const before = await page.evaluate<number>('scrollY')
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] })
+    for (let i = 1; i <= 6; i++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: x + i, y: startY - i * 40 }],
+      })
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(() => page.evaluate<number>('scrollY')).toBeGreaterThan(before)
+    await expect(slider(page)).toHaveAttribute('aria-valuenow', '50')
+  }
+
+  // A tap with a finger (both phones: touch events in Chrome and in iPhone's WebKit) moves the handle there.
+  const now = await page.getByTestId('compare-area').first().boundingBox()
+  if (!now) throw new Error('no card')
+  await page.touchscreen.tap(now.x + now.width * 0.7, now.y + now.height * 0.5)
+  await expect(slider(page)).toHaveAttribute('aria-valuenow', '70')
 })
 
 test('AC-1: the handle is reached with Tab and shows where focus is', async ({ page }) => {

@@ -77,6 +77,55 @@ describe('CX-006 before and after slider', () => {
     expect(value()).toBe(75)
   })
 
+  it('AC-1: a finger scrolling the page past the photo does not move the handle', () => {
+    const { area } = show()
+    press(area, 60, { pointerType: 'touch' })
+    expect(value()).toBe(50)
+    fireEvent.pointerMove(area, { pointerId: 1, clientX: 62, clientY: 140 })
+    fireEvent.pointerMove(area, { pointerId: 1, clientX: 70, clientY: 220 })
+    fireEvent.pointerCancel(area, { pointerId: 1 })
+    expect(value()).toBe(50)
+  })
+
+  it('AC-1: a finger drags once it moves sideways, then follows it exactly; a tap moves the handle there', () => {
+    const { area } = show()
+    press(area, 40, { pointerType: 'touch' })
+    move(area, 46)
+    expect(value()).toBe(50)
+    for (const x of [120, 160, 31]) {
+      move(area, x)
+      expect(value()).toBe(Math.round(x / 2))
+      expect(handleAt()).toBe(`${String(x / 2)}%`)
+    }
+    lift(area, 31)
+    press(area, 170, { pointerType: 'touch' })
+    lift(area, 170)
+    expect(value()).toBe(85)
+  })
+
+  it('AC-1: pressing the grip off-centre does not make the handle jump; it moves with the finger from there', () => {
+    const { area } = show()
+    press(screen.getByTestId('grip'), 108)
+    expect(value()).toBe(50)
+    move(area, 128)
+    expect(value()).toBe(60)
+  })
+
+  it('AC-1: if the browser takes the pointer away, the drag ends', () => {
+    const { area } = show()
+    press(area, 50)
+    fireEvent.lostPointerCapture(area, { pointerId: 1 })
+    move(area, 150)
+    expect(value()).toBe(25)
+  })
+
+  it('AC-1: at the ends the grip stays inside the photo, so it and its focus ring are never cut off', () => {
+    show()
+    expect(screen.getByTestId('grip').style.left).toMatch(
+      /^clamp\(calc\(var\(--tap\) \/ 2 \+ var\(--space-2\)\), 50%,/,
+    )
+  })
+
   it('AC-1: it stops at the edges of the photo', () => {
     const { area } = show()
     press(area, 100)
@@ -137,9 +186,14 @@ describe('CX-006 before and after slider', () => {
     const after = screen.getByRole('img', { name: 'Bridal look, after' })
     expect(screen.getByTestId('compare-area').style.aspectRatio).toBe('3000 / 4000')
     expect(after).toHaveClass('opacity-0')
+    expect(screen.getAllByTestId('compare-area')[0].querySelectorAll('.blur-md')).toHaveLength(2)
     fireEvent.load(after)
+    fireEvent.load(after) // the browser picked another size: still one side
+    expect(after).toHaveClass('opacity-0')
     fireEvent.load(screen.getByRole('img', { name: 'Bridal look, before' }))
     expect(after).toHaveClass('opacity-100')
+    // the blurred previews are gone once both photos are there (nothing to repaint while dragging)
+    expect(screen.getByTestId('compare-area').querySelectorAll('.blur-md')).toHaveLength(0)
     expect(after.getAttribute('srcset')).toContain('/gallery/pair-1-after-360-abc.webp 360w')
   })
 

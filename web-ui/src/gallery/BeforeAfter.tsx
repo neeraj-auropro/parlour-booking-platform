@@ -12,41 +12,95 @@ const KEY_STEP: Record<string, number> = {
   PageDown: -10,
   PageUp: 10,
 }
+/** A finger must move this far sideways (and more sideways than up/down) before it drags the handle. */
+const TOUCH_SLOP = 8
 const clamp = (v: number) => Math.min(100, Math.max(0, v))
+
+type Side = 'before' | 'after'
+interface Press {
+  id: number
+  x: number
+  y: number
+  touch: boolean
+  dragging: boolean
+  /** the card's left edge and width, read once per press (no layout read on every move) */
+  left: number
+  width: number
+  /** where on the grip she pressed, kept so the handle does not jump under her finger */
+  offset: number
+}
 
 /**
  * Before/after comparison (CX-006 AC-1). The "after" photo fills the card; the "before" lies on top, clipped to the
- * left of the handle. Pressing anywhere on the photo brings the handle there and it follows the finger exactly (no
- * transition, so it never lags); vertical moves still scroll the page. The handle is a WAI-ARIA slider: arrows ±5,
+ * left of the handle. A mouse or pen press moves the handle there at once and drags it; a finger drags only once it
+ * moves sideways, so scrolling the page past the card never moves the handle (a plain tap still moves it). While
+ * dragging the handle stays exactly under the finger (no transition). The grip is a WAI-ARIA slider: arrows ±5,
  * Page Up/Down ±10, Home/End.
  */
 export function BeforeAfter({ pair }: { pair: Pair }) {
   const [pos, setPos] = useState(50)
-  const [loaded, setLoaded] = useState(0)
+  const [loaded, setLoaded] = useState<ReadonlySet<Side>>(new Set())
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const area = useRef<HTMLDivElement>(null)
-  const drag = useRef<number | null>(null)
+  const grip = useRef<HTMLDivElement>(null)
+  const press = useRef<Press | null>(null)
 
-  const at = (clientX: number) => {
-    const r = area.current?.getBoundingClientRect()
-    return r && r.width > 0 ? clamp(((clientX - r.left) / r.width) * 100) : 50
-  }
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
-    drag.current = e.pointerId
+  const at = (p: Press, clientX: number) =>
+    p.width > 0 ? clamp(((clientX - p.left) / p.width) * 100 + p.offset) : 50
+  const startDrag = (e: PointerEvent<HTMLDivElement>, p: Press) => {
+    p.dragging = true
     try {
       e.currentTarget.setPointerCapture(e.pointerId)
     } catch {
       // not supported (test DOM)
     }
-    setPos(at(e.clientX))
+  }
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const onGrip = e.target instanceof Node && grip.current?.contains(e.target) === true
+    const p: Press = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      touch: e.pointerType === 'touch',
+      dragging: false,
+      left: r.left,
+      width: r.width,
+      offset: 0,
+    }
+    if (onGrip && r.width > 0) p.offset = pos - ((e.clientX - r.left) / r.width) * 100
+    press.current = p
+    if (!p.touch) {
+      startDrag(e, p)
+      setPos(at(p, e.clientX))
+    }
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag.current === e.pointerId) setPos(at(e.clientX))
+    const p = press.current
+    if (!p || p.id !== e.pointerId) return
+    if (!p.dragging) {
+      const dx = Math.abs(e.clientX - p.x)
+      const dy = Math.abs(e.clientY - p.y)
+      if (dy > TOUCH_SLOP && dy >= dx) {
+        press.current = null // she is scrolling the page
+        return
+      }
+      if (dx <= TOUCH_SLOP) return
+      startDrag(e, p)
+    }
+    setPos(at(p, e.clientX))
   }
-  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag.current === e.pointerId) drag.current = null
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const p = press.current
+    if (!p || p.id !== e.pointerId) return
+    press.current = null
+    if (!p.dragging) setPos(at(p, e.clientX)) // a tap
+  }
+  const onPointerGone = (e: PointerEvent<HTMLDivElement>) => {
+    if (press.current?.id === e.pointerId) press.current = null
   }
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const next =
@@ -57,8 +111,16 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
   }
 
   const value = Math.round(pos)
-  const shown = loaded >= 2 ? 'opacity-100' : 'opacity-0'
-  const picture = (shot: Shot, side: 'before' | 'after') => (
+  const ready = loaded.size === 2
+  const preview = (shot: Shot) =>
+    ready ? null : (
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 scale-110 bg-cover bg-center blur-md"
+        style={{ backgroundImage: `url("${shot.preview}")` }}
+      />
+    )
+  const picture = (shot: Shot, side: Side) => (
     <img
       key={`${side}-${String(attempt)}`}
       src={fallbackSrc(shot, 720)}
@@ -71,12 +133,14 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
       decoding="async"
       draggable={false}
       onLoad={() => {
-        setLoaded((n) => n + 1)
+        setLoaded((s) => new Set(s).add(side))
       }}
       onError={() => {
         setFailed(true)
       }}
-      className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[var(--motion)] ${shown}`}
+      className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[var(--motion)] ${
+        ready ? 'opacity-100' : 'opacity-0'
+      }`}
     />
   )
 
@@ -89,14 +153,11 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
         style={{ aspectRatio: `${String(pair.width)} / ${String(pair.height)}` }}
         onPointerDown={failed ? undefined : onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerGone}
+        onLostPointerCapture={onPointerGone}
       >
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 scale-110 bg-cover bg-center blur-md"
-          style={{ backgroundImage: `url("${pair.after.preview}")` }}
-        />
+        {preview(pair.after)}
         {failed ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-2 p-2 text-center">
             <p className="text-small text-muted">Couldn&apos;t load</p>
@@ -104,7 +165,7 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
               variant="secondary"
               onClick={() => {
                 setFailed(false)
-                setLoaded(0)
+                setLoaded(new Set())
                 setAttempt((a) => a + 1)
               }}
             >
@@ -119,11 +180,7 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
               className="absolute inset-0"
               style={{ clipPath: `inset(0 ${String(100 - pos)}% 0 0)` }}
             >
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 scale-110 bg-cover bg-center blur-md"
-                style={{ backgroundImage: `url("${pair.before.preview}")` }}
-              />
+              {preview(pair.before)}
               {picture(pair.before, 'before')}
             </div>
             <span
@@ -138,26 +195,32 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
             >
               After
             </span>
+            {/* the line marks the exact edge; the grip follows it but stays inside the card (and its focus ring
+                with it), so at the ends it is never cut in half */}
             <div
               data-testid="handle"
-              className="pointer-events-none absolute inset-y-0 w-0"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 bg-surface shadow-card"
               style={{ left: `${String(pos)}%` }}
+            />
+            <div
+              ref={grip}
+              data-testid="grip"
+              role="slider"
+              tabIndex={0}
+              aria-label={`Before and after: ${pair.alt}`}
+              aria-orientation="horizontal"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={value}
+              aria-valuetext={`${String(value)}% before`}
+              onKeyDown={onKeyDown}
+              className="absolute top-1/2 flex size-tap -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-round border border-line bg-surface text-ink shadow-card"
+              style={{
+                left: `clamp(calc(var(--tap) / 2 + var(--space-2)), ${String(pos)}%, calc(100% - var(--tap) / 2 - var(--space-2)))`,
+              }}
             >
-              <div aria-hidden="true" className="absolute inset-y-0 -left-px w-1 bg-surface shadow-card" />
-              <div
-                role="slider"
-                tabIndex={0}
-                aria-label={`Before and after: ${pair.alt}`}
-                aria-orientation="horizontal"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={value}
-                aria-valuetext={`${String(value)}% before`}
-                onKeyDown={onKeyDown}
-                className="pointer-events-auto absolute top-1/2 flex size-tap -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-round border border-line bg-surface text-ink shadow-card"
-              >
-                <span aria-hidden="true">‹ ›</span>
-              </div>
+              <span aria-hidden="true">‹ ›</span>
             </div>
           </>
         )}

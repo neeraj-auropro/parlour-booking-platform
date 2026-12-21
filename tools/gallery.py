@@ -111,9 +111,13 @@ def check(e, kind):
         sys.exit(f"photos.json: {e['id']} needs an alt text and a category")
 
 
-def matched(Image, before, after):
+def matched(Image, before, after, pid):
     """The after photo centre-cropped to the before photo's shape and scaled to its size (CX-006)."""
     from PIL import ImageOps
+    if abs(after.width / after.height - before.width / before.height) > 0.03 * before.width / before.height:
+        print(f"warning: {pid}: before and after have different shapes; the after photo is cropped to match")
+    if after.width < before.width or after.height < before.height:
+        print(f"warning: {pid}: the after photo is smaller than the before photo; it is enlarged to match")
     return ImageOps.fit(after, before.size, Image.LANCZOS, centering=(0.5, 0.5))
 
 
@@ -121,7 +125,9 @@ def build():
     Image, ImageOps = pillow()
     listed = json.loads(LIST.read_text(encoding="utf-8"))
     entries, pair_entries = listed["photos"], listed.get("pairs", [])
-    ids = [e["id"] for e in entries + pair_entries]
+    # pair sides are served as <id>-before / <id>-after: those names must not clash with any other id either
+    ids = [e["id"] for e in entries + pair_entries] + [f"{e['id']}-{side}" for e in pair_entries
+                                                        for side in ("before", "after")]
     if len(set(ids)) != len(ids):
         sys.exit("photos.json: every id must be different")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -134,7 +140,7 @@ def build():
     for e in pair_entries:
         check(e, "pair")
         before = load(Image, ImageOps, e["before"])
-        after = matched(Image, before, load(Image, ImageOps, e["after"]))
+        after = matched(Image, before, load(Image, ImageOps, e["after"]), e["id"])
         pairs.append({"id": e["id"], "alt": e["alt"].strip(), "category": e["category"].strip(),
                       "width": before.width, "height": before.height,
                       "before": serve(Image, before, f"{e['id']}-before", written),
@@ -188,9 +194,11 @@ def samples():
     if not LIST.exists():
         LIST.parent.mkdir(parents=True, exist_ok=True)
         LIST.write_text(json.dumps({"photos": entries, "pairs": pair_entries}, indent=2) + "\n", encoding="utf-8")
-    else:  # keep the list as it is; add the sample pairs only if it has none
+    else:  # keep the list as it is; add the sample pairs only to the sample list, never next to real photos
         listed = json.loads(LIST.read_text(encoding="utf-8"))
-        if not listed.get("pairs"):
+        if any(not e["id"].startswith("sample-") for e in listed["photos"]):
+            print("photos.json lists real photos: placeholder pairs not added")
+        elif not listed.get("pairs"):
             listed["pairs"] = pair_entries
             LIST.write_text(json.dumps(listed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
