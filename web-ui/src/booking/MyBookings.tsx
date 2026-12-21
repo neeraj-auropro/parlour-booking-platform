@@ -15,7 +15,8 @@ export default function MyBookings() {
   const injected = useContext(HistoryStoreContext)
   const store = useMemo(() => injected ?? firebaseHistoryStore(), [injected])
   const [rows, setRows] = useState<{ uid: string; rows: HistoryRow[] } | null>(null)
-  const [failed, setFailed] = useState(false)
+  // An error belongs to the session and attempt that hit it, so it never sticks after a switch of account.
+  const [failure, setFailure] = useState<{ uid: string; attempt: number } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [, setTick] = useState(0)
 
@@ -37,18 +38,18 @@ export default function MyBookings() {
         setRows({ uid, rows: r })
       },
       () => {
-        setFailed(true)
+        setFailure({ uid, attempt })
       },
     )
   }, [store, uid, attempt])
 
   let body
-  if (failed)
+  if (uid && failure?.uid === uid && failure.attempt === attempt)
     body = (
       <ErrorState
         message="Couldn't load your bookings. Check your connection."
         onRetry={() => {
-          setFailed(false)
+          setFailure(null)
           setAttempt((n) => n + 1)
         }}
       />

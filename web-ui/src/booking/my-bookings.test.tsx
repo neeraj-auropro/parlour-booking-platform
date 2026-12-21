@@ -38,12 +38,15 @@ const NOW = new Date('2026-12-12T04:30:00Z')
 /** Her bookings, live; `push` replaces them as the server would. */
 function historyStore() {
   let listener: { cb: (rows: HistoryRow[]) => void; onError: () => void } | undefined
+  const clock = { now: NOW }
   const store: HistoryStore & {
     push: (rows: HistoryRow[]) => void
     fail: () => void
     watched: () => string[]
+    clock: { now: Date }
   } = {
-    now: () => NOW,
+    clock,
+    now: () => clock.now,
     watch: vi.fn((_uid: string, cb: (rows: HistoryRow[]) => void, onError: () => void) => {
       listener = { cb, onError }
       return () => {
@@ -67,13 +70,25 @@ const quietBell: BellStore = { watch: () => () => undefined }
 
 function setup(store: HistoryStore, uid: string | null = 'guest-1') {
   // The header bell and this page both watch the session; fakeAuth keeps one listener, so fan it out here.
-  const user = uid ? { uid, email: null, isAnonymous: true } : null
+  const as = (id: string | null) => (id ? { uid: id, email: null, isAnonymous: true } : null)
+  let user = as(uid)
+  const listeners = new Set<(u: ReturnType<typeof as>) => void>()
   const auth: AuthBackend = {
     ...fakeAuth(),
     watch: (cb) => {
+      listeners.add(cb)
       cb(user)
-      return () => undefined
+      return () => {
+        listeners.delete(cb)
+      }
     },
+  }
+  /** Signs in as someone else on this phone, or signs out (null). */
+  const switchTo = (id: string | null) => {
+    user = as(id)
+    act(() => {
+      for (const cb of listeners) cb(user)
+    })
   }
   const router = createMemoryRouter(routes, { initialEntries: ['/bookings'] })
   render(
@@ -85,7 +100,7 @@ function setup(store: HistoryStore, uid: string | null = 'guest-1') {
       </BellStoreContext.Provider>
     </AuthBackendContext.Provider>,
   )
-  return router
+  return { router, switchTo }
 }
 
 /** Waits until the page has subscribed (`n` times), so a pushed change is not lost. */
@@ -191,5 +206,69 @@ describe('My bookings (CX-010)', () => {
       store.push([row('soon', '2026-12-16', '16:00', 'requested')])
     })
     expect(await screen.findByRole('region', { name: 'Upcoming' })).toBeInTheDocument()
+  })
+  it('AC-1: when someone else signs in on this phone, the first list never shows for her', async () => {
+    const store = historyStore()
+    const { switchTo } = setup(store)
+    await watching(store)
+    act(() => {
+      store.push([row('mine', '2026-12-16', '16:00', 'requested', 'Fruit facial')])
+    })
+    expect(await screen.findByRole('region', { name: 'Upcoming' })).toBeInTheDocument()
+    switchTo('google-2')
+    // Until her own bookings arrive, the first list is gone (never shown under her session).
+    expect(screen.queryByText('Fruit facial')).not.toBeInTheDocument()
+    await watching(store, 2)
+    expect(store.watched()).toEqual(['guest-1', 'google-2'])
+    act(() => {
+      store.push([row('hers', '2026-12-18', '11:00', 'confirmed', 'Hair spa')])
+    })
+    expect(await screen.findByText('Hair spa')).toBeInTheDocument()
+    expect(screen.queryByText('Fruit facial')).not.toBeInTheDocument()
+    // Signing out leaves nobody's bookings on the page.
+    switchTo(null)
+    expect(await screen.findByRole('heading', { name: 'No bookings yet' })).toBeInTheDocument()
+  })
+
+  it("AC-1: an error from the first session's list does not stick after she signs in as someone else", async () => {
+    const store = historyStore()
+    const { switchTo } = setup(store)
+    await watching(store)
+    act(() => {
+      store.fail()
+    })
+    expect(await screen.findByRole('button', { name: /try again/i })).toBeInTheDocument()
+    switchTo('google-2')
+    await watching(store, 2)
+    act(() => {
+      store.push([row('hers', '2026-12-18', '11:00', 'confirmed', 'Hair spa')])
+    })
+    expect(await screen.findByText('Hair spa')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument()
+  })
+
+  it('AC-1: a booking whose time starts while the page is open moves to Past within a minute', async () => {
+    // The page re-checks once a minute; run that check by hand rather than wait for it.
+    const timers = vi.spyOn(globalThis, 'setInterval')
+    try {
+      const store = historyStore()
+      setup(store)
+      await watching(store)
+      act(() => {
+        // Sat 12 Dec, 10:30 in India — half an hour after NOW.
+        store.push([row('soon', '2026-12-12', '10:30', 'confirmed')])
+      })
+      expect(await screen.findByRole('region', { name: 'Upcoming' })).toBeInTheDocument()
+      const everyMinute = timers.mock.calls.find((c) => c[1] === 60_000)?.[0]
+      expect(everyMinute).toBeTypeOf('function')
+      store.clock.now = new Date('2026-12-12T05:01:00Z') // 10:31 in India
+      act(() => {
+        ;(everyMinute as () => void)()
+      })
+      expect(await screen.findByRole('region', { name: 'Past' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Upcoming' })).not.toBeInTheDocument()
+    } finally {
+      timers.mockRestore()
+    }
   })
 })

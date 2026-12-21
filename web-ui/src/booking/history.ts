@@ -21,6 +21,11 @@ export function splitHistory(rows: HistoryRow[], now: Date): { upcoming: History
     else past.push(r)
   }
   upcoming.sort((a, b) => startOf(a.booking) - startOf(b.booking))
-  past.sort((a, b) => startOf(b.booking) - startOf(a.booking))
+  // A booking with no usable date or time sorts last rather than scrambling the order.
+  const latest = (r: HistoryRow) => {
+    const t = startOf(r.booking)
+    return Number.isNaN(t) ? -Infinity : t
+  }
+  past.sort((a, b) => (latest(b) > latest(a) ? 1 : latest(b) < latest(a) ? -1 : 0))
   return { upcoming, past }
 }

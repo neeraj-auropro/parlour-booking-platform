@@ -55,6 +55,26 @@ describe('booking history (CX-010)', () => {
     expect(splitHistory(b, new Date('2026-12-16T10:30:00Z')).past).toHaveLength(1)
   })
 
+  it('AC-1: just after midnight in India is still the evening before in UTC; India time decides', () => {
+    // Thu 17 Dec 01:00 in India is Wed 16 Dec 19:30 UTC; at 20:00 UTC (01:30 in India) it has started.
+    const b = [at('night', '2026-12-17', '01:00', 'confirmed')]
+    expect(splitHistory(b, new Date('2026-12-16T20:00:00Z')).past).toHaveLength(1)
+    expect(splitHistory(b, new Date('2026-12-16T19:00:00Z')).upcoming).toHaveLength(1)
+  })
+
+  it('AC-1: a booking with a missing date or time is listed last in Past, never in Upcoming', () => {
+    const { upcoming, past } = splitHistory(
+      [
+        at('broken', '', '', 'confirmed'),
+        at('old', '2026-11-02', '12:00', 'done'),
+        at('newer', '2026-12-10', '09:00', 'declined'),
+      ],
+      NOW,
+    )
+    expect(upcoming).toEqual([])
+    expect(past.map((r) => r.id)).toEqual(['newer', 'old', 'broken'])
+  })
+
   it('AC-1: no bookings, two empty lists', () => {
     expect(splitHistory([], NOW)).toEqual({ upcoming: [], past: [] })
   })

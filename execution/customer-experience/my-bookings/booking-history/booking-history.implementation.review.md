@@ -130,3 +130,26 @@ Commands (in `web-ui/`, 2026-12-21, HEAD 82ebe22 after merging dev #119; lock he
 
 ## Stubbed
 None.
+
+## Review fixes (independent review: nothing must-fix, 2 should-fix, 3 nits)
+- **Should-fix: an error stuck after a switch of account.** If the first session's list failed and she then
+  signed in as someone else, the page kept saying "Couldn't load". The error is now tied to the session and the
+  attempt (like `useBell`).
+  - Test: `AC-1: an error from the first session's list does not stick after she signs in as someone else`.
+    It failed before the fix (timed out on "Couldn't load").
+- **Should-fix: test gaps.** Both of these tests passed on the first run because the behaviour was already
+  right. Mutations show they guard it:
+  - `AC-1: when someone else signs in on this phone, the first list never shows for her`. Mutation: rows not tied
+    to the session → 1 failed.
+  - `AC-1: a booking whose time starts while the page is open moves to Past within a minute`. Mutation: re-check
+    every 10 minutes → 1 failed.
+- **Should-fix: the India-time test could not catch a local-time parse.** Added
+  `AC-1: just after midnight in India is still the evening before in UTC; India time decides`, where the two
+  calendar days differ.
+- **Nit: a booking with no date or time made the Past order undefined.** It now sorts last.
+  - Test: `AC-1: a booking with a missing date or time is listed last in Past, never in Upcoming` (failed first:
+    `['broken','newer','old']`). Mutation → 1 failed.
+- **Nit: no session.** C-057 now records the empty page with no session and the display-only use of the phone's
+  clock.
+- **Kept:** `h2` section labels instead of the prototype's `<p class="eyebrow">`, which is better for screen
+  readers and looks the same.
