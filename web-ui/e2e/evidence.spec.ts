@@ -529,4 +529,42 @@ for (const scheme of ['light', 'dark'] as const) {
       await fetch(`${DOCS}/slots/${day}`, { method: 'DELETE', headers: ADMIN })
     }
   })
+
+  test(`CX-005 gallery screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'CX-005', 'EVIDENCE_STORY=CX-005')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const tiles = page.getByRole('list', { name: 'Photos' }).getByRole('listitem')
+    // Loading: the files held back, only the blurred previews; the second photo fails.
+    let hold = true
+    await page.route('**/gallery/*.webp', async (route) => {
+      if (route.request().url().includes('sample-02-')) return route.abort()
+      while (hold) await new Promise((r) => setTimeout(r, 50))
+      return route.continue()
+    })
+    await page.goto('/gallery')
+    await expect(tiles.first()).toHaveAttribute('data-state', 'loading')
+    await shot('1-loading')
+    hold = false
+    await expect(tiles.first()).toHaveAttribute('data-state', 'loaded')
+    await expect(tiles.nth(1)).toHaveAttribute('data-state', 'error')
+    await shot('2-grid-with-error')
+    await page.unroute('**/gallery/*.webp')
+    await tiles.nth(1).getByRole('button', { name: 'Try again' }).click()
+    await expect(tiles.nth(1)).toHaveAttribute('data-state', 'loaded')
+    await page.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'Bridal' }).click()
+    await shot('3-bridal')
+    await tiles.first().getByRole('button').click()
+    await expect(page.getByRole('dialog').getByRole('img').first()).toBeVisible()
+    await page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-4-full-screen.png` })
+    // Laptop and tablet (C-013): the same screen wider.
+    for (const [name, width, height] of [
+      ['5-tablet', 768, 1024],
+      ['6-laptop', 1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}-full-screen.png` })
+    }
+  })
 }

@@ -9,6 +9,8 @@
   python tools/run.py sync-issues
   python tools/run.py merge 70          merge PR #70 only if every check is green (D-004, C-007)
   python tools/run.py test-tools        unit tests for tools/ (tools/tests/)
+  python tools/run.py gallery           gallery photos -> compressed WebP sizes (CX-005, needs Pillow)
+  python tools/run.py gallery-samples   placeholder gallery originals (C-008)
 
 Frontend (web-ui/) — copied from auropro-hyd/predictive-maint-platform (D-006):
 
@@ -45,6 +47,8 @@ TASKS = {
     "sync-issues": [["gen-issues.py", "--sync-status"]],
     "merge": [["merge-pr.py"]],
     "test-tools": [["-m", "unittest", "discover", "-s", "tests", "-v"]],
+    "gallery": [["gallery.py", "build"]],
+    "gallery-samples": [["gallery.py", "samples"]],
 }
 NPX = ["npx", "--no-install"]
 # Every file in web-ui/; exclusions live in web-ui/.prettierignore (same as `npm run format:check`).

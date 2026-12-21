@@ -46,6 +46,9 @@
   --spacing-above-tabbar: calc(var(--tap) + var(--space-6) + var(--space-2) + env(safe-area-inset-bottom));
   /* tab bar bottom padding: clears the iPhone home indicator in the installed app */
   --spacing-safe: calc(var(--space-1) + env(safe-area-inset-bottom));
+  /* CX-005 full-screen viewer: clear of the notch and status bar in the installed app and in landscape */
+  --spacing-safe-top: calc(var(--space-2) + env(safe-area-inset-top));
+  --spacing-safe-x: calc(var(--space-2) + max(env(safe-area-inset-left), env(safe-area-inset-right)));
   --spacing-skeleton: calc(var(--tap) + var(--space-4));
   /* home hero illustration (CX-001): two tap heights */
   --spacing-hero-art: calc(var(--tap) * 2);
@@ -90,6 +93,16 @@
   background-size: 200% 100%;
 }
 
+/* CX-005: the full-screen photo viewer is dark in both themes: the darkest token of each, with its pair for text. */
+@utility viewer {
+  background: var(--ink);
+  color: var(--bg);
+  /* a long press while swiping must not open iPhone's save-image menu */
+  & img {
+    -webkit-touch-callout: none;
+  }
+}
+
 @layer base {
   /* Focused rows scroll clear of the sticky selection bar and the tab bar (WCAG 2.4.11). */
   html {
@@ -108,4 +121,15 @@
     outline: 3px solid var(--primary);
     outline-offset: 2px;
   }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .viewer {
+    background: var(--bg);
+    color: var(--ink);
+  }
+}
+:root[data-theme='dark'] .viewer {
+  background: var(--bg);
+  color: var(--ink);
 }
