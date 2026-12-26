@@ -16,12 +16,12 @@ export function rebookSelection(
       { services: i.kind === 'service' ? [i.id] : [], packages: i.kind === 'package' ? [i.id] : [] },
       menu,
     ).items.length > 0
-  const kept = items.filter(bookable)
-  // The menu's own clean-up (a service already inside a kept package counts once, C-034).
+  // The menu's own rule keeps only what she can book today, and counts a service already inside a kept package
+  // once (C-034).
   const { kept: selection } = selectionTotals(
     {
-      services: kept.filter((i) => i.kind === 'service').map((i) => i.id),
-      packages: kept.filter((i) => i.kind === 'package').map((i) => i.id),
+      services: items.filter((i) => i.kind === 'service').map((i) => i.id),
+      packages: items.filter((i) => i.kind === 'package').map((i) => i.id),
     },
     menu,
   )
