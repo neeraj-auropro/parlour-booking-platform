@@ -202,3 +202,8 @@ After the implementation: `Tests  18 passed (18)`.
 - Follow-up seen (CX-001, outside this story): `src/home/homeData.ts` `whatsappHref` / `telHref` repeat the number
   rule without the 91 prefix: a number saved as "90000 00000" would open wa.me/9000000000 (+90, Turkey). It should
   use `whatsappNumber` from `src/booking/whatsapp.ts`.
+
+## Final local suite after merging NTF-003 #121 (2026-12-26, origin/dev c65f1ff; lock held throughout)
+- `npm run check`: **408 passed**; build ok; `generate` clean; `lint-plan` passed; `test-tools` 32 OK; `test:rules` **119 passed**.
+- `test:e2e`: **153 passed**, 87 skipped, 3 failed (iPhone, other specs). Re-run alone under the lock: `hold-slot` and
+  `request-rules` 4/4 pass (load flakes); `owner-sign-in` [iphone] is the known Windows-WebKit transport error.
