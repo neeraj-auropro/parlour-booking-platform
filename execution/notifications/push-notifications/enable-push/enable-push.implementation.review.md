@@ -83,3 +83,40 @@ Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12
 - iPhone step 1 reads "Tap Share (the square with an arrow) in your browser." (Chrome/Firefox on iPhone too).
 - Not changed: "Not now" is remembered for good on that phone (C-061: asked once); a later "turn on from the bell"
   would be a new story. The prototype's small ghost button inside the banner became two normal buttons (tap size).
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | unit `src/push/push.test.tsx` (pure: offered only while undecided; card: reason text, Turn on asks once, result read out with focus, remembered, browser block → off + not asked again; on the status page: offered while Requested, not on a declined booking; callback-style/throwing browsers), e2e `e2e/enable-push.spec.ts` AC-1 (Android 360 px: request → offer with the reason → Turn on → "allowed" → reload → not asked again, with a fresh not-yet-asked Notification API on every load, so only her saved choice stops it) | pass |
+| AC-2 | unit (iPhone/iPad-as-Mac detection, installed app = supported; steps card with the three steps, no Turn on, Got it remembered), e2e AC-2 (iPhone Safari: steps instead of the offer; Got it; reload → gone) | pass |
+| V-1 | unit (Not now → card gone, page heading focused, Cancel enabled, bell link present; Not now works while the browser is still asking), e2e V-1 (Not now → bell and Cancel still there; she books again; not asked again) | pass |
+
+Seen failing first: unit (module missing), e2e 3 failed (offer absent). **Mutations** (unit, each failed a test): choice not
+remembered; iPhone not detected; Not now not remembered; browser's own decision ignored.
+
+Full local suite, 2026-12-26 (after merging CX-001; queue lock held for the whole run): `npm run check` 43 files /
+382 tests; build ✓; worker 24; generate + lint-plan + tool tests OK; rules 38 files / 118 tests; e2e 138 passed incl.
+all enable-push tests. Failures re-run alone under the lock: double-booking 2/2, guest-details 4/4, home-speed 1/1,
+pending-requests 6/6, profile 4/4 passed (**load flakes**); owner-sign-in AC-1 [iphone] failed again — the known
+Windows-WebKit-only failure (NTF-001 review: fails identically without the bell; passes in CI).
+Earlier e2e fixes: headless Chromium reports notifications as already blocked, so the Android tests give the page a
+stand-in Notification API ("not asked yet", allows when asked); V-1 booked 13:00, which overlaps the seeded break.
+
+## Verified
+| Item | Evidence |
+|---|---|
+| AC-1, AC-2, V-1 | tests above; screenshots in `screenshots/` |
+| ui: prototype `#booking-status` banner | same place and message; two full-size buttons instead of the small ghost button (tap size) |
+| ui: states | offer, asking (Turn on busy, Not now usable), allowed, off, iPhone steps, hidden |
+| ui: 360 px / iPhone | e2e both projects |
+| ui: console / layout shift | decided at first render (no pop-in); closing shifts content up only on her action |
+| ui: keyboard / a11y | named regions with headings, buttons, result in a focused `status`, focus back to the heading; axe clean |
+| data | no Firestore data or rules (a device setting in `parlour:push`) |
+| process | READY at start, branch from `origin/dev` aa2c665, plan under D-007, generate clean |
+
+## Deviations
+None. Decisions C-061 (market practice + technical), C-062 (technical).
+
+## Stubbed
+The browser's permission prompt is faked in tests (Playwright can't answer it). FCM registration is not stubbed — it is
+not part of this story (C-061, NTF-004).
