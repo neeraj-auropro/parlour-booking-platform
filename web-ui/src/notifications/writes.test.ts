@@ -37,6 +37,13 @@ function recorder() {
 }
 
 vi.mock('../firebase', () => ({ getFirebase: () => ({ db: {} }) }))
+// NTF-004: the app asks the Worker for the push of each change (recorded, not sent).
+const asked: { bookingId: string; kind: string }[] = []
+vi.mock('./pushClient', () => ({
+  requestPush: (bookingId: string, kind: string) => {
+    asked.push({ bookingId, kind })
+  },
+}))
 vi.mock('firebase/firestore', () => ({
   Timestamp: function Timestamp() {
     return {}
@@ -137,6 +144,7 @@ const told = (bell: string, kind: string, date = D, start = '16:00') => [
 beforeEach(() => {
   docs.clear()
   commits.length = 0
+  asked.length = 0
   const hours = { open: '09:00', close: '21:00' }
   docs.set('settings/parlour', {
     hours: { mon: hours, tue: hours, wed: hours, thu: hours, fri: hours, sat: hours, sun: hours },
@@ -224,6 +232,7 @@ describe("V-1: every booking change tells exactly one person, once, in the chang
     await expireRequests(
       {
         root: 'r',
+        get: () => Promise.resolve(null),
         runQuery: () =>
           Promise.resolve([
             {
@@ -261,6 +270,7 @@ describe("V-1: every booking change tells exactly one person, once, in the chang
     await expireRequests(
       {
         root: 'projects/p/databases/(default)/documents',
+        get: () => Promise.resolve(null),
         runQuery: () =>
           Promise.resolve([
             {
@@ -302,3 +312,48 @@ describe("V-1: every booking change tells exactly one person, once, in the chang
     expect(items[0].updateTransforms).toEqual([{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }])
   })
 })
+
+describe('NTF-004: the app asks the Worker for each pushing change, once, after it is saved', () => {
+  it('AC-1: request, confirm, decline, suggest and cancel each ask once; other changes and refusals never do', async () => {
+    docs.delete('bookings/b1')
+    docs.set(`slots/${D}`, {})
+    await firebaseBookingStore().request(
+      'b1',
+      {
+        customerId: CUSTOMER,
+        date: D,
+        start: '16:00',
+        minutes: 60,
+        items: [],
+        totalPrice: 900,
+        note: '',
+        expiryHours: 4,
+      },
+      () => true,
+    )
+    expect(asked).toEqual([{ bookingId: 'b1', kind: 'requested' }])
+    const each = async (kind: string, run: () => Promise<unknown>, booking = booking0()) => {
+      docs.set('bookings/b1', booking)
+      asked.length = 0
+      await run()
+      expect(asked, kind).toEqual([{ bookingId: 'b1', kind }])
+    }
+    await each('confirmed', () => firebaseRequestStore().confirm(request()))
+    await each('declined', () => firebaseRequestStore().decline(request(), 'Closed'))
+    await each('suggested', () => firebaseRequestStore().suggest(request(), D2, '17:30'))
+    await each('cancelled', () => firebaseBookingStore().cancel('b1'))
+    // Done, no-show and reschedules are bell-only (not in NTF-004's list).
+    docs.set('bookings/b1', booking({ status: 'confirmed' }))
+    asked.length = 0
+    await firebaseOwnerBookingStore().markDone('b1')
+    expect(asked).toEqual([])
+    // A refused decision (already answered) asks nothing.
+    docs.set('bookings/b1', booking({ status: 'confirmed' }))
+    expect(await firebaseRequestStore().decline(request(), 'Closed')).not.toBeNull()
+    expect(asked).toEqual([])
+  })
+})
+
+function booking0() {
+  return booking()
+}

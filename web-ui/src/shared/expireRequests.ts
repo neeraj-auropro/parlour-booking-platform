@@ -11,6 +11,8 @@ export interface Firestore {
   commit: (writes: unknown[]) => Promise<boolean>
   /** "projects/…/databases/(default)/documents": the prefix of every document name. */
   root: string
+  /** NTF-004: one document by path ("bookings/b1"), or null if it doesn't exist. */
+  get: (path: string) => Promise<RestDoc | null>
 }
 
 interface RestValue {
@@ -42,6 +44,14 @@ export function firestoreRest(opts: {
     })
   return {
     root: opts.base.slice(opts.base.indexOf('projects/')),
+    async get(path) {
+      const res = await call(`${opts.base}/${path}`, {
+        headers: { authorization: `Bearer ${await opts.token()}` },
+      })
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`get failed: ${String(res.status)}`)
+      return (await res.json()) as RestDoc
+    },
     async runQuery(structuredQuery) {
       const res = await post(':runQuery', { structuredQuery })
       if (!res.ok) throw new Error(`runQuery failed: ${String(res.status)}`)

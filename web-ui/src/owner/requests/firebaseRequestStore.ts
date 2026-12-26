@@ -22,6 +22,7 @@ import { firebaseMenuStore } from '../../booking/firebaseMenuStore'
 import type { MenuData, SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
 import { writeNotice } from '../../notifications/writeNotice'
+import { requestPush } from '../../notifications/pushClient'
 import { confirmProblem, type DayBooking } from './confirm'
 import { expiresAt, type PendingRequest, type RequestStore } from './requestStore'
 
@@ -113,7 +114,7 @@ export function firebaseRequestStore(): RequestStore {
       const capacity = typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 20 ? raw : 1
       const ref = doc(db, 'bookings', r.id)
       try {
-        return await runTransaction(db, async (tx) => {
+        const problem = await runTransaction(db, async (tx) => {
           const b = await tx.get(ref)
           const status = str(b.get('status'))
           const problem = confirmProblem(r, { now: new Date(), status, blocks, sameDay, capacity })
@@ -123,6 +124,8 @@ export function firebaseRequestStore(): RequestStore {
           }
           return problem
         })
+        if (!problem) requestPush(r.id, 'confirmed') // NTF-004
+        return problem
       } catch (e) {
         // The rules judge expiry by the server's clock: a refusal in the last seconds (or with her phone's clock
         // behind) means it expired, which retrying can't fix (V-1).
@@ -135,7 +138,7 @@ export function firebaseRequestStore(): RequestStore {
     async decline(r, reason) {
       const ref = doc(db, 'bookings', r.id)
       const slotRef = doc(db, 'slots', r.date)
-      return runTransaction(db, async (tx) => {
+      const problem = await runTransaction(db, async (tx) => {
         const [booking, slot] = [await tx.get(ref), await tx.get(slotRef)]
         const status = str(booking.get('status'))
         if (status === 'cancelled') return { kind: 'cancelled' as const }
@@ -147,6 +150,8 @@ export function firebaseRequestStore(): RequestStore {
           tx.update(slotRef, new FieldPath('holds', r.id), deleteField())
         return null
       })
+      if (!problem) requestPush(r.id, 'declined') // NTF-004
+      return problem
     },
     // BKG-013: the booking moves to the asked time; its hold moves with it, in one transaction.
     async approveReschedule(r) {
@@ -247,11 +252,13 @@ export function firebaseRequestStore(): RequestStore {
         return null
       })
       // The rules judge expiry by the server's clock: a refusal means it expired meanwhile.
-      return attempt.catch((e: unknown) => {
+      const problem = await attempt.catch((e: unknown) => {
         if ((e as { code?: unknown }).code === 'permission-denied')
           return { kind: 'expired' as const, at: expiresAt(r, new Date()) }
         throw e
       })
+      if (!problem) requestPush(r.id, 'suggested') // NTF-004
+      return problem
     },
     watch(cb, onError) {
       let raw: Raw[] | undefined

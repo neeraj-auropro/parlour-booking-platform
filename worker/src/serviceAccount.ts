@@ -4,7 +4,7 @@ import { importPKCS8, SignJWT } from 'jose'
 
 /**
  * An OAuth access token for a service account (its JSON key, as stored in the Worker secret), with access to
- * Firestore only. Google's documented JWT-bearer flow.
+ * Firestore and Cloud Messaging only. Google's documented JWT-bearer flow.
  */
 export async function serviceAccountToken(json: string, fetcher: typeof fetch = fetch): Promise<string> {
   let sa: { client_email: string; private_key: string }
@@ -15,7 +15,10 @@ export async function serviceAccountToken(json: string, fetcher: typeof fetch = 
     throw new Error('service account JSON invalid')
   }
   const key = await importPKCS8(sa.private_key, 'RS256')
-  const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/datastore' })
+  // Firestore (BKG-011, NTF-004 reads) and Cloud Messaging (NTF-004 sends) — nothing else.
+  const assertion = await new SignJWT({
+    scope: 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging',
+  })
     .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
     .setIssuer(sa.client_email)
     .setAudience('https://oauth2.googleapis.com/token')
