@@ -11,8 +11,11 @@ export interface ParlourHome {
   phone: string
   hours: WeekHours
   breaks: Break[]
-  /** blocks/* — whole days or times the parlour is closed (SET-008); for the open-now badge (CX-003). */
-  blocks: Block[]
+  /**
+   * blocks/* ending today or later — whole days or times the parlour is closed (SET-008), for the open-now badge
+   * (CX-003); null when they could not be read (the badge is then hidden rather than guessed).
+   */
+  blocks: Block[] | null
 }
 
 /** Reads the parlour's public details once. Tests use an in-memory store. */

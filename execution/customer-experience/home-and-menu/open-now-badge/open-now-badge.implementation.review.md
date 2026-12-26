@@ -89,3 +89,24 @@ Seen failing first: the 4 unit tests (no module), the 4 new screen and data test
 - e2e (whole suite under the emulator lock): 144 passed, 4 failed, all on iPhone, in specs this PR doesn't
   touch: hide-service AC-1, packages AC-1 and V-1, and the investigated Windows-WebKit owner-sign-in issue
   (green on CI). The first three each passed when re-run alone under the lock (load flakes).
+
+## Review fixes (PR #125 independent review: nothing must-fix; 4 should-fix)
+1. **The e2e no longer depends on the time of day.** The page clock is fixed at 12:00 IST on the test's date
+   (`page.clock.setFixedTime`), so 23:58–23:59 and a run across midnight can't change the result.
+2. **A failed blocks read hides only the badge.** `blocks` is `null` when the read fails: the details, Call and
+   WhatsApp still show, and no badge is guessed (it could wrongly say "Open now" on a holiday). Screen and data
+   tests cover this; a mutation that rejects instead fails them.
+3. **Gap edge cases are tested.** Unit cases for a block around the break, one overlapping it, one touching it,
+   one before opening, one past closing, unsorted blocks, and back-to-front hours. The reviewer's suggested
+   `Math.max` guard turned out redundant (gaps are sorted, and those ending before `from` are skipped), so it was
+   simplified to `from = g.end`. The nested case passes both ways.
+4. **Reads don't grow with old blocks.** Instead of listing every block (past ones are never deleted, and each
+   costs a Firestore read on Spark's 50k/day), the home page runs one `:runQuery` for blocks with `to >= today`
+   (parlour date). `index.html` sends the same query early. The speed test answers exactly that POST (and its
+   CORS preflight) and nothing else.
+- Nits done:
+  - "Open now · closes 5:00 PM" when nothing opens again later today (a block running to closing time).
+  - A stable `now`, so the badge's timer isn't restarted on re-renders.
+  - The badge re-reads when the app comes back to the foreground (`visibilitychange`).
+- Mutations (each failed a test): old closing rule; blocks failure rejects; wrong query operator; badge shown
+  with unknown blocks.

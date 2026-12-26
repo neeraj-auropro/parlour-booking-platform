@@ -5,21 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Parlour</title>
     <script>
-      // CX-001 AC-1: on the home page, start reading the parlour's public details (settings/parlour) while the
-      // app downloads, instead of after; CX-003 adds the blocks list for the open-now badge. Production only: development reads the emulator from the app itself.
-      // src/home/homeData.ts builds the same URL and takes this read once.
+      // CX-001 AC-1: on the home page, start reading the parlour's public details while the app downloads, instead
+      // of after: settings/parlour, and (CX-003) the blocks ending today or later, for the open-now badge.
+      // Production only: development reads the emulator from the app itself. src/home/homeData.ts builds the same
+      // requests (blocksQuery) and takes these reads once.
       if ('%DEV%' !== 'true' && location.pathname === '/')
         (function () {
           var base =
-            'https://firestore.googleapis.com/v1/projects/%VITE_FIREBASE_PROJECT_ID%/databases/(default)/documents/'
-          var read = function (path) {
-            return fetch(base + path).catch(function () {
+            'https://firestore.googleapis.com/v1/projects/%VITE_FIREBASE_PROJECT_ID%/databases/(default)/documents'
+          var key = '?key=%VITE_FIREBASE_API_KEY%'
+          var read = function (url, init) {
+            return fetch(url, init).catch(function () {
               return new Response(null, { status: 503 })
             })
           }
+          var today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
           window.parlourHome = {
-            settings: read('settings/parlour?key=%VITE_FIREBASE_API_KEY%'),
-            blocks: read('blocks?key=%VITE_FIREBASE_API_KEY%&pageSize=300'),
+            settings: read(base + '/settings/parlour' + key),
+            blocks: read(base + ':runQuery' + key, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                structuredQuery: {
+                  from: [{ collectionId: 'blocks' }],
+                  where: {
+                    fieldFilter: {
+                      field: { fieldPath: 'to' },
+                      op: 'GREATER_THAN_OR_EQUAL',
+                      value: { stringValue: today },
+                    },
+                  },
+                },
+              }),
+            }),
           }
         })()
     </script>

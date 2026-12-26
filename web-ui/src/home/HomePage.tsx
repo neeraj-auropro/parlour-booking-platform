@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { timeLabel } from '../booking/availability'
+import type { Block } from '../booking/blocks'
 import { DAYS } from '../booking/slots'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
@@ -98,19 +99,24 @@ const BADGE: Record<OpenStatus['kind'], string> = {
 }
 
 /** CX-003: Open now / Opens at / Closed today, re-read every 30 seconds so it flips while the page is open. */
-function OpenBadge({ home, now }: { home: ParlourHome; now: () => Date }) {
-  const read = () => openStatus(now(), home.hours, home.breaks, home.blocks)
+const systemNow = () => new Date()
+
+function OpenBadge({ home, blocks, now }: { home: ParlourHome; blocks: Block[]; now: () => Date }) {
+  const read = () => openStatus(now(), home.hours, home.breaks, blocks)
   const [status, setStatus] = useState(read)
   useEffect(() => {
     const tick = () => {
-      setStatus(openStatus(now(), home.hours, home.breaks, home.blocks))
+      setStatus(openStatus(now(), home.hours, home.breaks, blocks))
     }
     tick()
     const id = setInterval(tick, 30_000)
+    // Background tabs and a resumed home-screen app throttle timers: re-read as soon as she comes back.
+    document.addEventListener('visibilitychange', tick)
     return () => {
       clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
     }
-  }, [home, now])
+  }, [home, blocks, now])
   return (
     <p className={`self-start rounded-round px-3 py-1 text-small font-semibold ${BADGE[status.kind]}`}>
       <span aria-hidden="true">● </span>
@@ -202,7 +208,7 @@ export function HomePage() {
 
       {home !== undefined && (
         <>
-          {home && <OpenBadge home={home} now={store.now ?? (() => new Date())} />}
+          {home?.blocks && <OpenBadge home={home} blocks={home.blocks} now={store.now ?? systemNow} />}
           {(tel || wa) && (
             <div className="flex flex-wrap gap-2">
               {tel && (

@@ -50,13 +50,15 @@ export function openStatus(
     if (g.end <= from) continue
     if (g.start >= close) break
     if (g.start > from) periods.push({ start: from, end: g.start })
-    from = Math.max(from, g.end)
+    from = g.end // gaps are sorted by start and those ending by `from` were skipped, so this only moves forward
   }
   if (from < close) periods.push({ start: from, end: close })
 
   const m = parlourMinutes(now)
   const current = periods.find((p) => p.start <= m && m < p.end)
-  if (current) return { kind: 'open', until: toHHMM(current.end), closing: current.end === close }
+  // "closes" when nothing opens again later today (closing time, or a block that runs to it); "until" otherwise.
+  if (current)
+    return { kind: 'open', until: toHHMM(current.end), closing: current === periods[periods.length - 1] }
   const next = periods.find((p) => p.start > m)
   return next ? { kind: 'opens', at: toHHMM(next.start) } : { kind: 'closed' }
 }

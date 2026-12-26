@@ -66,4 +66,34 @@ describe('open now badge', () => {
     expect(label(at(MON, '11:00'), [], { ...HOURS, mon: null })).toBe('Closed today')
     expect(label(at(MON, '11:00'), [], HOURS, [])).toBe('Open now · closes 8:00 PM')
   })
+
+  it('AC-1: overlapping, nested and edge blocks around the break and the opening hours', () => {
+    // A block around the break: closed from 12:00 to 15:00 (not open again at 14:30).
+    const around = [block({ start: '12:00', end: '15:00' })]
+    expect(label(at(MON, '14:45'), around)).toBe('Opens at 3:00 PM')
+    expect(label(at(MON, '11:00'), around)).toBe('Open now · until 12:00 PM')
+    // A block overlapping the break's start; one touching it (no zero-length open period between them).
+    expect(label(at(MON, '13:15'), [block({ start: '13:00', end: '14:00' })])).toBe('Opens at 2:30 PM')
+    expect(label(at(MON, '12:30'), [block({ start: '12:00', end: '13:30' })])).toBe('Opens at 2:30 PM')
+    // Before opening; past closing; unsorted blocks.
+    expect(label(at(MON, '10:15'), [block({ start: '08:00', end: '11:00' })])).toBe('Opens at 11:00 AM')
+    expect(label(at(MON, '18:00'), [block({ start: '19:00', end: '21:00' })])).toBe(
+      'Open now · closes 7:00 PM',
+    )
+    const unsorted = [
+      block({ id: 'b', start: '17:00', end: '18:00' }),
+      block({ id: 'a', start: '11:00', end: '12:00' }),
+    ]
+    expect(label(at(MON, '11:30'), unsorted)).toBe('Opens at 12:00 PM')
+    // A day whose hours are back to front never reads open.
+    expect(label(at(MON, '11:00'), [], { ...HOURS, mon: { open: '20:00', close: '10:00' } })).toBe(
+      'Closed today',
+    )
+  })
+
+  it('AC-1: when nothing opens again later today it says "closes", not "until"', () => {
+    expect(label(at(MON, '15:00'), [block({ start: '17:00', end: '20:00' })])).toBe(
+      'Open now · closes 5:00 PM',
+    )
+  })
 })

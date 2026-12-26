@@ -1,5 +1,6 @@
 // CX-003 end to end on the emulators: the home page's open-now badge follows the real hours, breaks and blocks.
-// Today's hours are set to 00:00–23:59 with no break, so the outcome never depends on when the test runs.
+// The page's clock is fixed at 12:00 noon (parlour time) on `today`, and today's hours are set to 00:00-23:59 with
+// no break, so the result never depends on when the test runs (not even near midnight).
 import { expect, test } from '@playwright/test'
 import { ADMIN, DOCS } from './support'
 
@@ -58,6 +59,7 @@ test('AC-1: the home page reads Open now, Opens at or Closed today from the hour
   const saved = await savedToday()
   try {
     await setToday(range({ open: '00:00', close: '23:59' }), { arrayValue: {} })
+    await page.clock.setFixedTime(new Date(`${today}T12:00:00+05:30`))
     await page.goto('/')
     await expect(badge(page)).toHaveText('● Open now · closes 11:59 PM')
 

@@ -217,16 +217,18 @@ describe('home data', () => {
     expect(w.parlourHome).toBeUndefined()
   })
 
-  it('AC-1 (CX-003): reads the blocked dates from the public blocks list; a failed read rejects', async () => {
+  it('AC-1 (CX-003): reads only blocks that end today or later (one query); a failed read hides just the badge', async () => {
     const BASE = 'https://s/v1/projects/p/databases/(default)/documents'
-    const get = vi.fn((url: string) =>
+    const QUERY = `${BASE}:runQuery?key=k`
+    // `init` is recorded by the mock and checked below (method and query body).
+    const get = vi.fn((...[url]: [string, RequestInit?]) =>
       Promise.resolve(
-        url.includes('/blocks?')
+        url === QUERY
           ? new Response(
-              JSON.stringify({
-                documents: [
-                  {
-                    name: `${BASE.replace('https://s/v1/', '')}/blocks/b1`,
+              JSON.stringify([
+                {
+                  document: {
+                    name: 'projects/p/databases/(default)/documents/blocks/b1',
                     fields: {
                       from: { stringValue: '2026-12-25' },
                       to: { stringValue: '2026-12-25' },
@@ -235,21 +237,49 @@ describe('home data', () => {
                       reason: { stringValue: 'Christmas' },
                     },
                   },
-                ],
-              }),
+                },
+                { readTime: '2026-12-21T05:30:00Z' }, // a result row without a document
+              ]),
             )
           : new Response(JSON.stringify({ fields: { name: { stringValue: 'Rose' } } })),
       ),
     )
-    const home = await restHomeStore(BASE, 'k', get as unknown as typeof fetch).load()
+    const today = () => '2026-12-21'
+    const home = await restHomeStore(BASE, 'k', get as unknown as typeof fetch, undefined, today).load()
     expect(home?.blocks).toEqual([
       { id: 'b1', from: '2026-12-25', to: '2026-12-25', start: null, end: null, reason: 'Christmas' },
     ])
-    expect(get).toHaveBeenCalledWith(`${BASE}/blocks?key=k&pageSize=300`)
+    const call = get.mock.calls.find(([url]) => url === QUERY)
+    expect(call?.[1]?.method).toBe('POST')
+    expect(JSON.parse(call?.[1]?.body as string)).toEqual({
+      structuredQuery: {
+        from: [{ collectionId: 'blocks' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'to' },
+            op: 'GREATER_THAN_OR_EQUAL',
+            value: { stringValue: '2026-12-21' },
+          },
+        },
+      },
+    })
+    // The blocks read fails but the details load: everything shows except the badge (blocks unknown = null).
     const noBlocks = vi.fn((url: string) =>
-      Promise.resolve(url.includes('/blocks?') ? new Response('{}', { status: 500 }) : new Response('{}')),
+      Promise.resolve(
+        url === QUERY
+          ? new Response('{}', { status: 500 })
+          : new Response(JSON.stringify({ fields: { name: { stringValue: 'Rose' } } })),
+      ),
     )
-    await expect(restHomeStore(BASE, 'k', noBlocks as unknown as typeof fetch).load()).rejects.toThrow()
+    const partial = await restHomeStore(
+      BASE,
+      'k',
+      noBlocks as unknown as typeof fetch,
+      undefined,
+      today,
+    ).load()
+    expect(partial?.name).toBe('Rose')
+    expect(partial?.blocks).toBeNull()
   })
 })
 
@@ -269,6 +299,11 @@ describe('open now badge on the home page', () => {
     setup({ load: () => Promise.resolve({ ...HOME, blocks: [holiday] }), now: () => MON_11 })
     expect(await screen.findByText('Closed today')).toBeInTheDocument()
     expect(await axeViolations(document.body, { page: true })).toEqual([])
+    cleanup()
+    // Blocks unknown (their read failed): no badge rather than a wrong "Open now" on a holiday; the rest shows.
+    setup({ load: () => Promise.resolve({ ...HOME, blocks: null }), now: () => MON_11 })
+    expect(await screen.findByRole('region', { name: 'Hours' })).toBeInTheDocument()
+    expect(screen.queryByText(/Open now|Opens at|Closed today/)).toBeNull()
   })
 
   it('AC-1 (CX-003): the badge follows the clock while the page stays open', async () => {

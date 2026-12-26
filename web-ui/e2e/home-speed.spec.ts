@@ -79,24 +79,41 @@ test.describe('speed', () => {
 
   test('AC-1: usable within 2 seconds on a mid-range phone over 4G', async ({ page }) => {
     const DB = `https://firestore.googleapis.com/v1/projects/${SPEED_PROJECT}/databases/(default)/documents`
-    // Exactly the URLs the app must read (CX-001 settings, CX-003 blocks), each answered from the emulator;
-    // anything else is a 404, so a typo in index.html or homeData.ts fails here.
-    const EXPECTED: Record<string, string> = {
-      [`${DB}/settings/parlour?key=speed-key`]: `${DOCS}/settings/parlour`,
-      [`${DB}/blocks?key=speed-key&pageSize=300`]: `${DOCS}/blocks?pageSize=300`,
+    // Exactly the requests the app must make, each answered from the emulator: GET settings/parlour (CX-001) and
+    // POST :runQuery for today's blocks (CX-003). Anything else is a 404, so a typo in index.html or homeData.ts
+    // fails here. The query's JSON body needs a CORS preflight first: answered after the same 450 ms, so the
+    // blocks read costs two round trips here (conservative; real browsers keep the connection).
+    const EXPECTED: Record<string, { to: string; method: string }> = {
+      [`${DB}/settings/parlour?key=speed-key`]: { to: `${DOCS}/settings/parlour`, method: 'GET' },
+      [`${DB}:runQuery?key=speed-key`]: { to: `${DOCS}:runQuery`, method: 'POST' },
+    }
+    const CORS = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET, POST',
+      'access-control-allow-headers': 'content-type',
     }
     const asked: string[] = []
     await page.route('https://firestore.googleapis.com/**', async (route) => {
-      asked.push(route.request().url())
+      const req = route.request()
       await new Promise((r) => setTimeout(r, 450))
+      if (req.method() === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers: CORS })
+        return
+      }
+      asked.push(`${req.method()} ${req.url()}`)
+      const target = EXPECTED[req.url()] as { to: string; method: string } | undefined
       const res =
-        route.request().url() in EXPECTED
-          ? await fetch(EXPECTED[route.request().url()])
+        target && target.method === req.method()
+          ? await fetch(target.to, {
+              method: target.method,
+              headers: { 'content-type': 'application/json' },
+              body: req.postData() ?? undefined,
+            })
           : new Response('{}', { status: 404 })
       await route.fulfill({
         status: res.status,
         contentType: 'application/json',
-        headers: { 'access-control-allow-origin': '*' },
+        headers: CORS,
         body: await res.text(),
       })
     })
@@ -135,6 +152,10 @@ test.describe('speed', () => {
     expect(ms).toBeLessThanOrEqual(2000)
     await seesTheHomePage(page)
     // Each read once, started by index.html and taken by the page — not a second time.
-    expect(asked.sort()).toEqual(Object.keys(EXPECTED).sort())
+    expect(asked.sort()).toEqual(
+      Object.entries(EXPECTED)
+        .map(([url, t]) => `${t.method} ${url}`)
+        .sort(),
+    )
   })
 })
