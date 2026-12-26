@@ -4,6 +4,8 @@ import type { JWTVerifyGetKey } from 'jose'
 import { bearer, firebaseKeys, verifyFirebaseToken } from './auth'
 import { expireRequests, firestoreRest, type ExpiryResult } from '../../web-ui/src/shared/expireRequests'
 import { serviceAccountToken } from './serviceAccount'
+import { fcmSender } from './fcm'
+import { pushEvent, restPushStore, type PushSender, type PushStore } from '../../web-ui/src/shared/pushEvents'
 
 export interface Env {
   /** Public: the Firebase project whose ID tokens are accepted (wrangler.toml [vars]). */
@@ -14,6 +16,79 @@ export interface Env {
   FIREBASE_SERVICE_ACCOUNT?: string
   /** Development only (.dev.vars): talk to the Firestore emulator instead, as its admin. */
   FIRESTORE_EMULATOR_HOST?: string
+  /** NTF-004 (public): the app's address, the only origin allowed to call /api/* from a browser (C-011, C-066). */
+  ALLOWED_ORIGIN?: string
+  /** NTF-004 (public): where a tapped push opens (the app's address). Defaults to ALLOWED_ORIGIN. */
+  APP_URL?: string
+}
+
+/** What pushing needs: Firestore (as the service account) and FCM. */
+export interface PushDeps {
+  store: PushStore
+  sender: PushSender
+}
+
+/**
+ * NTF-004: runs one event's push and logs anything that went wrong (sends still failing after their retry, or an
+ * error) with the event and counts only: never a phone token, never a secret. Returns the result, or 'error'.
+ */
+async function pushAndLog(
+  deps: PushDeps,
+  now: Date,
+  caller: { uid: string } | 'system',
+  bookingId: string,
+  kind: string,
+): Promise<Awaited<ReturnType<typeof pushEvent>> | 'error'> {
+  try {
+    const r = await pushEvent({ ...deps, now }, caller, bookingId, kind)
+    if (r.status === 'done' && r.failed > 0)
+      console.error(
+        `push ${kind} ${bookingId}: ${String(r.sent)} sent, ${String(r.failed)} failed after retry`,
+      )
+    return r
+  } catch (e) {
+    console.error(`push ${kind} ${bookingId}: error ${e instanceof Error ? e.message : 'unknown'}`)
+    return 'error'
+  }
+}
+
+/**
+ * NTF-004: the store and sender, or 'not configured' until the service account is set (C-044, C-066). With the
+ * emulator (development) the store is the emulator's and "sending" is only logged: there is no FCM emulator.
+ */
+export function pushDeps(env: Env, fetcher: typeof fetch = fetch): PushDeps | 'not configured' {
+  const path = `/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  if (env.FIRESTORE_EMULATOR_HOST)
+    return {
+      store: restPushStore(
+        firestoreRest({
+          base: `http://${env.FIRESTORE_EMULATOR_HOST}${path}`,
+          token: () => Promise.resolve('owner'),
+          fetch: fetcher,
+        }),
+      ),
+      sender: {
+        send: (_phone, m) => {
+          console.log(`push (development, not sent): ${m.title} | ${m.body}`)
+          return Promise.resolve('sent' as const)
+        },
+      },
+    }
+  const sa = env.FIREBASE_SERVICE_ACCOUNT
+  if (!sa) return 'not configured'
+  let token: Promise<string> | undefined
+  const getToken = () => (token ??= serviceAccountToken(sa, fetcher))
+  return {
+    store: restPushStore(
+      firestoreRest({ base: `https://firestore.googleapis.com${path}`, token: getToken, fetch: fetcher }),
+    ),
+    sender: fcmSender({
+      projectId: env.FIREBASE_PROJECT_ID,
+      appUrl: env.APP_URL ?? env.ALLOWED_ORIGIN ?? '',
+      token: getToken,
+      fetch: fetcher,
+    }),
+  }
 }
 
 /**
@@ -23,7 +98,16 @@ export interface Env {
 export async function runExpiry(
   env: Env,
   fetcher: typeof fetch = fetch,
+  push: PushDeps | 'not configured' = pushDeps(env, fetcher),
 ): Promise<ExpiryResult | 'not configured'> {
+  const result = await expireOnly(env, fetcher)
+  // NTF-004 AC-1: each expired request pushes its customer (its bell item was written in the same commit).
+  if (result !== 'not configured' && push !== 'not configured')
+    for (const id of result.expired) await pushAndLog(push, new Date(), 'system', id, 'expired')
+  return result
+}
+
+async function expireOnly(env: Env, fetcher: typeof fetch): Promise<ExpiryResult | 'not configured'> {
   const path = `/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const sa = env.FIREBASE_SERVICE_ACCOUNT
   if (env.FIRESTORE_EMULATOR_HOST)
@@ -47,25 +131,78 @@ export async function runExpiry(
   )
 }
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...extra } })
 
-export function createWorker(deps: { keys: JWTVerifyGetKey }) {
+/** C-011, C-066: only the app's own address may call /api/* from a browser. */
+function cors(request: Request, env: Env): Record<string, string> {
+  const origin = request.headers.get('origin')
+  return origin && env.ALLOWED_ORIGIN && origin === env.ALLOWED_ORIGIN
+    ? { 'access-control-allow-origin': origin, vary: 'Origin' }
+    : { vary: 'Origin' }
+}
+
+export function createWorker(deps: {
+  keys: JWTVerifyGetKey
+  push?: (env: Env) => PushDeps | 'not configured'
+  now?: () => Date
+}) {
   return {
     async fetch(request: Request, env: Env): Promise<Response> {
       const { pathname } = new URL(request.url)
 
       if (pathname === '/health') return json(200, { ok: true, version: env.VERSION ?? 'dev' })
 
+      // Browser preflight for the app's calls: answered before sign-in checks (it carries no token by design).
+      if (pathname.startsWith('/api/') && request.method === 'OPTIONS') {
+        const allow = cors(request, env)
+        if (!allow['access-control-allow-origin']) return new Response(null, { status: 403, headers: allow })
+        return new Response(null, {
+          status: 204,
+          headers: {
+            ...allow,
+            'access-control-allow-methods': 'POST, GET',
+            'access-control-allow-headers': 'authorization, content-type',
+            'access-control-max-age': '86400',
+          },
+        })
+      }
+
       if (pathname.startsWith('/api/')) {
+        const allow = cors(request, env)
         const token = bearer(request.headers.get('authorization'))
         const result = token
           ? await verifyFirebaseToken(token, deps.keys, env.FIREBASE_PROJECT_ID)
           : 'invalid'
-        if (result === 'unavailable') return json(503, { error: 'unavailable' })
-        if (result === 'invalid') return json(401, { error: 'unauthorized' })
-        if (pathname === '/api/whoami' && request.method === 'GET') return json(200, { uid: result.uid })
-        return json(404, { error: 'not found' })
+        if (result === 'unavailable') return json(503, { error: 'unavailable' }, allow)
+        if (result === 'invalid') return json(401, { error: 'unauthorized' }, allow)
+        if (pathname === '/api/whoami' && request.method === 'GET')
+          return json(200, { uid: result.uid }, allow)
+        // NTF-004: her app (or the owner's) asks for the push of a change it has just made.
+        if (pathname === '/api/push' && request.method === 'POST') {
+          let body: { bookingId?: unknown; kind?: unknown }
+          try {
+            body = (await request.json()) as typeof body
+          } catch {
+            return json(400, { error: 'bad request' }, allow)
+          }
+          if (typeof body.bookingId !== 'string' || typeof body.kind !== 'string')
+            return json(400, { error: 'bad request' }, allow)
+          const push = (deps.push ?? pushDeps)(env)
+          if (push === 'not configured') return json(503, { error: 'not configured' }, allow)
+          const r = await pushAndLog(
+            push,
+            deps.now?.() ?? new Date(),
+            { uid: result.uid },
+            body.bookingId,
+            body.kind,
+          )
+          if (r === 'error') return json(503, { error: 'unavailable' }, allow)
+          return r.status === 'refused'
+            ? json(403, { error: 'forbidden' }, allow)
+            : json(200, { sent: r.sent, failed: r.failed }, allow)
+        }
+        return json(404, { error: 'not found' }, allow)
       }
 
       return json(404, { error: 'not found' })
