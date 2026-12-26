@@ -116,7 +116,7 @@ function cors(request: Request, env: Env): Record<string, string> {
   const origin = request.headers.get('origin')
   return origin && env.ALLOWED_ORIGIN && origin === env.ALLOWED_ORIGIN
     ? { 'access-control-allow-origin': origin, vary: 'Origin' }
-    : {}
+    : { vary: 'Origin' }
 }
 
 export function createWorker(deps: {
@@ -133,7 +133,7 @@ export function createWorker(deps: {
       // Browser preflight for the app's calls: answered before sign-in checks (it carries no token by design).
       if (pathname.startsWith('/api/') && request.method === 'OPTIONS') {
         const allow = cors(request, env)
-        if (!allow['access-control-allow-origin']) return new Response(null, { status: 403 })
+        if (!allow['access-control-allow-origin']) return new Response(null, { status: 403, headers: allow })
         return new Response(null, {
           status: 204,
           headers: {

@@ -46,6 +46,7 @@ function fakePush(sent: { token: string; m: PushMessage }[]): PushDeps {
       isOwner: (uid) => Promise.resolve(uid === 'owner-uid'),
       notice: () => Promise.resolve({ at: new Date(NOW.getTime() - 1000) }),
       tokens: (bell) => Promise.resolve(bell === 'cust-1' ? ['her-phone'] : ['owner-phone']),
+      claimOnce: () => Promise.resolve(true),
     },
     sender: {
       send: (token, m) => {

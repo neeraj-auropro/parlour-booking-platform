@@ -29,6 +29,8 @@ export interface PushStore {
   notice: (bell: string, itemId: string) => Promise<{ at: Date } | null>
   /** The phones that bell's person turned notifications on for. */
   tokens: (bell: string) => Promise<string[]>
+  /** Records that this event was pushed; false if it already was (V-1: each event pushes once, however often asked). */
+  claimOnce: (key: string) => Promise<boolean>
 }
 
 export interface PushMessage {
@@ -94,6 +96,10 @@ export async function pushEvent(
   const notice = await deps.store.notice(bell, noticeId(bookingId, kind))
   if (!notice || deps.now.getTime() - notice.at.getTime() > FRESH_MS)
     return { status: 'refused', reason: 'stale' }
+  // Once per event: keyed on the bell item and its time, so a later change of the same kind (a new item time) pushes
+  // again, but repeating the call for the same change sends nothing.
+  const key = `${bell}_${noticeId(bookingId, kind)}_${String(notice.at.getTime())}`
+  if (!(await deps.store.claimOnce(key))) return { status: 'refused', reason: 'duplicate' }
   const message = pushMessage(bookingId, kind, b)
   let sent = 0
   let failed = 0
@@ -146,6 +152,12 @@ export function restPushStore(fs: Firestore): PushStore {
       const d = await fs.get(`notifications/${bell}/items/${itemId}`)
       const at = Date.parse(((d?.fields ?? {}) as RestFields).at?.timestampValue ?? '')
       return d && Number.isFinite(at) ? { at: new Date(at) } : null
+    },
+    async claimOnce(key) {
+      // Created only if it doesn't exist yet: Firestore refuses the second (precondition failed, so false).
+      return fs.commit([
+        { update: { name: `${fs.root}/pushSent/${key}`, fields: {} }, currentDocument: { exists: false } },
+      ])
     },
     async tokens(bell) {
       const d = await fs.get(`pushTokens/${bell}`)

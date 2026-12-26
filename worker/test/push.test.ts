@@ -26,6 +26,7 @@ function world(
   over: { booking?: StoredBooking | null; noticeAge?: number | null; tokens?: Record<string, string[]> } = {},
 ) {
   const booking = over.booking === undefined ? BOOKING : over.booking
+  const claimed = new Set<string>()
   const store: PushStore = {
     booking: (id) => Promise.resolve(id === 'b1' ? booking : null),
     isOwner: (uid) => Promise.resolve(uid === 'owner-uid'),
@@ -35,6 +36,7 @@ function world(
           ? null
           : { at: new Date(NOW.getTime() - (over.noticeAge ?? 5_000)) },
       ),
+    claimOnce: (key) => Promise.resolve(claimed.has(key) ? false : (claimed.add(key), true)),
     tokens: (bell) =>
       Promise.resolve((over.tokens ?? { owner: ['owner-phone'], 'cust-1': ['her-phone'] })[bell] ?? []),
   }
@@ -150,6 +152,21 @@ describe('NTF-004 pushes for booking events', () => {
       sent: 0,
       failed: 0,
     })
+  })
+
+  it('V-1: asking again for the same change sends nothing (each event pushes once)', async () => {
+    const { store, sent } = world()
+    const deps = { store, sender: sender(sent), now: NOW }
+    expect((await pushEvent(deps, { uid: 'cust-1' }, 'b1', 'requested')).status).toBe('done')
+    expect(await pushEvent(deps, { uid: 'cust-1' }, 'b1', 'requested')).toEqual({
+      status: 'refused',
+      reason: 'duplicate',
+    })
+    expect(await pushEvent(deps, { uid: 'cust-1' }, 'b1', 'requested')).toEqual({
+      status: 'refused',
+      reason: 'duplicate',
+    })
+    expect(sent).toHaveLength(1)
   })
 
   it('AC-2: a failed delivery is retried once, then given up; a phone FCM says is gone is not retried', async () => {

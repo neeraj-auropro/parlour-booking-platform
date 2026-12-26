@@ -14,6 +14,8 @@ export function requestPush(bookingId: string, kind: string): void {
         method: 'POST',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
         body: JSON.stringify({ bookingId, kind }),
+        // Survives her closing the tab right after booking or cancelling.
+        keepalive: true,
       })
     } catch {
       // The bell already has it; a push is an extra.

@@ -79,7 +79,23 @@ describe('NTF-004 on the emulator', () => {
     ])
   })
 
+  it('V-1: asking again for the same change sends nothing (Firestore keeps it to once)', async () => {
+    const { sent, sender } = recorder()
+    const r = await pushEvent(
+      { store: store(), sender, now: new Date() },
+      { uid: UID.customer },
+      'b1',
+      'confirmed',
+    )
+    expect(r).toEqual({ status: 'refused', reason: 'duplicate' })
+    expect(sent).toEqual([])
+  })
+
   it('AC-2: a failed delivery is retried once, and the in-app notification still stands', async () => {
+    // A fresh change of the same kind (its bell item rewritten with a new time) may push again.
+    await h.seed((db) =>
+      db.doc(`notifications/${UID.customer}/items/b1_confirmed`).update({ at: new Date(Date.now() - 1000) }),
+    )
     const { sent, sender } = recorder(['failed', 'failed'])
     const r = await pushEvent(
       { store: store(), sender, now: new Date() },
@@ -125,5 +141,7 @@ describe('NTF-004 on the emulator', () => {
     } as const
     await h.expect((db) => db.doc(`pushTokens/${UID.customer}`).get(), NOBODY)
     await h.expect((db) => db.doc(`pushTokens/${UID.customer}`).set({ tokens: { x: true } }), NOBODY)
+    // Nor can anyone pre-create the once-only records to block pushes.
+    await h.expect((db) => db.doc('pushSent/x').set({}), NOBODY)
   })
 })

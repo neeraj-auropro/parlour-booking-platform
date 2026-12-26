@@ -24,6 +24,7 @@ describe('NTF-004 pushClient', () => {
       method: 'POST',
       headers: { authorization: 'Bearer id-token', 'content-type': 'application/json' },
       body: JSON.stringify({ bookingId: 'b1', kind: 'confirmed' }),
+      keepalive: true,
     })
   })
 

@@ -68,3 +68,13 @@ Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12
   called after request, confirm, decline, suggest, cancel succeed (never on a refusal).
 - Config: `.env.example` `VITE_WORKER_URL=` (empty), `wrangler.toml` comment for `ALLOWED_ORIGIN`/`APP_URL` (no values).
 - `pushTokens/*` stays closed to the app (default-deny), proved by the rules test.
+
+## Review fixes (independent review: nothing must-fix)
+- Fixed (should-fix, V-1): repeating `POST /api/push` for the same change within the 10 minutes could flood the other
+  person's phone. Each event now pushes **once**: before sending, the Worker creates `pushSent/{bell}_{item}_{itemTime}`
+  only if it doesn't exist (Firestore precondition); a repeat is refused. A later change of the same kind (new item
+  time) still pushes. Tests: unit `V-1: asking again for the same change sends nothing`, emulator (same, through real
+  Firestore), rules (`pushSent/*` closed to the app). Mutation "no once-only record" caught.
+- Fixed (nits): the app's request uses `keepalive` (survives closing the tab); every `/api` answer carries
+  `Vary: Origin`; C-066 notes that gone tokens should be removed in the phone-registration story.
+- Not changed: cancelling a suggested booking pushes its original day and time — the same as its bell item (NTF-001).
