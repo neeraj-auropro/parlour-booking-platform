@@ -147,3 +147,9 @@ None.
 - **Nits taken:** axe on the sent and error states; a forged REST write on someone else's visit (403).
 - **Kept:** the `!store` check (TypeScript narrowing); counter shows the untrimmed length (the sent text is trimmed);
   a signed-out visit shows "once it's done" (sign-in prompt can come later).
+
+## Suite fix (after merging dev #121 NTF-003, #122 NTF-007)
+- The full suite's iPhone run showed "Couldn't load your visit" in `V-1` once: the one-off server read
+  (`getDocFromServer`) failed at a momentary connection drop (the Windows-WebKit transport error), as it would on
+  a shaky phone network. The store now reads with a listener that waits for the server's answer and rides out a
+  reconnect, giving up after 15 s (then the error state with Try again).
