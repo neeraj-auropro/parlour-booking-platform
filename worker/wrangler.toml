@@ -7,6 +7,8 @@ compatibility_date = "2026-11-25"
 
 [vars]
 FIREBASE_PROJECT_ID = "demo-parlour"
+# NTF-004 (C-066): set at deploy time to the app's address (public, not secrets):
+# ALLOWED_ORIGIN = "https://<project>.web.app"   APP_URL = "https://<project>.web.app"
 
 # BKG-011: expire unanswered booking requests every 5 minutes (free plan allows cron triggers).
 [triggers]
