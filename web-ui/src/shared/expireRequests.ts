@@ -7,10 +7,12 @@
 export interface Firestore {
   /** Documents of a structured query (each with name, fields, updateTime). */
   runQuery: (structuredQuery: unknown) => Promise<RestDoc[]>
-  /** One atomic commit: true if applied, false if a precondition failed (it changed meanwhile); throws otherwise. */
+  /** One atomic commit: true if applied, false if a precondition failed (changed meanwhile, or already exists); throws otherwise. */
   commit: (writes: unknown[]) => Promise<boolean>
   /** "projects/…/databases/(default)/documents": the prefix of every document name. */
   root: string
+  /** NTF-004: one document by path ("bookings/b1"), or null if it doesn't exist. */
+  get: (path: string) => Promise<RestDoc | null>
 }
 
 interface RestValue {
@@ -42,6 +44,14 @@ export function firestoreRest(opts: {
     })
   return {
     root: opts.base.slice(opts.base.indexOf('projects/')),
+    async get(path) {
+      const res = await call(`${opts.base}/${path}`, {
+        headers: { authorization: `Bearer ${await opts.token()}` },
+      })
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`get failed: ${String(res.status)}`)
+      return (await res.json()) as RestDoc
+    },
     async runQuery(structuredQuery) {
       const res = await post(':runQuery', { structuredQuery })
       if (!res.ok) throw new Error(`runQuery failed: ${String(res.status)}`)
@@ -53,6 +63,8 @@ export function firestoreRest(opts: {
       if (res.ok) return true
       const text = await res.text()
       if (res.status === 400 && text.includes('FAILED_PRECONDITION')) return false
+      // NTF-004: a "must not exist yet" precondition that fails is reported as 409 ALREADY_EXISTS.
+      if (res.status === 409 && text.includes('ALREADY_EXISTS')) return false
       throw new Error(`commit failed: ${String(res.status)}`)
     },
   }
