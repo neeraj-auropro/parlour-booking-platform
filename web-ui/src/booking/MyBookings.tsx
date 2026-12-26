@@ -13,7 +13,14 @@ import { CHIP_TONE, statusChip } from './statusSteps'
 export default function MyBookings() {
   const uid = useSessionUid()
   const injected = useContext(HistoryStoreContext)
-  const store = useMemo(() => injected ?? firebaseHistoryStore(), [injected])
+  // Firebase may fail to start (no configuration, blocked storage): the page then shows its error state.
+  const store = useMemo(() => {
+    try {
+      return injected ?? firebaseHistoryStore()
+    } catch {
+      return null
+    }
+  }, [injected])
   const [rows, setRows] = useState<{ uid: string; rows: HistoryRow[] } | null>(null)
   // An error belongs to the session and attempt that hit it, so it never sticks after a switch of account.
   const [failure, setFailure] = useState<{ uid: string; attempt: number } | null>(null)
@@ -32,15 +39,25 @@ export default function MyBookings() {
 
   useEffect(() => {
     if (!uid) return
-    return store.watch(
-      uid,
-      (r) => {
-        setRows({ uid, rows: r })
-      },
-      () => {
-        setFailure({ uid, attempt })
-      },
-    )
+    const failed = () => {
+      setFailure({ uid, attempt })
+    }
+    if (!store) {
+      queueMicrotask(failed)
+      return
+    }
+    try {
+      return store.watch(
+        uid,
+        (r) => {
+          setRows({ uid, rows: r })
+        },
+        failed,
+      )
+    } catch {
+      queueMicrotask(failed)
+      return undefined
+    }
   }, [store, uid, attempt])
 
   let body
@@ -56,7 +73,7 @@ export default function MyBookings() {
     )
   else if (uid === undefined || (uid && rows?.uid !== uid)) body = <Skeleton label="Loading your bookings" />
   else {
-    const { upcoming, past } = splitHistory(uid && rows ? rows.rows : [], store.now())
+    const { upcoming, past } = splitHistory(uid && rows ? rows.rows : [], store?.now() ?? new Date())
     body =
       upcoming.length + past.length === 0 ? (
         <EmptyState

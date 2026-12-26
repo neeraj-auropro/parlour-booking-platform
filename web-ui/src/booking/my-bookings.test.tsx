@@ -271,4 +271,13 @@ describe('My bookings (CX-010)', () => {
       timers.mockRestore()
     }
   })
+  it('AC-1: if the bookings cannot be read at all (no Firebase), she sees the error state, not a broken page', async () => {
+    const store = historyStore()
+    store.watch = vi.fn(() => {
+      throw new Error('auth/invalid-api-key')
+    })
+    setup(store)
+    expect(await screen.findByText("Couldn't load your bookings. Check your connection.")).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+  })
 })

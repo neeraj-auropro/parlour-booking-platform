@@ -1,6 +1,6 @@
 # Implementation review: CX-010 Booking history
 **Status**: Done
-**Branch**: story/CX-010-booking-history  ·  **Issue**: #57  ·  **PR**: —
+**Branch**: story/CX-010-booking-history  ·  **Issue**: #57  ·  **PR**: #120
 
 ## Plan
 
@@ -153,3 +153,16 @@ None.
   clock.
 - **Kept:** `h2` section labels instead of the prototype's `<p class="eyebrow">`, which is better for screen
   readers and looks the same.
+
+## CI fix (PR #120, App checks red on 2026-12-21)
+- **Cause:** `shell.test.tsx` "customer layout has the prototype tab bar…" timed out in CI. It opened
+  `/bookings`, expecting the old placeholder. CI has no Firebase configuration, so creating the real store
+  threw `auth/invalid-api-key` during render and the route errored. Locally `.env` hid this; I reproduced it by
+  moving `.env` aside.
+- **Fix:** if the bookings store cannot start, or its listener throws, My bookings now shows its error state
+  instead of crashing the route.
+  - Test: `AC-1: if the bookings cannot be read at all (no Firebase), she sees the error state, not a broken page`.
+    It failed first with the same route crash.
+  - The shell test passes without `.env`; only its comment changed.
+- **Solo re-run (2026-12-26):** request-booking on iPhone, 3 times alone under the lock: `12 passed` (a load flake
+  on the 21st).

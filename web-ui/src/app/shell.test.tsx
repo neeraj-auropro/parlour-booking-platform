@@ -115,7 +115,7 @@ describe('app shell', () => {
   })
 
   it('customer layout has the prototype tab bar with the current tab marked', async () => {
-    // A placeholder screen, so no data loads (the menu has its own tests, BKG-001).
+    // My bookings (CX-010): with no Firebase in unit tests it shows its error state; this checks the tab bar.
     renderAt('/bookings')
     const nav = await screen.findByRole('navigation', { name: 'Main' })
     for (const name of ['Home', 'Services', 'Bookings', 'Me'])
