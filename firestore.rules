@@ -587,6 +587,33 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // CX-012: one review per visit, keyed by the booking, written once by that booking's customer after it is
+    // marked Done, waiting for the owner's approval (C-065). No name or phone: approved reviews become public.
+    // She may read it (or see that there is none yet) for her own booking; the owner reads all. No update or
+    // delete: CX-007 opens the owner's approval, CX-008 the public read of approved reviews.
+    match /reviews/{bookingId} {
+      allow get: if signedIn() && (isOwner() || ownBooking(bookingId));
+      allow create: if signedIn() && ownDoneBooking(bookingId) && validReview(bookingId, request.resource.data);
+      allow update, delete: if false;
+    }
+    function ownBooking(id) {
+      let path = /databases/$(database)/documents/bookings/$(id);
+      return exists(path) && get(path).data.customerId == request.auth.uid;
+    }
+    function ownDoneBooking(id) {
+      let path = /databases/$(database)/documents/bookings/$(id);
+      return exists(path) && get(path).data.customerId == request.auth.uid && get(path).data.status == 'done';
+    }
+    function validReview(id, r) {
+      return r.keys().hasOnly(['bookingId', 'customerId', 'rating', 'comment', 'approved', 'createdAt'])
+        && r.keys().hasAll(['bookingId', 'customerId', 'rating', 'comment', 'approved', 'createdAt'])
+        && r.bookingId == id && r.customerId == request.auth.uid
+        && r.rating is int && r.rating >= 1 && r.rating <= 5
+        && r.comment is string && r.comment.size() <= 500
+        && r.approved == false
+        && r.createdAt == request.time;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
