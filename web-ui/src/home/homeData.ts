@@ -1,5 +1,6 @@
 // CX-001: the home page's data, without the Firebase SDK. settings/parlour is public (ACC-006), so one plain
 // Firestore REST read is enough — phones on 4G don't download Firebase just to see the home page (AC-1).
+import type { Block } from '../booking/blocks'
 import { readSettings } from '../booking/readSettings'
 import { firebaseSettings } from '../firebase/config'
 import type { HomeStore, ParlourHome } from './homeStore'
@@ -39,6 +40,7 @@ export function readHome(fields: Record<string, unknown>): ParlourHome {
     phone: text(fields.whatsapp),
     hours,
     breaks,
+    blocks: [],
   }
 }
 
@@ -63,27 +65,55 @@ export function mapsHref(name: string, area: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${area}`)}`
 }
 
+/** A blocks/{id} document from the REST list (SET-008 shape); anything unreadable becomes an empty string. */
+function readBlock(doc: { name?: unknown; fields?: Record<string, unknown> }): Block {
+  const f = fromRest(doc.fields ?? {})
+  const opt = (v: unknown) => (typeof v === 'string' ? v : null)
+  return {
+    id: typeof doc.name === 'string' ? (doc.name.split('/').pop() ?? '') : '',
+    from: text(f.from),
+    to: text(f.to),
+    start: opt(f.start),
+    end: opt(f.end),
+    reason: text(f.reason),
+  }
+}
+
+/** Reads index.html started while the app downloaded (AC-1): settings/parlour and the blocks list. */
+export interface EarlyRead {
+  settings: Promise<Response>
+  blocks: Promise<Response>
+}
+
 /**
- * Reads `${base}/settings/parlour`. 404 = not set up yet (null); anything else not OK rejects. `early` hands over
- * a read already started (index.html starts one while the app downloads, AC-1); it is used once, later loads
- * (Try again) fetch afresh.
+ * Reads `${base}/settings/parlour` and the public `blocks` list (CX-003). A missing settings document means "not
+ * set up yet" (null); anything else not OK rejects. `early` hands over reads already started (index.html, AC-1);
+ * they are used once, later loads (Try again) fetch afresh.
  */
 export function restHomeStore(
   base: string,
   apiKey: string,
   get: typeof fetch = fetch,
-  early?: () => Promise<Response> | undefined,
+  early?: () => EarlyRead | undefined,
 ): HomeStore {
   let first = early
+  const key = encodeURIComponent(apiKey)
   return {
     async load() {
       const started = first?.()
       first = undefined
-      const res = await (started ?? get(`${base}/settings/parlour?key=${encodeURIComponent(apiKey)}`))
+      const [res, blocksRes] = await Promise.all([
+        started?.settings ?? get(`${base}/settings/parlour?key=${key}`),
+        started?.blocks ?? get(`${base}/blocks?key=${key}&pageSize=300`),
+      ])
       if (res.status === 404) return null
       if (!res.ok) throw new Error(`settings/parlour: HTTP ${String(res.status)}`)
+      if (!blocksRes.ok) throw new Error(`blocks: HTTP ${String(blocksRes.status)}`)
       const body = (await res.json()) as { fields?: Record<string, unknown> }
-      return readHome(fromRest(body.fields ?? {}))
+      const list = (await blocksRes.json()) as {
+        documents?: { name?: unknown; fields?: Record<string, unknown> }[]
+      }
+      return { ...readHome(fromRest(body.fields ?? {})), blocks: (list.documents ?? []).map(readBlock) }
     },
   }
 }
@@ -92,11 +122,11 @@ export function restHomeStore(
 const EARLY_READ_MS = 10_000
 
 /**
- * The read index.html started for the home page (production only), if any — taken at most once, and only while
+ * The reads index.html started for the home page (production only), if any — taken at most once, and only while
  * the page is fresh (`msSinceLoad` = `performance.now()`), so a visit to home minutes later reads afresh.
  */
-export function takeEarlyRead(msSinceLoad = performance.now()): Promise<Response> | undefined {
-  const w = window as { parlourHome?: Promise<Response> }
+export function takeEarlyRead(msSinceLoad = performance.now()): EarlyRead | undefined {
+  const w = window as { parlourHome?: EarlyRead }
   const p = w.parlourHome
   delete w.parlourHome
   return msSinceLoad <= EARLY_READ_MS ? p : undefined

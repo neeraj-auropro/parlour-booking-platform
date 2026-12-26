@@ -78,15 +78,20 @@ test.describe('speed', () => {
   })
 
   test('AC-1: usable within 2 seconds on a mid-range phone over 4G', async ({ page }) => {
-    // Exactly the URL the app must read; anything else is a 404 (a typo in index.html or homeData.ts fails here).
-    const EXPECTED = `https://firestore.googleapis.com/v1/projects/${SPEED_PROJECT}/databases/(default)/documents/settings/parlour?key=speed-key`
+    const DB = `https://firestore.googleapis.com/v1/projects/${SPEED_PROJECT}/databases/(default)/documents`
+    // Exactly the URLs the app must read (CX-001 settings, CX-003 blocks), each answered from the emulator;
+    // anything else is a 404, so a typo in index.html or homeData.ts fails here.
+    const EXPECTED: Record<string, string> = {
+      [`${DB}/settings/parlour?key=speed-key`]: `${DOCS}/settings/parlour`,
+      [`${DB}/blocks?key=speed-key&pageSize=300`]: `${DOCS}/blocks?pageSize=300`,
+    }
     const asked: string[] = []
     await page.route('https://firestore.googleapis.com/**', async (route) => {
       asked.push(route.request().url())
       await new Promise((r) => setTimeout(r, 450))
       const res =
-        route.request().url() === EXPECTED
-          ? await fetch(`${DOCS}/settings/parlour`)
+        route.request().url() in EXPECTED
+          ? await fetch(EXPECTED[route.request().url()])
           : new Response('{}', { status: 404 })
       await route.fulfill({
         status: res.status,
@@ -117,6 +122,7 @@ test.describe('speed', () => {
           links.some((a) => (a.getAttribute('href') ?? '').startsWith('tel:')) &&
           document.body.textContent.includes('10:00 AM – 8:00 PM') &&
           document.body.textContent.includes('Sample Area, Hyderabad') &&
+          /Open now|Opens at|Closed today/.test(document.body.textContent) &&
           document.querySelector('svg[role="img"]') !== null
         return ready ? performance.now() : false
       })()`,
@@ -128,7 +134,7 @@ test.describe('speed', () => {
     console.log(`CX-001 home usable after ${String(Math.round(ms))} ms (4G, CPU x4)`)
     expect(ms).toBeLessThanOrEqual(2000)
     await seesTheHomePage(page)
-    // One read, started by index.html and taken by the page — not a second one.
-    expect(asked).toEqual([EXPECTED])
+    // Each read once, started by index.html and taken by the page — not a second time.
+    expect(asked.sort()).toEqual(Object.keys(EXPECTED).sort())
   })
 })

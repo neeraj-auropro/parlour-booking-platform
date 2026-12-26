@@ -12,6 +12,13 @@ test.skip(!DIR, 'set EVIDENCE_DIR to capture screenshots')
 const STORY = process.env.EVIDENCE_STORY ?? ''
 
 for (const scheme of ['light', 'dark'] as const) {
+  test(`CX-003 open-now badge (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'CX-003', 'EVIDENCE_STORY=CX-003')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    await page.goto('/')
+    await expect(page.getByText(/^● ?(Open now|Opens at|Closed today)/)).toBeVisible()
+    await page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-1-home.png` })
+  })
   test(`CX-001 home page states (${scheme})`, async ({ page }, info) => {
     test.skip(STORY !== 'CX-001', 'EVIDENCE_STORY=CX-001')
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })

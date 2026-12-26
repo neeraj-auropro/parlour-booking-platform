@@ -6,14 +6,22 @@
     <title>Parlour</title>
     <script>
       // CX-001 AC-1: on the home page, start reading the parlour's public details (settings/parlour) while the
-      // app downloads, instead of after. Production only: development reads the emulator from the app itself.
+      // app downloads, instead of after; CX-003 adds the blocks list for the open-now badge. Production only: development reads the emulator from the app itself.
       // src/home/homeData.ts builds the same URL and takes this read once.
       if ('%DEV%' !== 'true' && location.pathname === '/')
-        window.parlourHome = fetch(
-          'https://firestore.googleapis.com/v1/projects/%VITE_FIREBASE_PROJECT_ID%/databases/(default)/documents/settings/parlour?key=%VITE_FIREBASE_API_KEY%',
-        ).catch(function () {
-          return new Response(null, { status: 503 })
-        })
+        (function () {
+          var base =
+            'https://firestore.googleapis.com/v1/projects/%VITE_FIREBASE_PROJECT_ID%/databases/(default)/documents/'
+          var read = function (path) {
+            return fetch(base + path).catch(function () {
+              return new Response(null, { status: 503 })
+            })
+          }
+          window.parlourHome = {
+            settings: read('settings/parlour?key=%VITE_FIREBASE_API_KEY%'),
+            blocks: read('blocks?key=%VITE_FIREBASE_API_KEY%&pageSize=300'),
+          }
+        })()
     </script>
   </head>
   <body>

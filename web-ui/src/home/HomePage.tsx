@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
 import { defaultHomeStore, mapsHref, telHref, whatsappHref } from './homeData'
 import { HomeStoreContext, type ParlourHome } from './homeStore'
+import { openStatus, statusLabel, type OpenStatus } from './openNow'
 
 /** Shown before the owner has set the parlour up (C-008 placeholder name). */
 const FALLBACK_NAME = 'Parlour'
@@ -90,10 +91,38 @@ function Hours({ home }: { home: ParlourHome }) {
   )
 }
 
+const BADGE: Record<OpenStatus['kind'], string> = {
+  open: 'bg-success-soft text-success',
+  opens: 'bg-warning-soft text-warning',
+  closed: 'bg-danger-soft text-danger',
+}
+
+/** CX-003: Open now / Opens at / Closed today, re-read every 30 seconds so it flips while the page is open. */
+function OpenBadge({ home, now }: { home: ParlourHome; now: () => Date }) {
+  const read = () => openStatus(now(), home.hours, home.breaks, home.blocks)
+  const [status, setStatus] = useState(read)
+  useEffect(() => {
+    const tick = () => {
+      setStatus(openStatus(now(), home.hours, home.breaks, home.blocks))
+    }
+    tick()
+    const id = setInterval(tick, 30_000)
+    return () => {
+      clearInterval(id)
+    }
+  }, [home, now])
+  return (
+    <p className={`self-start rounded-round px-3 py-1 text-small font-semibold ${BADGE[status.kind]}`}>
+      <span aria-hidden="true">● </span>
+      {statusLabel(status)}
+    </p>
+  )
+}
+
 /**
  * Prototype `#home` (CX-001): who the parlour is, Book now, timings, location and how to reach her. The hero
  * and Book now draw at once; the parlour's details come from one small read and show skeletons meanwhile (V-1).
- * Open-now, offers, popular services, reviews and install are CX-003, CX-004, CX-002, CX-008 and CX-013.
+ * The open-now badge is CX-003; offers, popular services, reviews and install are CX-004, CX-002, CX-008, CX-013.
  */
 export function HomePage() {
   const injected = useContext(HomeStoreContext)
@@ -173,6 +202,7 @@ export function HomePage() {
 
       {home !== undefined && (
         <>
+          {home && <OpenBadge home={home} now={store.now ?? (() => new Date())} />}
           {(tel || wa) && (
             <div className="flex flex-wrap gap-2">
               {tel && (

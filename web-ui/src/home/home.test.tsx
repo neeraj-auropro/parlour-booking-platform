@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -22,7 +22,10 @@ const HOME: ParlourHome = {
     sun: { open: '09:00', close: '14:00' },
   },
   breaks: [{ start: '13:30', end: '14:30' }],
+  blocks: [],
 }
+// Monday 21 Dec 2026, 11:00 in the parlour (+05:30).
+const MON_11 = new Date('2026-12-21T11:00:00+05:30')
 
 function deferred() {
   let resolve!: (v: ParlourHome | null) => void
@@ -190,21 +193,97 @@ describe('home data', () => {
   it('AC-1: uses the read index.html started while the app downloaded, once; Try again fetches afresh', async () => {
     const body = (name: string) => new Response(JSON.stringify({ fields: { name: { stringValue: name } } }))
     const get = vi.fn(() => Promise.resolve(body('Fresh')))
-    const store = restHomeStore('https://s', 'k', get, () => Promise.resolve(body('Early')))
+    const store = restHomeStore('https://s', 'k', get, () => ({
+      settings: Promise.resolve(body('Early')),
+      blocks: Promise.resolve(new Response('{}')),
+    }))
     expect((await store.load())?.name).toBe('Early')
     expect(get).not.toHaveBeenCalled()
     expect((await store.load())?.name).toBe('Fresh')
-    expect(get).toHaveBeenCalledTimes(1)
+    expect(get).toHaveBeenCalledTimes(2) // settings and blocks, afresh
   })
 
   it('AC-1: an early read is used only on a fresh page load, never one left over from minutes ago', () => {
-    const w = window as unknown as { parlourHome?: Promise<Response> }
-    const read = Promise.resolve(new Response('{}'))
+    const w = window as unknown as { parlourHome?: unknown }
+    const read = {
+      settings: Promise.resolve(new Response('{}')),
+      blocks: Promise.resolve(new Response('{}')),
+    }
     w.parlourHome = read
     expect(takeEarlyRead(9_000)).toBe(read)
     expect(w.parlourHome).toBeUndefined()
     w.parlourHome = read
     expect(takeEarlyRead(60_000)).toBeUndefined()
     expect(w.parlourHome).toBeUndefined()
+  })
+
+  it('AC-1 (CX-003): reads the blocked dates from the public blocks list; a failed read rejects', async () => {
+    const BASE = 'https://s/v1/projects/p/databases/(default)/documents'
+    const get = vi.fn((url: string) =>
+      Promise.resolve(
+        url.includes('/blocks?')
+          ? new Response(
+              JSON.stringify({
+                documents: [
+                  {
+                    name: `${BASE.replace('https://s/v1/', '')}/blocks/b1`,
+                    fields: {
+                      from: { stringValue: '2026-12-25' },
+                      to: { stringValue: '2026-12-25' },
+                      start: { nullValue: null },
+                      end: { nullValue: null },
+                      reason: { stringValue: 'Christmas' },
+                    },
+                  },
+                ],
+              }),
+            )
+          : new Response(JSON.stringify({ fields: { name: { stringValue: 'Rose' } } })),
+      ),
+    )
+    const home = await restHomeStore(BASE, 'k', get as unknown as typeof fetch).load()
+    expect(home?.blocks).toEqual([
+      { id: 'b1', from: '2026-12-25', to: '2026-12-25', start: null, end: null, reason: 'Christmas' },
+    ])
+    expect(get).toHaveBeenCalledWith(`${BASE}/blocks?key=k&pageSize=300`)
+    const noBlocks = vi.fn((url: string) =>
+      Promise.resolve(url.includes('/blocks?') ? new Response('{}', { status: 500 }) : new Response('{}')),
+    )
+    await expect(restHomeStore(BASE, 'k', noBlocks as unknown as typeof fetch).load()).rejects.toThrow()
+  })
+})
+
+describe('open now badge on the home page', () => {
+  it('AC-1 (CX-003): the home page reads Open now, Opens at or Closed today', async () => {
+    setup({ load: () => Promise.resolve(HOME), now: () => MON_11 })
+    expect(await screen.findByText('Open now · until 1:30 PM')).toBeInTheDocument()
+    cleanup()
+    const holiday = {
+      id: 'x',
+      from: '2026-12-21',
+      to: '2026-12-21',
+      start: null,
+      end: null,
+      reason: 'Pongal',
+    }
+    setup({ load: () => Promise.resolve({ ...HOME, blocks: [holiday] }), now: () => MON_11 })
+    expect(await screen.findByText('Closed today')).toBeInTheDocument()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+  })
+
+  it('AC-1 (CX-003): the badge follows the clock while the page stays open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let now = new Date('2026-12-21T13:29:00+05:30')
+      setup({ load: () => Promise.resolve(HOME), now: () => now })
+      expect(await screen.findByText('Open now · until 1:30 PM')).toBeInTheDocument()
+      now = new Date('2026-12-21T13:31:00+05:30')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000)
+      })
+      expect(screen.getByText('Opens at 2:30 PM')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

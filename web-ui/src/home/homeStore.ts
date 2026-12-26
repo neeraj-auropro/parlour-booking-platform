@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { Block } from '../booking/blocks'
 import type { Break, WeekHours } from '../booking/slots'
 
 /** What the home page shows from settings/parlour (CX-001). Placeholders until the owner's details arrive (C-008). */
@@ -10,12 +11,16 @@ export interface ParlourHome {
   phone: string
   hours: WeekHours
   breaks: Break[]
+  /** blocks/* — whole days or times the parlour is closed (SET-008); for the open-now badge (CX-003). */
+  blocks: Block[]
 }
 
 /** Reads the parlour's public details once. Tests use an in-memory store. */
 export interface HomeStore {
   /** The details, or null when the parlour has not been set up yet; rejects when they cannot be read. */
   load: () => Promise<ParlourHome | null>
+  /** The current instant (tests set it); the phone's clock otherwise — display only (C-064). */
+  now?: () => Date
 }
 
 export const HomeStoreContext = createContext<HomeStore | null>(null)
