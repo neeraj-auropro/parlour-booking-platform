@@ -1,11 +1,13 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { timeLabel } from '../booking/availability'
+import type { Block } from '../booking/blocks'
 import { DAYS } from '../booking/slots'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
 import { defaultHomeStore, mapsHref, telHref, whatsappHref } from './homeData'
 import { HomeStoreContext, type ParlourHome } from './homeStore'
+import { openStatus, statusLabel, type OpenStatus } from './openNow'
 
 /** Shown before the owner has set the parlour up (C-008 placeholder name). */
 const FALLBACK_NAME = 'Parlour'
@@ -90,10 +92,43 @@ function Hours({ home }: { home: ParlourHome }) {
   )
 }
 
+const BADGE: Record<OpenStatus['kind'], string> = {
+  open: 'bg-success-soft text-success',
+  opens: 'bg-warning-soft text-warning',
+  closed: 'bg-danger-soft text-danger',
+}
+
+/** CX-003: Open now / Opens at / Closed today, re-read every 30 seconds so it flips while the page is open. */
+const systemNow = () => new Date()
+
+function OpenBadge({ home, blocks, now }: { home: ParlourHome; blocks: Block[]; now: () => Date }) {
+  const read = () => openStatus(now(), home.hours, home.breaks, blocks)
+  const [status, setStatus] = useState(read)
+  useEffect(() => {
+    const tick = () => {
+      setStatus(openStatus(now(), home.hours, home.breaks, blocks))
+    }
+    tick()
+    const id = setInterval(tick, 30_000)
+    // Background tabs and a resumed home-screen app throttle timers: re-read as soon as she comes back.
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [home, blocks, now])
+  return (
+    <p className={`self-start rounded-round px-3 py-1 text-small font-semibold ${BADGE[status.kind]}`}>
+      <span aria-hidden="true">● </span>
+      {statusLabel(status)}
+    </p>
+  )
+}
+
 /**
  * Prototype `#home` (CX-001): who the parlour is, Book now, timings, location and how to reach her. The hero
  * and Book now draw at once; the parlour's details come from one small read and show skeletons meanwhile (V-1).
- * Open-now, offers, popular services, reviews and install are CX-003, CX-004, CX-002, CX-008 and CX-013.
+ * The open-now badge is CX-003; offers, popular services, reviews and install are CX-004, CX-002, CX-008, CX-013.
  */
 export function HomePage() {
   const injected = useContext(HomeStoreContext)
@@ -173,6 +208,7 @@ export function HomePage() {
 
       {home !== undefined && (
         <>
+          {home?.blocks && <OpenBadge home={home} blocks={home.blocks} now={store.now ?? systemNow} />}
           {(tel || wa) && (
             <div className="flex flex-wrap gap-2">
               {tel && (
