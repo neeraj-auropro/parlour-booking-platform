@@ -78,3 +78,7 @@ Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12
 - Fixed (nits): the app's request uses `keepalive` (survives closing the tab); every `/api` answer carries
   `Vary: Origin`; C-066 notes that gone tokens should be removed in the phone-registration story.
 - Not changed: cancelling a suggested booking pushes its original day and time — the same as its bell item (NTF-001).
+- Found by the emulator test (full suite 21:56): Firestore answers a failed "must not exist" precondition with
+  **409 ALREADY_EXISTS**, not 400 FAILED_PRECONDITION, so a repeated call threw instead of being refused.
+  `firestoreRest().commit` now treats it as "precondition failed" (false). The expiry job's `updateTime` precondition
+  is unchanged (still 400).
