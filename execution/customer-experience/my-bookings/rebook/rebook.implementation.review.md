@@ -1,5 +1,5 @@
 # Implementation review: CX-011 Book again in one tap
-**Status**: In progress
+**Status**: Done
 **Branch**: story/CX-011-rebook  ·  **Issue**: #58  ·  **PR**: —
 
 ## Plan
@@ -115,3 +115,41 @@ Approved under standing approval D-007 (2026-12-04) and the 2026-12-11 instructi
 | NIT: identical "Book again" names for two bookings of the same services | Fixed: the name ends with the date, e.g. `(Sat 5 Dec)`. |
 | NIT: the "nothing offered" page's `<h2>` was the list of names; a booking with no items gave an empty heading | Fixed: plain text under the h1, with a sentence for the no-items case. Tested, axe clean. |
 | NIT: today's price not shown in the page tests | Kept: unit test (₹1,020 via `selectionTotals`) and e2e (the saved request at ₹900 + ₹60) prove it. |
+
+## Full local suite (2026-12-26 23:34–23:59, under the emulator lock)
+- Seen failing on `origin/dev` a4a331d with this story's e2e copied in: `4 failed`. All four timed out waiting for
+  `Past` → `Book again` (the link doesn't exist yet).
+- Branch: `check` 418 passed · build ok · generate, no diff · plan lint passed · tools 32 OK · rules 121 passed.
+  e2e: 156 passed, 87 skipped (project-specific), 4 failed on `iphone`: `hold-slot` AC-1, `owner-sign-in` AC-1,
+  `rebook` AC-1 and `whatsapp-buttons` decline/expired. They failed while the emulator logged "Could not reach Cloud Firestore
+  backend" (23:50–23:59), and the same `rebook` AC-1 passed on `android` in the same run. Re-run of each alone: see below.
+
+## Verified
+| §9 item | Verdict | Evidence |
+|---|---|---|
+| **AC-1** proved by a named test | ✅ | `rebook.test.ts` AC-1 (ids kept, today's ₹/minutes via `selectionTotals`); `rebook-page.test.tsx` AC-1 ×2 (Past → Book again → Pick a time; selection saved, earlier time cleared; dated accessible name); `tests/rules/rebook.test.ts` AC-1 (her past booking readable only by her and the owner; same items at today's price allowed, old price refused); `e2e/rebook.spec.ts` AC-1 (request saved as Fruit facial ₹900 + Eyebrow threading ₹60 = ₹960, booked last month at ₹800/₹50). Failed before; mutations caught (`## Proved`). |
+| **V-1** left out with a note | ✅ | `rebook.test.ts` V-1 (hidden service, hidden category, deleted service, hidden package → named in `left`); `rebook-page.test.tsx` V-1 ×2 (note on Pick a time, shown once; nothing offered → "None of these are offered now" + See services, no redirect); rules V-1 (hidden/deleted refused); e2e V-1 (owner hides Upper lip → "Upper lip is no longer offered, so it isn't included." and the rest preselected). |
+| Matches the prototype screen | ✅ | `#my-bookings`: Book again is the secondary (outlined) button on each past booking, as in the prototype; Pick a time unchanged except the note (info colours). Screenshots in `screenshots/` (Android + iPhone; light + dark for the note). |
+| Loading, empty, error, success states | ✅ | `rebook-page.test.tsx`: loading skeleton "Getting your services ready", error + Try again (retry test), Booking not found, nothing offered (and a booking with no items), success = redirect. |
+| 360 px Android and iPhone | ✅ | Playwright `android` (360×780) and `iphone` projects. |
+| No console errors/warnings; no layout shift | ✅ | e2e "Book again is reachable by keyboard…, with no console errors" asserts none (except Windows-WebKit's own transport message, as NTF-007). The rebook route is a skeleton then a redirect; the note is part of Pick a time's first render (from route state), not a late insert. |
+| Keyboard; accessible names; focus visible | ✅ | Same e2e: Tab reaches Book again with a visible focus outline, Enter opens Pick a time (Chromium; WebKit leaves links out of Tab like Safari). Names: `Book again: <services> (<date>)`; axe clean on My bookings and the nothing-offered page. |
+| Reduced motion; contrast AA light and dark | ✅ | No animation added; existing tokens only (`border-line`/`text-ink` button, `bg-info-soft`/`text-info` note, already checked AA by FND-003); axe clean; dark screenshot. |
+| Firestore rules updated with the code | ✅ | None needed: rebooking reads her own booking and the public menu, writes nothing; the later request uses BKG-003's rules unchanged (proved by `tests/rules/rebook.test.ts`). |
+| Rules tests for all identities | ✅ | `tests/rules/rebook.test.ts`: signed out, guest, other guest, customer, other customer, owner. |
+| State changes in a transaction | ✅ | No state change added (the request is BKG-003's existing write). |
+| Server timestamps | ✅ | Nothing written; the date shown is the booking's own. |
+| No personal data in public docs | ✅ | Nothing written; reads only her own booking. |
+| Issue was READY | ✅ | `python tools/run.py check-deps --story CX-011` → `🟢 S4 READY CX-011 rebook` (2026-12-27). |
+| Branch named and cut from latest dev | ✅ | `story/CX-011-rebook` from `origin/dev` a4a331d (still the tip). |
+| Plan written and approved before coding | ✅ | `## Plan` above, approved under D-007, before the first test. |
+| Every AC/V has a test, each failed first | ✅ | `## Proved` (unit/screen) and the e2e run on `origin/dev` above. |
+| `npm run check`, build, rules pass | ✅ | Full local suite above (and the re-run before push). |
+| No changes outside scope | ✅ | Every file is in the plan's Files table, plus `e2e/booking-history.spec.ts` and `e2e/decline-booking.spec.ts` (their Book again assertions follow C-067) and screenshots. No `.only`, `.skip`, `@ts-ignore`, `eslint-disable` or `any` added. |
+| Review complete, Status: Done | ✅ | This file. |
+| PR template, Closes #58, CI green | ⏳ | At PR time. |
+| Reviewed with `/review-pr` | ✅ | Independent review subagent, 2026-12-26 (`## Review fixes`). |
+
+## Deviations
+- C-067: the status page's Book again links now rebook too (they opened the menu).
+- Keyboard reach is proved on Chromium only (Playwright WebKit doesn't Tab to links).

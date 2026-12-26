@@ -168,3 +168,38 @@ test('V-1: hidden or deleted services are left out with a note, not silently dro
     fullPage: true,
   })
 })
+
+test('Book again is reachable by keyboard and opens Pick a time, with no console errors', async ({
+  page,
+}, info) => {
+  test.slow()
+  const me = await guest(page)
+  await pastVisit(`again-keys-${info.project.name}`, me, [item('s5', 'Fruit facial', 60, 800)])
+  // Collected from here on, after her guest request (the write that triggers WebKit's known Windows message).
+  const problems: string[] = []
+  page.on('console', (m) => {
+    // Windows Playwright-WebKit only (see whatsapp-buttons.spec.ts); anything else counts.
+    const webkitTransport = m.text().includes('rewinding of the data stream failed')
+    if ((m.type() === 'error' || m.type() === 'warning') && !webkitTransport) problems.push(m.text())
+  })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/bookings')
+  const link = page
+    .getByRole('region', { name: 'Past' })
+    .getByRole('link', { name: /^Book again: Fruit facial/ })
+  await expect(link).toBeVisible()
+  await page.screenshot({
+    path: `test-results/evidence/CX-011-my-bookings-${info.project.name}.png`,
+    fullPage: true,
+  })
+  // Playwright's WebKit leaves links out of the Tab order (Safari's default): the keyboard is proved on Chromium.
+  if (info.project.name !== 'iphone') {
+    const ringed = page.locator('a:focus-visible', { hasText: 'Book again' })
+    for (let n = 0; n < 40 && (await ringed.count()) === 0; n++) await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    await expect(link).not.toHaveCSS('outline-style', 'none')
+    await page.keyboard.press('Enter')
+  } else await link.click()
+  await expect(page.getByRole('heading', { name: 'Pick a time' })).toBeVisible()
+  expect(problems).toEqual([])
+})
