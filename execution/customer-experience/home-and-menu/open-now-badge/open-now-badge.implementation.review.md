@@ -1,5 +1,5 @@
 # Implementation review: CX-003 Open now badge
-**Status**: In progress
+**Status**: Done
 **Branch**: story/CX-003-open-now-badge  ·  **Issue**: #50  ·  **PR**: —
 
 ## Plan
@@ -52,3 +52,40 @@ Other days' "opens tomorrow"; holiday messages with the block's reason (the book
 
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12-21.
+
+## Built
+- `openStatus` / `statusLabel` (`src/home/openNow.ts`). It reuses `dayClosure` and `timeClosures` from
+  `blocks.ts` (C-032) and `parlourDate` / `dayOf` from `slots.ts`. Minutes are read in Asia/Kolkata.
+- `OpenBadge` on the home page, under the hero. It uses the prototype chip with a dot, in the success, warning
+  and danger token pairs (all AA, FND-003 V-2), and re-reads every 30 s.
+- The home store reads `settings/parlour` and the `blocks` list together. `index.html` starts both reads while
+  the app downloads (production only). The speed test now expects exactly those two URLs.
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | unit `src/home/openNow.test.ts` (4 tests: hours and break; whole-day, multi-day and time blocks; parlour time zone; malformed data). Screen `home.test.tsx`: badge on the page (Open now / Closed today with a holiday), follows the clock (13:29 → 13:31 flips to "Opens at 2:30 PM"), blocks read from REST, a failed blocks read rejects. Rules `tests/rules/open-now.test.ts`. e2e `e2e/open-now.spec.ts` on Android and iPhone: Open now · closes 11:59 PM → time block → Opens at 11:58 PM → whole-day block → Closed today | pass |
+
+Seen failing first: the 4 unit tests (no module), the 4 new screen and data tests, and the e2e against
+`dev`'s home page ("RED exit=1", badge missing).
+
+## Verified
+| Item | Verdict | Evidence |
+|---|---|---|
+| AC-1 | ✅ | tests above |
+| ui: prototype | ✅ | `screenshots/*-1-home.png` (light and dark; taken at 23:04 on a Saturday: "Closed today") |
+| ui: states | ✅ | the badge is part of the home details: skeleton while loading; hidden on error or before setup (CX-001 tests) |
+| ui: 360 px Android and iPhone | ✅ | e2e on both projects |
+| ui: console, layout shift | ✅ | CX-001 AC-1 and V-1 e2e still pass: no console errors, and Book now doesn't move when the details (now with the badge) arrive |
+| ui: keyboard and names | ✅ | the badge is text, not a control; axe clean in the screen tests |
+| ui: motion, contrast | ✅ | no animation; colours are the success, warning and danger token pairs from the contrast test |
+| data: rules | ✅ | no change needed; `open-now.test.ts` pins list, read and write for every identity; rules 40 files / 120 tests |
+| data: transactions and timestamps | ✅ | n/a — reads only. "Now" is the phone clock for display only (C-064) |
+| data: personal data | ✅ | blocks hold dates and a public reason only |
+| process | ✅ | READY at start; branch from `dev`; plan first; `npm run check` 403 tests; build; `generate` no diff; `lint-plan`; `test-tools`; rules; e2e (see Deviations) |
+
+## Deviations
+- C-064 (market practice).
+- e2e (whole suite under the emulator lock): 144 passed, 4 failed, all on iPhone, in specs this PR doesn't
+  touch: hide-service AC-1, packages AC-1 and V-1, and the investigated Windows-WebKit owner-sign-in issue
+  (green on CI). The first three each passed when re-run alone under the lock (load flakes).
