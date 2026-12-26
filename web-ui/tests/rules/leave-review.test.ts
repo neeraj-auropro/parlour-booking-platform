@@ -30,6 +30,7 @@ async function fresh() {
   await h.reset()
   await h.seed(async (db) => {
     await db.doc('bookings/done1').set({ customerId: UID.customer, status: 'done', date: '2026-12-10' })
+    await db.doc('bookings/done2').set({ customerId: UID.customer, status: 'done', date: '2026-12-12' })
     await db.doc('bookings/conf1').set({ customerId: UID.customer, status: 'confirmed', date: '2026-12-30' })
     await db.doc('bookings/noshow1').set({ customerId: UID.customer, status: 'no-show', date: '2026-12-09' })
     await db.doc('bookings/gdone').set({ customerId: UID.guest, status: 'done', date: '2026-12-11' })
@@ -114,7 +115,9 @@ describe('leave a review (CX-012)', () => {
     await h.denied('customer', send('conf1', UID.customer))
     await h.denied('customer', send('noshow1', UID.customer))
     await h.denied('customer', send('nope', UID.customer))
-    // The review's id is its booking: no second review under another id.
-    await h.denied('customer', (db) => db.doc('reviews/extra').set(review('done1', UID.customer)))
+    // The review's id is its booking: no review of one visit filed under another of her Done visits.
+    await h.denied('customer', (db) => db.doc('reviews/done2').set(review('done1', UID.customer)))
+    // Her own Done visit, but the review claims to be someone else's.
+    await h.denied('customer', send('done1', UID.otherCustomer))
   })
 })

@@ -61,11 +61,13 @@ describe('leave a review (CX-012)', () => {
 
     // A rating is required.
     await userEvent.click(screen.getByRole('button', { name: 'Send review' }))
-    expect(await screen.findByText('Choose a rating')).toBeInTheDocument()
+    // The missing rating is announced and tied to the stars (one group, named once).
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a rating')
     expect(store.submit).not.toHaveBeenCalled()
-
     const stars = screen.getByRole('radiogroup', { name: 'Your rating' })
-    expect(stars).toBeInTheDocument()
+    expect(stars).toHaveAttribute('aria-invalid', 'true')
+    expect(stars).toHaveAccessibleDescription('Choose a rating')
+    expect(screen.queryByRole('group', { name: 'Your rating' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: '4 stars' }))
     const comment = screen.getByRole('textbox', { name: 'Your comment (optional)' })
     expect(comment).toHaveAttribute('maxlength', '500')
@@ -83,6 +85,7 @@ describe('leave a review (CX-012)', () => {
     expect(screen.getByText('Lovely, very gentle.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to your booking' })).toHaveAttribute('href', '/booking/b1')
     expect(screen.queryByRole('button', { name: 'Send review' })).not.toBeInTheDocument()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
   })
 
   it('AC-1: a visit that is not done yet (or not hers) cannot be reviewed', async () => {
@@ -115,6 +118,7 @@ describe('leave a review (CX-012)', () => {
     expect(await screen.findByLabelText('Loading your visit')).toBeInTheDocument()
     fail(new Error('offline'))
     expect(await screen.findByText("Couldn't load your visit. Check your connection.")).toBeInTheDocument()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: /try again/i }))
     expect(await screen.findByRole('radiogroup', { name: 'Your rating' })).toBeInTheDocument()
   })

@@ -109,9 +109,25 @@ test("AC-1: after a Done visit she leaves a review and it waits for the owner's 
   await expect(page).toHaveURL(new RegExp(`/booking/${visit}/review$`))
   await expect(page.getByRole('heading', { name: 'Leave a review', level: 1 })).toBeVisible()
   await expect(page.getByText(`${shortDate(lastWeek)} · ${timeLabel('12:00')}`)).toBeVisible()
-  // Stars by keyboard-reachable radios, then the comment.
-  await page.getByRole('radio', { name: '4 stars' }).check({ force: true })
-  await page.getByRole('textbox', { name: 'Your comment (optional)' }).fill('Gentle threading, on time.')
+  const comment = page.getByRole('textbox', { name: 'Your comment (optional)' })
+  await comment.fill('Gentle threading, on time.')
+  if (tag === 'android') {
+    // By keyboard: back from the comment into the stars, then an arrow key picks one; the focus ring shows.
+    await comment.focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.getByRole('radio', { name: '5 stars' })).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    const four = page.getByRole('radio', { name: '4 stars' })
+    await expect(four).toBeFocused()
+    await expect(four).toBeChecked()
+    const star = page.locator('label', { has: four })
+    await expect(star).toHaveCSS('outline-style', 'solid')
+    await expect(star).toHaveCSS('outline-width', '3px')
+    await page.screenshot({ path: `test-results/evidence/CX-012-focus-${tag}.png` })
+  } else {
+    // WebKit's Tab skips radios by default (a Safari setting): tap the star.
+    await page.getByRole('radio', { name: '4 stars' }).check({ force: true })
+  }
   await page.screenshot({ path: `test-results/evidence/CX-012-form-${tag}.png`, fullPage: true })
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.screenshot({ path: `test-results/evidence/CX-012-form-dark-${tag}.png`, fullPage: true })
@@ -166,5 +182,20 @@ test('V-1: coming back shows the review she sent, and another customer cannot re
   await page.goto(`/booking/${theirs}/review`)
   await expect(page.getByRole('heading', { name: "You can review this visit once it's done" })).toBeVisible()
   await expect(page.getByRole('radiogroup')).toHaveCount(0)
+  // Written straight to the server as her, it is refused too.
+  const forged = await fetch(`${DOCS}/reviews/${theirs}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      fields: {
+        bookingId: { stringValue: theirs },
+        customerId: { stringValue: uid },
+        rating: { integerValue: '1' },
+        comment: { stringValue: '' },
+        approved: { booleanValue: false },
+      },
+    }),
+  })
+  expect(forged.status).toBe(403)
   expect(await stored(theirs)).toBeNull()
 })

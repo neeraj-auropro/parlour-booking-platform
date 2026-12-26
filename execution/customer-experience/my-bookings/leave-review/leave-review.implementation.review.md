@@ -1,5 +1,5 @@
 # Implementation review: CX-012 Leave a review
-**Status**: In progress
+**Status**: Done
 **Branch**: story/CX-012-leave-review  ·  **Issue**: #59  ·  **PR**: —
 
 ## Plan
@@ -69,3 +69,81 @@ review (CX-007's queue), editing or deleting a sent review (C-065), Book again (
 
 ### Approval
 Approved under standing approval D-007 (the person, 2026-12-04, recorded in memory). Plan written 2026-12-26.
+
+## Built
+- `LeaveReview.tsx` (route `/booking/:id/review`, its own lazy chunk) replaces the placeholder the status page's
+  **Leave a review** already linked to (C-043). It shows the visit (date · time, services), five star radios in
+  one named radiogroup ("1 star" … "5 stars"), an optional comment (counter, 500 max) and **Send review**.
+  States: skeleton, "You can review this visit once it's done" (not Done, not hers, or missing), ErrorState with
+  retry, "Choose a rating" (announced, linked to the stars), Sending… (disabled), send failed (alert, form kept),
+  and **Thank you!** with her stars and comment, "waiting for approval" or "on the parlour's page".
+- `reviewStore.ts` (interface, `AlreadyReviewed`, context) and `firebaseReviewStore.ts` (reads her booking and
+  review from the server; creates `reviews/{bookingId}` in a transaction that refuses if one exists).
+- `firestore.rules`: `match /reviews/{bookingId}` (get: the booking's customer or owner; create: own Done
+  booking, exact fields, rating int 1–5, comment ≤ 500, `approved == false`, server time; no list, update or
+  delete).
+- C-065 recorded (market practice).
+
+## Proved
+| ID | Test | Result |
+|---|---|---|
+| AC-1 | rules `leave-review.test.ts`: `AC-1: the customer of a Done booking can send a review, waiting for the owner's approval` (every identity; guest too; owner and writer read it, nobody else; no list; shape: approved, rating range and whole stars, comment length, server time, no extra or missing field) | pass |
+| AC-1 | screen `review.test.tsx`: `AC-1: she rates a Done visit and sends it…` (visit shown, rating required and announced, trimmed comment, `submit('b1','guest-1',4,…)`, thank-you state, axe clean on form and sent), not Done, not hers, loading → error → retry (axe clean), send failed keeps her input | pass |
+| AC-1 | e2e `leave-review.spec.ts`: `AC-1: after a Done visit she leaves a review and it waits for the owner's approval` (real guest session; status page → form → sent; stored with `approved: false` and exactly the six fields; on Android by keyboard with a 3px focus ring) | 2/2 (Android 360 px, iPhone) |
+| V-1 | rules: `V-1: one review per booking, and only the booking's customer can write it` (second write refused for everyone; no update/delete; not another's visit; not confirmed / no-show / missing; review id must be its booking; customerId must be hers) | pass |
+| V-1 | screen: already reviewed shows her review, approved wording, reviewed meanwhile (`AlreadyReviewed`) shows that review, double tap sends once | pass |
+| V-1 | e2e: `V-1: coming back shows the review she sent, and another customer cannot review her visit` (reload shows it; a second write as her → 403; someone else's visit shows nothing to send and a forged write → 403) | 2/2 |
+
+**Seen failing first** (2026-12-26, lock held, the old rules and route with the new tests):
+- Screen: 9/9 failed on the placeholder.
+- Rules: AC-1 failed (`Rules do not match the expected access`). V-1 passed before the change: default deny
+  already refuses every write it checks; it pins that the new create rule does not open them.
+- E2E: 4/4 failed (no Leave a review form).
+
+**Mutations** (each made a test fail, then restored): Done gate removed from the page (1 failed); the rules'
+`bookingId == id` clause removed (V-1 failed, see PR). Removing the double-tap ref alone is not caught, because
+the button is already disabled while sending; the test proves the behaviour (one send).
+
+## Verified
+| §9 item | Verdict | Evidence |
+|---|---|---|
+| AC-1 proved by a named test | ✅ | Tests above |
+| V-1 one review per booking, only her | ✅ | Rules (every identity), screen, e2e (403s) |
+| Matches the prototype screen | ✅ | The prototype has only the status page's "After your visit" card (C-047: Leave a review link, built by BKG-010). The form follows the app's card, field and button patterns; `screenshots/CX-012-*.png` |
+| Loading, empty, error, success | ✅ | Screen tests: skeleton, not-Done, ErrorState + retry, form errors, thank-you |
+| 360 px Android and iPhone | ✅ | e2e on both projects |
+| No console errors; no layout shift | ✅ (note) | Android clean; iPhone only the known Windows-WebKit transport message (passes in CI) |
+| Keyboard, names, focus | ✅ | Android e2e: Shift+Tab into the stars, ArrowLeft picks 4, `outline: solid 3px` on its label; every control named (axe) |
+| Reduced motion; AA contrast light and dark | ✅ | No motion added; axe clean (jsdom); stars use `primary` (the prototype's `accent` gold is 2.9:1 on white, below 3:1 for graphics) |
+| Rules in the same PR | ✅ | `match /reviews/{bookingId}` |
+| Rules tests for every identity | ✅ | signed out, guest, other guest, customer, other customer, owner |
+| Transactions | ✅ | The create re-reads in a transaction; the rules refuse a second write anyway |
+| Server timestamps | ✅ | `createdAt == request.time` enforced |
+| No personal data in public documents | ✅ | No name or phone in a review (rules `hasOnly`, e2e key set); reviews are not public yet |
+| READY when started | ✅ | `check-deps --story CX-012` → `🟢 S4 READY CX-012 leave-review` |
+| Branch, from latest dev | ✅ | `story/CX-012-leave-review` from origin/dev `1bb28e7` |
+| Plan approved before coding | ✅ | D-007 |
+| Every AC/V test failed first | ✅ | Above |
+| check, build, rules pass | ✅ | Full suite in the PR |
+| No scope beyond the story | ✅ | Page, store, rules, route, tests, C-065 |
+| Review complete, Status Done | ✅ | This file |
+| PR template, Closes, CI green | ⏳ | In the PR |
+| `/review-pr` before merging | ✅ | Independent review below |
+
+## Deviations
+- C-065 (market practice). Stars in `primary` instead of the prototype's `accent` (contrast).
+
+## Stubbed
+None.
+
+## Review fixes (independent review: nothing must-fix, 5 should-fix, 7 nits)
+- **Should-fix: two rules clauses were never tested on their own** (`bookingId == id`, `customerId == uid`):
+  the tests now use a second Done booking of hers and her own visit with someone else's uid.
+- **Should-fix: "Choose a rating" was not announced** and the group was named twice (fieldset + radiogroup):
+  now one radiogroup with `aria-invalid` and `aria-describedby`, and the message is `role="alert"`. The screen
+  test asserts it (failed first: timed out).
+- **Should-fix: star contrast** (`accent` 2.9:1 on white): stars use `primary`.
+- **Should-fix: focus not evidenced**: the Android e2e now selects by keyboard and checks the 3px ring.
+- **Nits taken:** axe on the sent and error states; a forged REST write on someone else's visit (403).
+- **Kept:** the `!store` check (TypeScript narrowing); counter shows the untrimmed length (the sent text is trimmed);
+  a signed-out visit shows "once it's done" (sign-in prompt can come later).

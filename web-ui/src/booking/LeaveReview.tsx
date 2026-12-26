@@ -157,15 +157,21 @@ function ReviewForm({
         void submit()
       }}
     >
-      <fieldset className="flex flex-col gap-2" aria-describedby={missing ? 'rating-missing' : undefined}>
-        <legend id="rating-label" className="mb-2 text-small font-semibold">
+      <div className="flex flex-col gap-2">
+        <span id="rating-label" className="text-small font-semibold">
           Your rating
-        </legend>
-        <div role="radiogroup" aria-labelledby="rating-label" className="flex gap-1">
+        </span>
+        <div
+          role="radiogroup"
+          aria-labelledby="rating-label"
+          aria-invalid={missing ? true : undefined}
+          aria-describedby={missing ? 'rating-missing' : undefined}
+          className="flex gap-1"
+        >
           {[1, 2, 3, 4, 5].map((n) => (
             <label
               key={n}
-              className={`inline-flex min-h-tap min-w-tap cursor-pointer items-center justify-center rounded-control text-heading has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary ${n <= rating ? 'text-accent' : 'text-muted'}`}
+              className={`inline-flex min-h-tap min-w-tap cursor-pointer items-center justify-center rounded-control text-heading has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary ${n <= rating ? 'text-primary' : 'text-muted'}`}
             >
               <input
                 type="radio"
@@ -184,11 +190,11 @@ function ReviewForm({
           ))}
         </div>
         {missing && (
-          <span id="rating-missing" className="text-small text-danger">
+          <span id="rating-missing" role="alert" className="text-small text-danger">
             Choose a rating
           </span>
         )}
-      </fieldset>
+      </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="review-comment" className="text-small font-semibold">
           Your comment (optional)
@@ -232,7 +238,7 @@ function Sent({ review, already, id }: { review: SentReview; already: boolean; i
         <span
           role="img"
           aria-label={`${String(review.rating)} out of 5 stars`}
-          className="text-heading text-accent"
+          className="text-heading text-primary"
         >
           {'★'.repeat(review.rating) + '☆'.repeat(5 - review.rating)}
         </span>
