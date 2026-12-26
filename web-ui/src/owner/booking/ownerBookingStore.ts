@@ -15,6 +15,10 @@ export interface OwnerBookingData {
     note: string
     /** BKG-013: a move she asked for and the owner hasn't answered. */
     reschedule?: { date: string; start: string } | null
+    /** BKG-009: the time the owner suggested instead (status `suggested`). */
+    suggested?: { date: string; start: string } | null
+    /** BKG-008: the short reason given when declining. */
+    declineReason?: string
   }
   /** From customers/{uid} (C-017). */
   customer: { name: string; phone: string }
@@ -25,6 +29,8 @@ export interface OwnerBookingStore {
   now: () => Date
   /** Live; null when the booking does not exist. */
   watch: (id: string, cb: (d: OwnerBookingData | null) => void, onError: () => void) => () => void
+  /** Live settings/parlour.name for the ready WhatsApp message (NTF-007); '' when unset or unreadable. */
+  watchParlourName: (cb: (name: string) => void) => () => void
   /** Confirmed → Done (counts toward earnings). Rejects if refused or offline. */
   markDone: (id: string) => Promise<void>
   /** Confirmed → No-show, and one more on the customer's no-show count, together. */

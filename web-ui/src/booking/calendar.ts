@@ -1,6 +1,7 @@
 /** CX-009: "Add to calendar" (an .ics file made on her phone) and "Message" (a WhatsApp link). Free, no account. */
 import { timeLabel } from './availability'
 import { shortDate } from './blocks'
+import { whatsappLink } from './whatsapp'
 
 interface Visit {
   date: string
@@ -74,15 +75,10 @@ export function calendarFile(id: string, v: Visit, parlour: string, now: Date): 
     .join('\r\n')
 }
 
-/**
- * wa.me wants the number as digits only, with the country code; null when no usable number is set. A number saved
- * the Indian way without it ("90000 00000", "090000 00000") gets +91, or WhatsApp would read "90" as Turkey.
- */
+/** Her WhatsApp message to the parlour; null when no usable number is set (number rule in `whatsapp.ts`). */
 export function messageLink(phone: string, v: Visit): string | null {
-  let digits = phone.replace(/\D/g, '')
-  if (!phone.trim().startsWith('+')) digits = digits.replace(/^0+/, '')
-  if (digits.length === 10) digits = `91${digits}`
-  if (digits.length < 11) return null
-  const text = `Hello, about my booking on ${shortDate(v.date)} at ${timeLabel(v.start)} (${services(v)}).`
-  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+  return whatsappLink(
+    phone,
+    `Hello, about my booking on ${shortDate(v.date)} at ${timeLabel(v.start)} (${services(v)}).`,
+  )
 }
