@@ -120,3 +120,7 @@ None. Decisions C-061 (market practice + technical), C-062 (technical).
 ## Stubbed
 The browser's permission prompt is faked in tests (Playwright can't answer it). FCM registration is not stubbed — it is
 not part of this story (C-061, NTF-004).
+
+Second full run (2026-12-26 19:30, same code + review text; screenshots kept): check 382, rules 118, worker 24, build,
+plan OK; e2e 139 passed; double-booking, hide-service, home-speed, request-booking passed alone (load flakes);
+owner-sign-in [iphone] = the known Windows-only failure.
