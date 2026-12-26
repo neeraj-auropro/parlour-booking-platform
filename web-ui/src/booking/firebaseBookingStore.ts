@@ -18,6 +18,7 @@ import { readSettings } from './readSettings'
 import { readHolds } from './holds'
 import type { BookingStore, SavedBooking } from './bookingStore'
 import { writeNotice } from '../notifications/writeNotice'
+import { requestPush } from '../notifications/pushClient'
 import { requestBooking } from './requestBooking'
 import type { SelectedItem } from './selection'
 
@@ -216,10 +217,14 @@ export function firebaseBookingStore(): BookingStore {
         if (moveRef && has(moveHolds, `${id}_new`))
           tx.update(moveRef, { [`holds.${id}_new`]: deleteField(), released: id })
       })
+      requestPush(id, 'cancelled') // NTF-004
     },
 
     // The booking and its hold in one transaction that re-checks the time first (BKG-004/005, C-040).
-    request: (id, booking, stillFree) => requestBooking(db, id, booking, stillFree),
+    request: async (id, booking, stillFree) => {
+      await requestBooking(db, id, booking, stillFree)
+      requestPush(id, 'requested') // NTF-004
+    },
     async find(id) {
       try {
         return readBooking(await getDocFromServer(doc(db, 'bookings', id)))

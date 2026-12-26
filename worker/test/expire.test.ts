@@ -115,7 +115,7 @@ describe('expire unanswered requests', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('signs in as the service account with a short-lived token for Firestore', async () => {
+  it('signs in as the service account with a short-lived token for Firestore and (NTF-004) Cloud Messaging only', async () => {
     const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: true })
     const sa = {
       client_email: 'expiry@p.iam.gserviceaccount.com',
@@ -134,7 +134,9 @@ describe('expire unanswered requests', () => {
       audience: 'https://oauth2.googleapis.com/token',
     })
     expect(payload.iss).toBe(sa.client_email)
-    expect(payload.scope).toBe('https://www.googleapis.com/auth/datastore')
+    expect(payload.scope).toBe(
+      'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging',
+    )
   })
 
   it('the cron job does nothing until it is configured, and uses the emulator in development', async () => {
