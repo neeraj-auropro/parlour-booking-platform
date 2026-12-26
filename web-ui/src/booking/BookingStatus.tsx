@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { Button, Dialog, ErrorState, Skeleton } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
 import { calendarFile, messageLink } from './calendar'
-import { statusChip, statusSteps, type StepState, type Tone } from './statusSteps'
+import { CHIP_TONE, statusChip, statusSteps, type StepState } from './statusSteps'
 import { timeLabel } from './availability'
 import { shortDate } from './blocks'
 import { BookingStoreContext, type ParlourContact, type SavedBooking } from './bookingStore'
@@ -417,13 +417,6 @@ export default function BookingStatus() {
   )
 }
 
-const CHIP_TONE: Record<Tone, string> = {
-  ok: 'bg-success-soft text-success',
-  warn: 'bg-warning-soft text-warning',
-  info: 'bg-info-soft text-info',
-  bad: 'bg-danger-soft text-danger',
-  neutral: 'bg-surface-2 text-ink',
-}
 const STEP_DOT: Record<StepState, string> = {
   done: 'before:bg-success',
   now: 'before:bg-primary before:ring-4 before:ring-primary-soft',
