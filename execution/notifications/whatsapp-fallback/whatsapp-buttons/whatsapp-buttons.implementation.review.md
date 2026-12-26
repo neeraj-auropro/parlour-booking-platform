@@ -189,3 +189,16 @@ After the implementation: `Tests  18 passed (18)`.
 - Rules on 2026-12-21: NTF-001 `notification-bell` V-1 failed once in the full run and passed alone (9/9). Likely cause:
   the "phone's clock" cases use `new Date()`, which can equal `request.time` at millisecond precision on a fast
   local emulator. Follow-up for NTF-001: use a clearly different time.
+
+## Final local suite after merging CX-010 #120 (2026-12-26, origin/dev 1bb28e7; lock held throughout)
+- `npm run check`: **395 passed**; build ok; `generate` clean; `lint-plan` passed; `test-tools` 32 OK; `test:rules` **119 passed**.
+- `test:e2e`: **147 passed**, 84 skipped, 6 failed, none in this story's spec. Re-run alone under the lock:
+  - `double-booking`, `hold-slot` and `request-booking` (×2) on iPhone: all pass, so load flakes.
+  - `owner-sign-in` [iphone]: the known Windows-WebKit transport error.
+  - `home-speed` [android] (CX-001, 2000 ms budget): 2314 ms in the full run, and over budget again alone. Investigated:
+    `--repeat-each 3` on the same machine gave origin/dev **1693 / 2073 / 1808 ms (1 over)** and this branch
+    **1764 / 1848 / 1732 ms (all pass)**. The home page imports nothing this story changed. It is close to the budget
+    under load on this shared machine, not a regression. The threshold was not changed.
+- Follow-up seen (CX-001, outside this story): `src/home/homeData.ts` `whatsappHref` / `telHref` repeat the number
+  rule without the 91 prefix: a number saved as "90000 00000" would open wa.me/9000000000 (+90, Turkey). It should
+  use `whatsappNumber` from `src/booking/whatsapp.ts`.
