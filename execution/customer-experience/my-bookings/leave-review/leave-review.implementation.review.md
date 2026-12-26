@@ -1,6 +1,6 @@
 # Implementation review: CX-012 Leave a review
 **Status**: Done
-**Branch**: story/CX-012-leave-review  ·  **Issue**: #59  ·  **PR**: —
+**Branch**: story/CX-012-leave-review  ·  **Issue**: #59  ·  **PR**: #123
 
 ## Plan
 
@@ -153,3 +153,7 @@ None.
   (`getDocFromServer`) failed at a momentary connection drop (the Windows-WebKit transport error), as it would on
   a shaky phone network. The store now reads with a listener that waits for the server's answer and rides out a
   reconnect, giving up after 15 s (then the error state with Try again).
+- Full suite after the fix and after merging dev #124 NTF-004 (`e0286c0`): check, build, tools, generate (no diff),
+  plan lint pass; rules 126/126; e2e 157 passed, 3 failed, all on iPhone in other stories (hide-service,
+  reschedule, owner-sign-in). Leave-review passed on both phones. Re-run alone: hide-service and reschedule pass
+  (load flakes); owner-sign-in is the known Windows-WebKit transport error (passes in CI on Linux).
