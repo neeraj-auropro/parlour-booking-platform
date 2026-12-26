@@ -1,11 +1,12 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { bookingDays, daySlots, timeLabel, type Held } from './availability'
 import { shortDate } from './blocks'
 import { firebaseSlotStore } from './firebaseSlotStore'
 import { formatMinutes } from './packages'
 import { rulesForCustomers } from './requestRules'
+import { leftOutNote, type RebookState } from './rebook'
 import { readSelection, selectionTotals } from './selection'
 import { readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
 
@@ -29,6 +30,9 @@ export default function SlotsPage() {
   const [date, setDate] = useState<string | null>(() => readSlot()?.date ?? null)
   const [slot, setSlot] = useState<Slot | null>(readSlot)
   const [, setTick] = useState(0)
+  // CX-011: Book again names what it had to leave out.
+  const rebook = useLocation().state as Partial<RebookState> | null
+  const left = Array.isArray(rebook?.left) ? rebook.left.filter((n) => typeof n === 'string') : []
 
   useEffect(
     () =>
@@ -148,6 +152,7 @@ export default function SlotsPage() {
   return (
     <section className="flex flex-col gap-4">
       <h1 className="font-heading text-heading">Pick a time</h1>
+      {left.length > 0 && <p className="rounded-control bg-info-soft p-3 text-info">{leftOutNote(left)}</p>}
       <div role="group" aria-label="Day" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {days.map((d) => {
           const closed = plain(d)?.closed

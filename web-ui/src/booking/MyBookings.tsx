@@ -91,7 +91,7 @@ export default function MyBookings() {
       ) : (
         <>
           <Section id="upcoming" title="Upcoming" rows={upcoming} />
-          <Section id="past" title="Past" rows={past} />
+          <Section id="past" title="Past" rows={past} again />
         </>
       )
   }
@@ -103,7 +103,18 @@ export default function MyBookings() {
   )
 }
 
-function Section({ id, title, rows }: { id: string; title: string; rows: HistoryRow[] }) {
+/** Past bookings get Book again (CX-011): the same services, today's prices, straight to Pick a time. */
+function Section({
+  id,
+  title,
+  rows,
+  again = false,
+}: {
+  id: string
+  title: string
+  rows: HistoryRow[]
+  again?: boolean
+}) {
   if (rows.length === 0) return null
   return (
     <section aria-labelledby={`bookings-${id}`} className="flex flex-col gap-3">
@@ -114,10 +125,17 @@ function Section({ id, title, rows }: { id: string; title: string; rows: History
         {rows.map(({ id: bookingId, booking: b }) => {
           const chip = statusChip(b.status)
           return (
-            <li key={bookingId}>
+            <li
+              key={bookingId}
+              className={
+                again ? 'flex flex-col gap-3 rounded-card border border-line bg-surface p-4' : undefined
+              }
+            >
               <Link
                 to={`/booking/${bookingId}`}
-                className="flex min-h-tap items-center gap-3 rounded-card border border-line bg-surface p-4 text-ink"
+                className={`flex min-h-tap items-center gap-3 text-ink ${
+                  again ? '' : 'rounded-card border border-line bg-surface p-4'
+                }`}
               >
                 <span className="flex flex-1 flex-col gap-1">
                   <span className="font-semibold">{`${shortDate(b.date)} · ${timeLabel(b.start)}`}</span>
@@ -129,6 +147,15 @@ function Section({ id, title, rows }: { id: string; title: string; rows: History
                   {chip.label}
                 </span>
               </Link>
+              {again && (
+                <Link
+                  to={`/booking/${bookingId}/again`}
+                  aria-label={`Book again: ${b.items.map((i) => i.name).join(', ')}`}
+                  className="inline-flex min-h-tap items-center justify-center self-end rounded-round border border-line px-5 font-semibold text-ink"
+                >
+                  Book again
+                </Link>
+              )}
             </li>
           )
         })}

@@ -67,6 +67,11 @@ export const routes: RouteObject[] = [
         path: 'booking/:id',
         lazy: async () => ({ Component: (await import('../booking/BookingStatus')).default }),
       },
+      // CX-011: Book again — preselects a past booking's services and opens Pick a time.
+      {
+        path: 'booking/:id/again',
+        lazy: async () => ({ Component: (await import('../booking/RebookPage')).default }),
+      },
       // NTF-001: her notifications, opened from the bell.
       {
         path: 'notifications',
