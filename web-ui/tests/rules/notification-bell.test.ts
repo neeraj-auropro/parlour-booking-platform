@@ -241,7 +241,10 @@ describe('NTF-001 bell rules', () => {
 
   it('V-1: the item holds only what it should — server time, unread, the right time, no personal data', async () => {
     const bad = [
-      { at: new Date() }, // the phone's clock
+      // The phone's clock, clearly behind or ahead of the server. (`new Date()` itself could equal `request.time` on a
+      // fast local emulator, making the case flaky.)
+      { at: new Date(Date.now() - 60_000) },
+      { at: new Date(Date.now() + 60_000) },
       { read: true },
       { date: DAY2 },
       { start: '17:00' },
