@@ -176,3 +176,16 @@ After the implementation: `Tests  18 passed (18)`.
 | NIT: no new-tab cue on `target=_blank` | Kept: advisory, not AA; the label already says WhatsApp opens. Same as CX-009. |
 | NIT: BKG-010 href assertion is loose | Kept: the NTF-007 tests check the full decoded text, parameters and hash. |
 | NIT: status chip shows raw `suggested` / `expired` (BKG-010 code) | Out of scope: follow-up for the owner booking chip labels. |
+
+## Final local suite (2026-12-26, merged with origin/dev 54fc894; emulator lock held for the whole run)
+- `npm run check`: **381 passed**; build ok; `generate` clean; `lint-plan` passed; `test-tools` 32 OK; `test:rules` **118 passed**.
+- `test:e2e`: **147 passed**, 84 skipped (evidence), 4 failed, all iPhone/WebKit, none in this story's spec.
+  Re-run alone under the lock:
+  - `guest-details` and `pending-requests`: pass, so load flakes.
+  - `owner-sign-in` AC-1: the known Windows-WebKit transport error (NTF-001 note; passes on Linux CI).
+  - `double-booking` AC-1: failed once more in the 4-spec batch (customer status page stuck on "Loading your booking"
+    while the Firestore emulator connection was "unavailable"). Investigated: alone, `--repeat-each 3` on iPhone passes
+    **3/3 on origin/dev and 3/3 on this branch**, so it is a load flake that exists without this change.
+- Rules on 2026-12-21: NTF-001 `notification-bell` V-1 failed once in the full run and passed alone (9/9). Likely cause:
+  the "phone's clock" cases use `new Date()`, which can equal `request.time` at millisecond precision on a fast
+  local emulator. Follow-up for NTF-001: use a clearly different time.
