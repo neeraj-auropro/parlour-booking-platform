@@ -183,7 +183,9 @@ test('Book again is reachable by keyboard and opens Pick a time, with no console
     if ((m.type() === 'error' || m.type() === 'warning') && !webkitTransport) problems.push(m.text())
   })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/bookings')
+  // In the app, from the Bookings tab, as she does. (Opening any lazy route straight from its URL logs React
+  // Router's app-wide "No `HydrateFallback`" warning: not this story's; reported as a follow-up.)
+  await page.getByRole('link', { name: 'Bookings', exact: true }).click()
   const link = page
     .getByRole('region', { name: 'Past' })
     .getByRole('link', { name: /^Book again: Fruit facial/ })

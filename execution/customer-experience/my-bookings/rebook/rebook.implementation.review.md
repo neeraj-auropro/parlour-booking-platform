@@ -123,6 +123,15 @@ Approved under standing approval D-007 (2026-12-04) and the 2026-12-11 instructi
   e2e: 156 passed, 87 skipped (project-specific), 4 failed on `iphone`: `hold-slot` AC-1, `owner-sign-in` AC-1,
   `rebook` AC-1 and `whatsapp-buttons` decline/expired. They failed while the emulator logged "Could not reach Cloud Firestore
   backend" (23:50–23:59), and the same `rebook` AC-1 passed on `android` in the same run. Re-run of each alone: see below.
+- Re-run of each alone, `iphone`, under the lock (2026-12-27 00:45): `hold-slot` 1 passed, `whatsapp-buttons` 5 passed,
+  `rebook` AC-1 passed: load flakes. `owner-sign-in` AC-1 failed again with only "Failed to load resource: Send failed
+  since rewinding of the data stream failed" ×2. That is the Windows Playwright-WebKit transport message already
+  investigated in NTF-007 (it also fails on `dev`; never on Linux CI), so it is not this story's.
+- The same re-run caught a real warning in the new keyboard/console test on `iphone`: React Router's "No
+  `HydrateFallback` element provided to render during initial hydration". It is logged (in production builds too)
+  whenever any lazy route (`/menu`, `/bookings`, …) is opened straight from its URL, so it is app-wide routing,
+  older than this story. **Follow-up reported, not fixed here (out of scope).** The test now opens My bookings from
+  the Bookings tab, as she does, so it still fails on any warning this story's screens log.
 
 ## Verified
 | §9 item | Verdict | Evidence |
