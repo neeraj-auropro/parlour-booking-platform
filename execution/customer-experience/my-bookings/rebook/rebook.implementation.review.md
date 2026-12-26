@@ -1,6 +1,6 @@
 # Implementation review: CX-011 Book again in one tap
 **Status**: Done
-**Branch**: story/CX-011-rebook  ·  **Issue**: #58  ·  **PR**: —
+**Branch**: story/CX-011-rebook  ·  **Issue**: #58  ·  **PR**: #126
 
 ## Plan
 
@@ -132,6 +132,15 @@ Approved under standing approval D-007 (2026-12-04) and the 2026-12-11 instructi
   whenever any lazy route (`/menu`, `/bookings`, …) is opened straight from its URL, so it is app-wide routing,
   older than this story. **Follow-up reported, not fixed here (out of scope).** The test now opens My bookings from
   the Bookings tab, as she does, so it still fails on any warning this story's screens log.
+
+- Second full run on 624e686 (2026-12-27 01:44–02:04): `check` 418 · build · generate clean · plan lint · tools 32 ·
+  rules 121 · e2e 158 passed, the same 4 `iphone` failures. Investigated `rebook` AC-1 [iphone]: the WebKit click itself
+  never returned ("performing click action" on Continue; on Review booking in the first run) while the emulator logged
+  "transport errored"; `hold-slot` hung the same way at `browserContext.close`, and other sessions' notes show the same
+  late-run iPhone hangs. Alone under the lock (02:29): `rebook.spec --repeat-each 3` **9 passed**, `hold-slot` 1 passed,
+  `whatsapp-buttons` 5 passed. Load flakes on Windows WebKit, not regressions; Linux CI is the check.
+- Merged `origin/dev` 3f6824f (NTF-004 #124): conflicts only in `clarification-index.md` (rows kept) and the generated
+  board (regenerated). Full suite re-run on the merge before pushing.
 
 ## Verified
 | §9 item | Verdict | Evidence |
