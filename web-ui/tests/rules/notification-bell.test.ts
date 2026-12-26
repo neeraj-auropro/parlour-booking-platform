@@ -27,6 +27,12 @@ const ONLY = (...who: ('guest' | 'customer' | 'otherCustomer' | 'owner')[]) =>
   }) as const
 const NOBODY = ONLY()
 
+/**
+ * A time clearly before any write in these tests. Seeded change times must never equal a later write's
+ * `request.time` (the rules compare them exactly), which `new Date()` can on a fast local emulator.
+ */
+const PAST = new Date(Date.now() - 3_600_000)
+
 /** A booking as stored (not a new request). */
 const booking = (extra: Record<string, unknown> = {}) => ({
   customerId: UID.customer,
@@ -111,8 +117,8 @@ beforeEach(async () => {
       .set({ categoryId: 'waxing', name: 'Full arms', minutes: 30, price: 350, order: 1, visible: true })
     await db.doc('bookings/b1').set(booking())
     await db.doc(`slots/${DAY}`).set({ holds: { b1: { start: '16:00', minutes: 60 } }, lastHold: 'b1' })
-    await db.doc(itemPath(UID.customer, 'old_confirmed')).set({ ...item('old', 'confirmed'), at: new Date() })
-    await db.doc(itemPath('owner', 'old_requested')).set({ ...item('old', 'requested'), at: new Date() })
+    await db.doc(itemPath(UID.customer, 'old_confirmed')).set({ ...item('old', 'confirmed'), at: PAST })
+    await db.doc(itemPath('owner', 'old_requested')).set({ ...item('old', 'requested'), at: PAST })
   })
 })
 afterAll(async () => {
@@ -186,8 +192,8 @@ describe('NTF-001 bell rules', () => {
       db.doc('bookings/r1').set(
         booking({
           status: 'confirmed',
-          confirmedAt: new Date(),
-          reschedule: { date: DAY2, start: '12:00', requestedAt: new Date() },
+          confirmedAt: PAST,
+          reschedule: { date: DAY2, start: '12:00', requestedAt: PAST },
         }),
       ),
     )
@@ -204,7 +210,7 @@ describe('NTF-001 bell rules', () => {
 
   it('V-1: no bell item without its booking change in the same write', async () => {
     // The booking was confirmed before: a second "confirmed" item can't be added later.
-    await h.seed((db) => db.doc('bookings/c1').set(booking({ status: 'confirmed', confirmedAt: new Date() })))
+    await h.seed((db) => db.doc('bookings/c1').set(booking({ status: 'confirmed', confirmedAt: PAST })))
     await h.expect(
       (db) => db.doc(itemPath(UID.customer, 'c1_confirmed')).set(item('c1', 'confirmed')),
       NOBODY,
