@@ -1,7 +1,7 @@
 // NTF-004 through the Worker itself: POST /api/push (signed-in callers only, V-1), CORS for the app's origin only,
 // the FCM request it sends, and pushes for requests the cron job expires.
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fcmSender } from '../src/fcm'
 import { createWorker, runExpiry, type Env, type PushDeps } from '../src/index'
 import type { PushMessage, StoredBooking } from '../../web-ui/src/shared/pushEvents'
@@ -214,5 +214,65 @@ describe('NTF-004 Worker route', () => {
         },
       },
     ])
+  })
+})
+
+describe('NTF-004 failures are logged, never silent', () => {
+  it('AC-2: a push that still fails after its retry is logged with the event and counts — no phone token, no secret', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const deps = fakePush([])
+      const failing: PushDeps = { ...deps, sender: { send: () => Promise.resolve('failed') } }
+      const worker = createWorker({ keys, push: () => failing, now: () => NOW })
+      expect(
+        (await post({ bookingId: 'b1', kind: 'confirmed' }, `Bearer ${await idToken('owner-uid')}`, worker))
+          .status,
+      ).toBe(200)
+      expect(errors).toHaveBeenCalledWith('push confirmed b1: 0 sent, 1 failed after retry')
+      expect(JSON.stringify(errors.mock.calls)).not.toContain('her-phone')
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  it('AC-2: the cron job logs expiry pushes that fail, and any error, instead of swallowing them', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const expired = new Date(Date.now() - 5 * 3_600_000).toISOString()
+      const fake = (url: string | URL | Request) =>
+        Promise.resolve(
+          String(url).endsWith(':runQuery')
+            ? Response.json([
+                {
+                  document: {
+                    name: `projects/${PROJECT}/databases/(default)/documents/bookings/b1`,
+                    updateTime: 't',
+                    fields: {
+                      status: { stringValue: 'requested' },
+                      customerId: { stringValue: 'cust-1' },
+                      date: { stringValue: '2026-12-30' },
+                      start: { stringValue: '16:30' },
+                      expiryHours: { integerValue: '4' },
+                      createdAt: { timestampValue: expired },
+                    },
+                  },
+                },
+              ])
+            : new Response('{}'),
+        )
+      const deps = fakePush([])
+      const env = { FIREBASE_PROJECT_ID: PROJECT, FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' }
+      const store = { ...deps.store, notice: () => Promise.resolve({ at: new Date() }) }
+      await runExpiry(env, fake as typeof fetch, { store, sender: { send: () => Promise.resolve('failed') } })
+      expect(errors).toHaveBeenCalledWith('push expired b1: 0 sent, 1 failed after retry')
+      errors.mockClear()
+      await runExpiry(env, fake as typeof fetch, {
+        store: { ...store, tokens: () => Promise.reject(new Error('quota')) },
+        sender: deps.sender,
+      })
+      expect(errors).toHaveBeenCalledWith('push expired b1: error quota')
+    } finally {
+      errors.mockRestore()
+    }
   })
 })

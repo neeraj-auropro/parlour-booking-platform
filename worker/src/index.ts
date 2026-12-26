@@ -29,6 +29,30 @@ export interface PushDeps {
 }
 
 /**
+ * NTF-004: runs one event's push and logs anything that went wrong (sends still failing after their retry, or an
+ * error) with the event and counts only: never a phone token, never a secret. Returns the result, or 'error'.
+ */
+async function pushAndLog(
+  deps: PushDeps,
+  now: Date,
+  caller: { uid: string } | 'system',
+  bookingId: string,
+  kind: string,
+): Promise<Awaited<ReturnType<typeof pushEvent>> | 'error'> {
+  try {
+    const r = await pushEvent({ ...deps, now }, caller, bookingId, kind)
+    if (r.status === 'done' && r.failed > 0)
+      console.error(
+        `push ${kind} ${bookingId}: ${String(r.sent)} sent, ${String(r.failed)} failed after retry`,
+      )
+    return r
+  } catch (e) {
+    console.error(`push ${kind} ${bookingId}: error ${e instanceof Error ? e.message : 'unknown'}`)
+    return 'error'
+  }
+}
+
+/**
  * NTF-004: the store and sender, or 'not configured' until the service account is set (C-044, C-066). With the
  * emulator (development) the store is the emulator's and "sending" is only logged: there is no FCM emulator.
  */
@@ -79,8 +103,7 @@ export async function runExpiry(
   const result = await expireOnly(env, fetcher)
   // NTF-004 AC-1: each expired request pushes its customer (its bell item was written in the same commit).
   if (result !== 'not configured' && push !== 'not configured')
-    for (const id of result.expired)
-      await pushEvent({ ...push, now: new Date() }, 'system', id, 'expired').catch(() => undefined)
+    for (const id of result.expired) await pushAndLog(push, new Date(), 'system', id, 'expired')
   return result
 }
 
@@ -167,19 +190,17 @@ export function createWorker(deps: {
             return json(400, { error: 'bad request' }, allow)
           const push = (deps.push ?? pushDeps)(env)
           if (push === 'not configured') return json(503, { error: 'not configured' }, allow)
-          try {
-            const r = await pushEvent(
-              { ...push, now: deps.now?.() ?? new Date() },
-              { uid: result.uid },
-              body.bookingId,
-              body.kind,
-            )
-            return r.status === 'refused'
-              ? json(403, { error: 'forbidden' }, allow)
-              : json(200, { sent: r.sent, failed: r.failed }, allow)
-          } catch {
-            return json(503, { error: 'unavailable' }, allow)
-          }
+          const r = await pushAndLog(
+            push,
+            deps.now?.() ?? new Date(),
+            { uid: result.uid },
+            body.bookingId,
+            body.kind,
+          )
+          if (r === 'error') return json(503, { error: 'unavailable' }, allow)
+          return r.status === 'refused'
+            ? json(403, { error: 'forbidden' }, allow)
+            : json(200, { sent: r.sent, failed: r.failed }, allow)
         }
         return json(404, { error: 'not found' }, allow)
       }
