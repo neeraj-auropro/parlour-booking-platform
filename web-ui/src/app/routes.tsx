@@ -4,7 +4,6 @@ import { Skeleton } from '../ui'
 import { CustomerLayout } from './CustomerLayout'
 import { ErrorScreen } from './ErrorScreen'
 import { NotFound } from './NotFound'
-import { Placeholder } from './Placeholder'
 
 const ownerPage =
   (
@@ -72,8 +71,11 @@ export const routes: RouteObject[] = [
         path: 'notifications',
         lazy: async () => ({ Component: (await import('../notifications/NotificationsPage')).default }),
       },
-      // The review form is CX-012 (C-043): the invitation already links here.
-      { path: 'booking/:id/review', element: <Placeholder title="Leave a review" story="CX-012" /> },
+      // CX-012: the review form, opened from the status page of a visit marked Done (C-043, C-065).
+      {
+        path: 'booking/:id/review',
+        lazy: async () => ({ Component: (await import('../booking/LeaveReview')).default }),
+      },
       { path: '*', element: <NotFound /> },
     ],
   },
