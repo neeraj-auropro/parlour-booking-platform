@@ -18,14 +18,8 @@ afterAll(async () => {
 describe('default rules', () => {
   it('V-1: default rules deny every read and write', async () => {
     // Collections no story has opened yet. users (ACC-001), customers and bookings (ACC-003) and the
-    // parlour data (ACC-006) have their own rules tests now.
-    for (const p of [
-      'customerNotes/c1',
-      'notifications/u1',
-      'reviews/r1',
-      'notes/anything',
-      'settings/private',
-    ]) {
+    // parlour data (ACC-006) have their own rules tests now; reviews too (CX-012, leave-review.test.ts).
+    for (const p of ['customerNotes/c1', 'notifications/u1', 'notes/anything', 'settings/private']) {
       await h.expect((db) => db.doc(p).get(), DENIED)
       await h.expect((db) => db.doc(p).set({ x: 1 }), DENIED)
     }
