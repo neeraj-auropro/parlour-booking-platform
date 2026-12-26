@@ -1,6 +1,6 @@
 # Implementation review: NTF-004 Push booking events
 **Status**: Done
-**Branch**: story/NTF-004-push-booking-events  ·  **Issue**: #44  ·  **PR**: —
+**Branch**: story/NTF-004-push-booking-events  ·  **Issue**: #44  ·  **PR**: #124
 
 ## Plan
 
@@ -82,3 +82,24 @@ Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12
   **409 ALREADY_EXISTS**, not 400 FAILED_PRECONDITION, so a repeated call threw instead of being refused.
   `firestoreRest().commit` now treats it as "precondition failed" (false). The expiry job's `updateTime` precondition
   is unchanged (still 400).
+- Added (AC-2, "failures logged"): the Worker logs every push that still fails after its retry, and any error, with
+  the event and counts only (`push confirmed b1: 0 sent, 1 failed after retry`, `push expired b1: error quota`) —
+  never a phone token or secret. The cron job no longer swallows expiry-push errors. Tests: `push-route.test.ts`
+  "failures are logged, never silent" (route + cron, and that no token appears in the log). Mutation "drop the log"
+  caught.
+
+## Proved
+Full local suite on `da2ba44` (after merging `origin/dev` with NTF-007), under the emulator lock, 2026-12-27 00:25–00:44 IST:
+- Unit (`check`): 48 files, 411 tests passed. Lint + typecheck clean. Build OK.
+- Worker: 5 files, 40 tests passed (push core, route, CORS, FCM body, expiry pushes, logging).
+- Rules/emulator: 40 files, 124 tests passed (including `push-events.test.ts`: AC-1, once-only, AC-2, stranger, tokens and `pushSent` closed).
+- Plan checks (`generate` with no diff, `lint-plan`, `test-tools`): OK.
+- e2e: 151 passed, 5 failed under load; re-run alone: `hide-service`, `packages`, `whatsapp-buttons` all passed (load
+  flakes, unrelated to this story); `owner-sign-in` AC-1 [iphone] fails alone too — the known local-Windows-WebKit-only
+  failure ("rewinding of the data stream"), which also fails on `dev` and passes in CI.
+- Tests first: the core tests (`push.test.ts`) were written first and seen failing (module missing, then each guard);
+  the route and logging tests were written alongside their code and each proved by a mutation that made it fail
+  (M1 no customer/owner check, M2 no freshness check, M3 no retry, M4 retrying gone phones, M5 CORS for any origin,
+  M6 no once-only record, M7 no failure log).
+- Note: one earlier run did not start e2e because a stale Vite lock file (`node_modules/.vite/lock`, its PID reused by
+  another program) blocked the dev server; removed, then re-ran as above.
