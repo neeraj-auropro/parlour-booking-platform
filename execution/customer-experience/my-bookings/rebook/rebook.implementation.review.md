@@ -71,3 +71,47 @@ The status page itself (CX-009), the history list itself (CX-010), reviews (CX-0
 
 ### Approval
 Approved under standing approval D-007 (2026-12-04) and the 2026-12-11 instruction. Plan written 2026-12-26.
+
+## Built
+- `src/booking/rebook.ts`: `rebookSelection(items, menu)` → `{ selection, left }` (the menu's own rule, `selectionTotals`;
+  `left` named from her booking); `leftOutNote`; `RebookState`.
+- `src/booking/RebookPage.tsx` (`/booking/:id/again`, lazy): waits for the session; reads her booking (`find`) and the
+  menu once (listener stopped after the answer, on failure and on leaving); saves the selection, clears the earlier
+  time, `replace`s to `/book/slots` with `{ left }`. States: loading, error + Try again, Booking not found, None of
+  these are offered now (+ See services).
+- `MyBookings.tsx`: each Past booking has **Book again** (`Book again: <services> (<date>)` for screen readers).
+- `SlotsPage.tsx`: shows the "no longer offered" note once (taken out of the history entry so Back/refresh don't repeat it).
+- `BookingStatus.tsx`: its five Book again links go to `/booking/:id/again` (C-067).
+- Tests updated for the new target: `status.test.tsx`, `my-bookings.test.tsx` (`rowsIn` skips Book again),
+  `e2e/booking-history.spec.ts` (same), `e2e/decline-booking.spec.ts` (href).
+
+## Proved
+
+### Seen failing first (2026-12-26)
+- Unit: `rebook.test.ts` failed to import `./rebook`.
+- Screen and status tests: `Tests 15 failed | 26 passed (41)`. Failures: the 6 status-page Book again links, the 6
+  new rebook-page tests, plus 3 more.
+- Review fixes: 5 new or changed tests failed first (named date, note cleared, the "nothing offered" text, menu listener stopped, empty booking).
+
+### Mutations (all restored; each failed a test unless noted)
+| Mutation | Result |
+|---|---|
+| `left` always empty | 3 V-1 tests failed |
+| earlier time not cleared | AC-1 (screen) failed |
+| goes to `/menu` instead of Pick a time | AC-1, V-1, retry failed |
+| note not shown on Pick a time | V-1 (screen) failed |
+| no Book again on Past | 2 AC-1 tests failed |
+| a status-page Book again back to `/menu` | that status test failed |
+| menu listener not stopped on failure / on leaving | listener test failed (each) |
+| note kept in history state | V-1 (screen) failed |
+| keep every item (no bookable filter) | **survived**: equivalent, because `selectionTotals` already keeps only bookable ids. The filter was redundant and was removed. |
+
+## Review fixes (independent review, 2026-12-26: nothing must-fix)
+| Finding | Action |
+|---|---|
+| SHOULD: the menu listener leaks when `find` fails or she leaves while loading | Fixed: `menuOnce` returns `stop`, called on failure and on cleanup. Test asserts the stop in all three cases (seen failing first). |
+| SHOULD: no test that the listener stops | Fixed (above). |
+| NIT: the note survives Back/refresh via `location.state` | Fixed: shown once, then the state is replaced with null; test asserts it. |
+| NIT: identical "Book again" names for two bookings of the same services | Fixed: the name ends with the date, e.g. `(Sat 5 Dec)`. |
+| NIT: the "nothing offered" page's `<h2>` was the list of names; a booking with no items gave an empty heading | Fixed: plain text under the h1, with a sentence for the no-items case. Tested, axe clean. |
+| NIT: today's price not shown in the page tests | Kept: unit test (₹1,020 via `selectionTotals`) and e2e (the saved request at ₹900 + ₹60) prove it. |

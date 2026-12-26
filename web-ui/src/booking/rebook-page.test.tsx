@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -80,11 +80,14 @@ function setup({
   booking = PAST,
   path = '/bookings',
   find,
+  menuAnswers = true,
 }: {
   menu?: MenuData
   booking?: SavedBooking | null
   path?: string
   find?: BookingStore['find']
+  /** false: the menu never answers (still loading). */
+  menuAnswers?: boolean
 } = {}) {
   const history: HistoryStore = {
     now: () => NOW,
@@ -97,11 +100,12 @@ function setup({
     now: () => NOW,
     find: find ?? vi.fn(() => Promise.resolve(booking)),
   } as unknown as BookingStore
+  const stopMenu = vi.fn()
   const menus: MenuStore = {
-    watch: (cb) => {
-      cb(menu)
-      return () => undefined
-    },
+    watch: vi.fn((cb: (d: MenuData) => void) => {
+      if (menuAnswers) cb(menu)
+      return stopMenu
+    }),
   }
   const slots: SlotStore = {
     now: () => NOW,
@@ -130,7 +134,7 @@ function setup({
       </BellStoreContext.Provider>
     </AuthBackendContext.Provider>,
   )
-  return { router, bookings }
+  return { router, bookings, menus, stopMenu }
 }
 
 beforeEach(() => {
@@ -157,10 +161,10 @@ describe('book again (CX-011)', () => {
   it('AC-1: each past booking has its own Book again, named for screen readers', async () => {
     setup()
     const past = await screen.findByRole('region', { name: 'Past' })
-    expect(within(past).getByRole('link', { name: 'Book again: Fruit facial, Threading' })).toHaveAttribute(
-      'href',
-      '/booking/b1/again',
-    )
+    // The date tells two bookings of the same services apart (review fix).
+    expect(
+      within(past).getByRole('link', { name: 'Book again: Fruit facial, Threading (Sat 5 Dec)' }),
+    ).toHaveAttribute('href', '/booking/b1/again')
   })
 
   it('V-1: hidden or deleted services are left out with a note, not silently dropped', async () => {
@@ -168,9 +172,12 @@ describe('book again (CX-011)', () => {
       ...MENU,
       services: [{ ...MENU.services[0] }, { ...MENU.services[1], visible: false }],
     }
-    setup({ menu: hidden, path: '/booking/b1/again' })
+    const { router } = setup({ menu: hidden, path: '/booking/b1/again' })
     expect(await screen.findByRole('heading', { name: 'Pick a time' })).toBeInTheDocument()
     expect(readSelection()).toEqual({ services: ['facial'], packages: [] })
+    expect(screen.getByText("Threading is no longer offered, so it isn't included.")).toBeVisible()
+    // Shown once: the note is not kept in the page's history entry, so Back or a refresh won't repeat it.
+    expect(router.state.location.state).toBeNull()
     expect(screen.getByText("Threading is no longer offered, so it isn't included.")).toBeVisible()
   })
 
@@ -178,7 +185,10 @@ describe('book again (CX-011)', () => {
     const none: MenuData = { ...MENU, services: [] }
     const { router } = setup({ menu: none, path: '/booking/b1/again' })
     expect(await screen.findByRole('heading', { name: 'None of these are offered now' })).toBeInTheDocument()
-    expect(screen.getByText('Fruit facial, Threading')).toBeInTheDocument()
+    expect(
+      screen.getByText("Fruit facial, Threading — the parlour doesn't offer these any more."),
+    ).toBeVisible()
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
     expect(screen.getByRole('link', { name: 'See services' })).toHaveAttribute('href', '/menu')
     expect(router.state.location.pathname).toBe('/booking/b1/again')
     expect(readSelection()).toEqual({ services: [], packages: [] })
@@ -199,5 +209,40 @@ describe('book again (CX-011)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('heading', { name: 'Pick a time' })).toBeInTheDocument()
     expect(find).toHaveBeenCalledTimes(2)
+  })
+
+  it('the menu listener is stopped after its answer, when loading fails, and when she leaves (review fix)', async () => {
+    const done = setup({ path: '/booking/b1/again' })
+    expect(await screen.findByRole('heading', { name: 'Pick a time' })).toBeInTheDocument()
+    expect(done.stopMenu).toHaveBeenCalled()
+    cleanup()
+
+    const failed = setup({
+      path: '/booking/b1/again',
+      find: vi.fn(() => Promise.reject(new Error('offline'))),
+      menuAnswers: false,
+    })
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(failed.stopMenu).toHaveBeenCalled()
+    cleanup()
+
+    const left = setup({
+      path: '/booking/b1/again',
+      find: () => new Promise(() => undefined),
+      menuAnswers: false,
+    })
+    expect(await screen.findByLabelText('Getting your services ready')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(left.menus.watch).toHaveBeenCalled()
+    })
+    expect(left.stopMenu).not.toHaveBeenCalled()
+    cleanup()
+    expect(left.stopMenu).toHaveBeenCalled()
+  })
+
+  it('a booking with nothing on it says so plainly', async () => {
+    setup({ booking: { ...PAST, items: [] }, path: '/booking/b1/again' })
+    expect(await screen.findByRole('heading', { name: 'None of these are offered now' })).toBeInTheDocument()
+    expect(screen.getByText("The parlour doesn't offer these any more.")).toBeVisible()
   })
 })

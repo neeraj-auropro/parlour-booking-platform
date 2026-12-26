@@ -150,7 +150,7 @@ function Section({
               {again && (
                 <Link
                   to={`/booking/${bookingId}/again`}
-                  aria-label={`Book again: ${b.items.map((i) => i.name).join(', ')}`}
+                  aria-label={`Book again: ${b.items.map((i) => i.name).join(', ')} (${shortDate(b.date)})`}
                   className="inline-flex min-h-tap items-center justify-center self-end rounded-round border border-line px-5 font-semibold text-ink"
                 >
                   Book again

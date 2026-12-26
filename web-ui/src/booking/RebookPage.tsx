@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useSessionUid } from '../notifications/useSessionUid'
-import { EmptyState, ErrorState, Skeleton } from '../ui'
+import { ErrorState, Skeleton } from '../ui'
 import { BookingStoreContext } from './bookingStore'
 import { firebaseBookingStore } from './firebaseBookingStore'
 import { firebaseMenuStore } from './firebaseMenuStore'
@@ -14,24 +14,45 @@ import { writeSlot } from './slotStore'
 const PRIMARY =
   'inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink'
 
-/** Today's menu, once: the listener stops after its first answer (later, so it may answer at once). */
+/**
+ * Today's menu, once. `stop` ends the listener early (she left, or her booking failed to load); after the first
+ * answer it stops by itself (later, so the store may answer at once).
+ */
 function menuOnce(store: { watch: (cb: (d: MenuData) => void, onError: () => void) => () => void }) {
-  return new Promise<MenuData>((resolve, reject) => {
-    const stop = store.watch(
+  let stop: () => void = () => undefined
+  const promise = new Promise<MenuData>((resolve, reject) => {
+    let stopped = false
+    const end = () => {
+      queueMicrotask(() => {
+        if (!stopped) {
+          stopped = true
+          unsubscribe()
+        }
+      })
+    }
+    const unsubscribe = store.watch(
       (d) => {
         resolve(d)
-        queueMicrotask(() => {
-          stop()
-        })
+        end()
       },
       () => {
         reject(new Error('menu'))
-        queueMicrotask(() => {
-          stop()
-        })
+        end()
       },
     )
+    stop = () => {
+      if (!stopped) {
+        stopped = true
+        unsubscribe()
+      }
+    }
   })
+  return {
+    promise,
+    stop: () => {
+      stop()
+    },
+  }
 }
 
 type Outcome = { kind: 'missing' } | { kind: 'none'; left: string[] } | { kind: 'failed' }
@@ -61,14 +82,15 @@ export default function RebookPage() {
       settle({ kind: 'missing' })
       return
     }
-    Promise.all([bookings.find(id), menuOnce(menu)])
-      .then(([booking, today]) => {
+    const today = menuOnce(menu)
+    Promise.all([bookings.find(id), today.promise])
+      .then(([booking, menuNow]) => {
         if (!live) return
         if (!booking) {
           settle({ kind: 'missing' })
           return
         }
-        const { selection, left } = rebookSelection(booking.items, today)
+        const { selection, left } = rebookSelection(booking.items, menuNow)
         if (selection.services.length + selection.packages.length === 0) {
           settle({ kind: 'none', left })
           return
@@ -78,10 +100,12 @@ export default function RebookPage() {
         void navigate('/book/slots', { replace: true, state: { left } satisfies RebookState })
       })
       .catch(() => {
+        today.stop()
         settle({ kind: 'failed' })
       })
     return () => {
       live = false
+      today.stop()
     }
   }, [uid, id, bookings, menu, navigate, attempt])
 
@@ -108,15 +132,14 @@ export default function RebookPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="font-heading text-heading">None of these are offered now</h1>
-      <EmptyState
-        title={o.left.join(', ')}
-        text="The parlour no longer offers them. Have a look at what's on the menu today."
-        action={
-          <Link to="/menu" className={PRIMARY}>
-            See services
-          </Link>
-        }
-      />
+      <p className="text-muted">
+        {o.left.length
+          ? `${o.left.join(', ')} — the parlour doesn't offer these any more.`
+          : "The parlour doesn't offer these any more."}
+      </p>
+      <Link to="/menu" className={`${PRIMARY} self-start`}>
+        See services
+      </Link>
     </div>
   )
 }

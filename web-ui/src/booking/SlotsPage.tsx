@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { bookingDays, daySlots, timeLabel, type Held } from './availability'
 import { shortDate } from './blocks'
@@ -30,9 +30,17 @@ export default function SlotsPage() {
   const [date, setDate] = useState<string | null>(() => readSlot()?.date ?? null)
   const [slot, setSlot] = useState<Slot | null>(readSlot)
   const [, setTick] = useState(0)
-  // CX-011: Book again names what it had to leave out.
-  const rebook = useLocation().state as Partial<RebookState> | null
-  const left = Array.isArray(rebook?.left) ? rebook.left.filter((n) => typeof n === 'string') : []
+  // CX-011: Book again names what it had to leave out — once: the note is taken out of this history entry, so
+  // Back or a refresh never shows it again out of context.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [left] = useState(() => {
+    const rebook = location.state as Partial<RebookState> | null
+    return Array.isArray(rebook?.left) ? rebook.left.filter((n) => typeof n === 'string') : []
+  })
+  useEffect(() => {
+    if (location.state != null) void navigate(location.pathname, { replace: true, state: null })
+  }, [location, navigate])
 
   useEffect(
     () =>
