@@ -168,6 +168,18 @@ describe('home data', () => {
     expect(whatsappHref('+91 90000 00000')).toBe('https://wa.me/919000000000')
     expect(telHref('')).toBeNull()
     expect(whatsappHref('12')).toBeNull()
+  })
+
+  it('fix: a number saved the Indian way (10 digits, 0-prefixed) gets +91 in both links, never another country', () => {
+    // "90000 00000" alone would be read by WhatsApp as +90 (Turkey) without the country code.
+    for (const saved of ['90000 00000', '9000000000', '090000 00000', '+91 90000 00000', '919000000000']) {
+      expect(whatsappHref(saved), saved).toBe('https://wa.me/919000000000')
+      expect(telHref(saved), saved).toBe('tel:+919000000000')
+    }
+    // A full international number is kept as it is.
+    expect(whatsappHref('+44 7700 900123')).toBe('https://wa.me/447700900123')
+    expect(telHref('+44 7700 900123')).toBe('tel:+447700900123')
+    expect(telHref('12345')).toBeNull()
     expect(mapsHref('A & B', 'X')).toBe('https://www.google.com/maps/search/?api=1&query=A%20%26%20B%2C%20X')
   })
 

@@ -3,6 +3,7 @@
 import type { Block } from '../booking/blocks'
 import { readSettings } from '../booking/readSettings'
 import { parlourDate } from '../booking/slots'
+import { whatsappNumber } from '../booking/whatsapp'
 import { firebaseSettings } from '../firebase/config'
 import type { HomeStore, ParlourHome } from './homeStore'
 
@@ -45,20 +46,18 @@ export function readHome(fields: Record<string, unknown>): ParlourHome {
   }
 }
 
-/** The number's digits with its country code, or null if it can't be a phone number. */
-function digits(phone: string): string | null {
-  const d = phone.replace(/\D/g, '')
-  return d.length >= 10 && d.length <= 15 ? d : null
-}
-
+/**
+ * The number as wa.me and tel: want it: digits with the country code, +91 added to a number saved the Indian way
+ * (NTF-007's `whatsappNumber`), so "90000 00000" never dials +90. Null when no usable number is set.
+ */
 export function telHref(phone: string): string | null {
-  const d = digits(phone)
-  return d ? `tel:+${d}` : null
+  const n = whatsappNumber(phone)
+  return n ? `tel:+${n}` : null
 }
 
 export function whatsappHref(phone: string): string | null {
-  const d = digits(phone)
-  return d ? `https://wa.me/${d}` : null
+  const n = whatsappNumber(phone)
+  return n ? `https://wa.me/${n}` : null
 }
 
 /** Google Maps search for the parlour (no coordinates are stored; C-049). */
