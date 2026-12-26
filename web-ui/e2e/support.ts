@@ -74,3 +74,24 @@ export async function ownerToken(): Promise<string> {
   expect(res.ok).toBe(true)
   return ((await res.json()) as { idToken: string }).idToken
 }
+
+/** CX-001: the seeded home page (name "Parlour", Sample Area, +91 90000 00000, Tuesday closed) is fully shown. */
+export async function seesTheHomePage(page: Page) {
+  await expect(page.getByRole('heading', { level: 1, name: 'Parlour' })).toBeVisible()
+  const hero = page.getByRole('region', { name: 'Beauty care, by appointment' })
+  await expect(hero.getByRole('img', { name: /illustration/i })).toBeVisible()
+  await expect(hero.getByRole('link', { name: 'Book now' })).toBeVisible()
+  const hours = page.getByRole('region', { name: 'Hours' })
+  await expect(hours).toContainText('Monday10:00 AM – 8:00 PM')
+  await expect(hours).toContainText('TuesdayClosed')
+  await expect(hours).toContainText('Sunday9:00 AM – 2:00 PM')
+  await expect(page.getByRole('region', { name: 'Location' })).toContainText('Sample Area, Hyderabad')
+  await expect(page.getByRole('link', { name: 'Call the parlour' })).toHaveAttribute(
+    'href',
+    'tel:+919000000000',
+  )
+  await expect(page.getByRole('link', { name: 'Chat on WhatsApp (opens WhatsApp)' })).toHaveAttribute(
+    'href',
+    'https://wa.me/919000000000',
+  )
+}

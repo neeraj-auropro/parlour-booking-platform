@@ -38,7 +38,12 @@ describe('app shell', () => {
       expect(await screen.findByRole('heading', { name: "This page isn't here" })).toBeInTheDocument()
       expect(await axeViolations(document.body, { page: true })).toEqual([])
       await user.click(screen.getByRole('link', { name: 'Go home' }))
-      expect(await screen.findByRole('heading', { name: home })).toBeInTheDocument()
+      // the customer home (CX-001) always has Book now; the owner home is Today
+      expect(
+        await (home === 'Home'
+          ? screen.findByRole('link', { name: 'Book now' })
+          : screen.findByRole('heading', { name: home })),
+      ).toBeInTheDocument()
     })
   }
 
