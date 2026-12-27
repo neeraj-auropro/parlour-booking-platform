@@ -4,7 +4,8 @@ import { timeLabel } from '../../booking/availability'
 import { shortDate } from '../../booking/blocks'
 import { rupees } from '../../booking/selection'
 import { parlourDate } from '../../booking/slots'
-import { statusChip } from '../../booking/statusSteps'
+import { CHIP_TONE, statusChip } from '../../booking/statusSteps'
+import { serverGate } from '../../firebase/serverAnswer'
 import { EmptyState, ErrorState, Skeleton } from '../../ui'
 import { OwnerRequests } from '../requests/OwnerRequests'
 import { firebaseTodayStore } from './firebaseTodayStore'
@@ -35,23 +36,34 @@ export function OwnerToday() {
   const [list, setList] = useState<{ date: string; rows: TodayAppointment[] } | null>(null)
   // The day whose watch failed: a new day starts clean.
   const [failedOn, setFailedOn] = useState<string | null>(null)
+  // The day the phone could not reach the server for, with nothing kept on it; a later answer clears it (CX-013).
+  const [offlineOn, setOfflineOn] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  useEffect(
-    () =>
-      store.watch(
-        date,
-        (rows) => {
-          setList({ date, rows: [...rows].sort((a, b) => a.start.localeCompare(b.start)) })
-        },
-        () => {
-          setFailedOn(date)
-        },
-      ),
-    [store, date, attempt],
-  )
+  // An empty day from the phone's cache is not an answer: never "No bookings today" before the server says so;
+  // offline (or "online" with no internet, after a while) the error state instead (CX-013).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setOfflineOn(date)
+    })
+    const stop = store.watch(
+      date,
+      (rows, meta) => {
+        if (!gate.shows(!rows.length, meta)) return
+        setOfflineOn(null)
+        setList({ date, rows: [...rows].sort((a, b) => a.start.localeCompare(b.start)) })
+      },
+      () => {
+        setFailedOn(date)
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, date, attempt])
 
   const rows = list?.date === date ? list.rows : null
-  const failed = failedOn === date
+  const failed = failedOn === date || offlineOn === date
   const error = failed && (
     <ErrorState
       message={
@@ -61,6 +73,7 @@ export function OwnerToday() {
       }
       onRetry={() => {
         setFailedOn(null)
+        setOfflineOn(null)
         setAttempt((n) => n + 1)
       }}
     />
@@ -99,7 +112,9 @@ export function OwnerToday() {
                     <span className="font-semibold">{a.customerName}</span>
                     <span className="text-small text-muted">{a.items.map((i) => i.name).join(', ')}</span>
                   </span>
-                  <span className="rounded-round bg-surface-2 px-3 py-1 text-small font-semibold">
+                  <span
+                    className={`shrink-0 rounded-round px-3 py-1 text-small font-semibold ${CHIP_TONE[statusChip(a.status).tone]}`}
+                  >
                     {statusChip(a.status).label}
                   </span>
                 </Link>

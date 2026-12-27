@@ -115,6 +115,21 @@ A review subagent read the story, prototype and diff. Fixed:
 Seen failing first: against the previous screen code, 6 of the new unit tests fail (confirm note fades, no section
 while loading, reschedule banner, midnight, empty-day stats, last list on error).
 
+## Second independent review (2026-12-28, after merging #144) and fixes
+
+- **Offline (CX-013):** Today ignored #144's rule, so an empty answer from the phone's cache read "No bookings
+  today · ₹0". Today now listens with metadata changes, notes the cache per part (the day and each customer's name)
+  and gates the answer with `serverGate`. Offline it shows "Couldn't load today. Check your connection." and fills in
+  by itself once the server answers. A quiet day the server confirmed stays empty when the signal drops. Three unit
+  tests: two failed before the fix; the third (a quiet day stays empty) protects the server-answer rule.
+- **`firebaseTodayStore` unit test** (Firestore mocked): the status filter, rows waiting for every name, name
+  listeners stopped when their customer leaves the day and on stop, and the cache meta. The cache-meta test failed
+  before the fix.
+- **Status chips** take their colour (`CHIP_TONE`), as on My bookings.
+- Not changed (nits): focus after answering on Today (the Requests screen behaves the same way); the toast timer
+  doesn't restart when the same text repeats; the e2e test could flake if a run crosses midnight in India; the
+  `visibilitychange` re-check has no test of its own.
+
 ## Test runs (2026-12-27, parallel emulator slots, PARLOUR_PORT_BASE=auto → 22700)
 
 - **Rules:** `tests/rules/today.test.ts` passes (rules suite 134/134). Mutation: letting any signed-in user list

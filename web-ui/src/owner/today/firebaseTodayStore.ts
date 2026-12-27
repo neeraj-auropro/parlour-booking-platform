@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore'
 import type { SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
+import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
 import { onToday, type TodayAppointment, type TodayStore } from './todayStore'
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0)
@@ -31,17 +32,21 @@ export function firebaseTodayStore(): TodayStore {
       let rows: (Omit<TodayAppointment, 'customerName'> & { customerId: string })[] | undefined
       const names = new Map<string, string>()
       const nameWatches = new Map<string, Unsubscribe>()
+      const parts = cacheParts()
       // Shown once every name is known, so rows never appear nameless and then shift.
       const emit = () => {
         if (rows?.every((r) => !r.customerId || names.has(r.customerId)))
           cb(
             rows.map(({ customerId, ...r }) => ({ ...r, customerName: names.get(customerId) ?? 'Customer' })),
+            parts.meta(),
           )
       }
       const stop = onSnapshot(
         // One equality filter, statuses checked on the phone: no composite index needed.
         query(collection(db, 'bookings'), where('date', '==', date)),
+        WITH_METADATA,
         (snap) => {
+          parts.note('day', snap.metadata.fromCache)
           rows = snap.docs
             .filter((d) => onToday(d.get('status')))
             .map((d) => ({
@@ -60,7 +65,9 @@ export function firebaseTodayStore(): TodayStore {
                 customerId,
                 onSnapshot(
                   doc(db, 'customers', customerId),
+                  WITH_METADATA,
                   (c) => {
+                    parts.note(customerId, c.metadata.fromCache)
                     names.set(customerId, str(c.get('name')) || 'Customer')
                     emit()
                   },
@@ -77,6 +84,7 @@ export function firebaseTodayStore(): TodayStore {
               unsubscribe()
               nameWatches.delete(id)
               names.delete(id)
+              parts.forget(id)
             }
           emit()
         },

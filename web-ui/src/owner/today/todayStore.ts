@@ -1,5 +1,6 @@
 import { createContext } from 'react'
 import type { SelectedItem } from '../../booking/selection'
+import type { AnswerMeta } from '../../firebase/serverAnswer'
 
 /** Statuses that make up the owner's day: still to come, done, or a no-show (C-076). */
 export const TODAY_STATUSES = ['confirmed', 'done', 'no-show'] as const
@@ -25,8 +26,13 @@ export interface TodayAppointment {
 /** Firebase implements it; tests use an in-memory store. */
 export interface TodayStore {
   now: () => Date
-  /** Live: the day's confirmed, done and no-show bookings (any order); onError if they cannot be read. */
-  watch: (date: string, cb: (list: TodayAppointment[]) => void, onError: () => void) => () => void
+  /** Live: the day's confirmed, done and no-show bookings (any order), and whether any part came from the phone's
+   * cache (CX-013); onError if they cannot be read. */
+  watch: (
+    date: string,
+    cb: (list: TodayAppointment[], meta?: AnswerMeta) => void,
+    onError: () => void,
+  ) => () => void
 }
 
 export const TodayStoreContext = createContext<TodayStore | null>(null)

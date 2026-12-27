@@ -305,3 +305,75 @@ describe("today's appointments", () => {
     expect(await screen.findByText('Priya')).toBeInTheDocument()
   })
 })
+
+describe('offline: an empty day from the phone cache is not an answer (CX-013)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+  /** The store's first answer is the phone's empty cache; `server` answers later with `rows`. */
+  function cachedEmpty() {
+    let listener: ((d: TodayAppointment[], meta?: { fromCache: boolean }) => void) | undefined
+    const store: TodayStore = {
+      now: () => NOW,
+      watch: vi.fn((_date: string, cb: (d: TodayAppointment[], meta?: { fromCache: boolean }) => void) => {
+        listener = cb
+        cb([], { fromCache: true })
+        return () => undefined
+      }),
+    }
+    const server = (rows: TodayAppointment[]) => {
+      act(() => {
+        listener?.(rows, { fromCache: false })
+      })
+    }
+    const cached = () => {
+      act(() => {
+        listener?.([], { fromCache: true })
+      })
+    }
+    return { store, server, cached }
+  }
+
+  it('offline: says it could not load, never "No bookings today", until the server answers', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { store, server } = cachedEmpty()
+    setup(store)
+    expect(await screen.findByText("Couldn't load today. Check your connection.")).toBeInTheDocument()
+    expect(screen.queryByText('No bookings today')).not.toBeInTheDocument()
+    expect(screen.queryByText('Booked today')).not.toBeInTheDocument()
+    server([appointment('a')])
+    expect(await screen.findByText('Priya')).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load today. Check your connection.")).not.toBeInTheDocument()
+  })
+
+  it('online: keeps loading; after 10 s with no server answer it says it could not load', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    const { store } = cachedEmpty()
+    setup(store)
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenCalled()
+    })
+    expect(screen.getByLabelText('Loading today')).toBeInTheDocument()
+    expect(screen.queryByText('No bookings today')).not.toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(await screen.findByText("Couldn't load today. Check your connection.")).toBeInTheDocument()
+  })
+
+  it('a quiet day the server confirmed stays a real empty day when the signal drops', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { store, server, cached } = cachedEmpty()
+    setup(store)
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenCalled()
+    })
+    server([])
+    expect(await screen.findByText('No bookings today')).toBeInTheDocument()
+    cached() // offline now: the same empty day again, from the cache
+    expect(screen.getByText('No bookings today')).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load today. Check your connection.")).not.toBeInTheDocument()
+  })
+})
