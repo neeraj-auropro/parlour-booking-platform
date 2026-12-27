@@ -1,5 +1,6 @@
 import { addDoc, collection, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
+import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
 import type { Package } from '../../booking/packages'
 import type { Category } from '../categories/categoryStore'
 import type { Service } from '../services/serviceStore'
@@ -12,13 +13,17 @@ export function firebasePackageStore(): PackageStore {
       let packages: Package[] | undefined
       let services: Service[] | undefined
       let categories: Category[] | undefined
+      const parts = cacheParts()
       const emit = () => {
-        if (packages && services && categories) cb({ packages, services, categories } satisfies PackageData)
+        if (packages && services && categories)
+          cb({ packages, services, categories } satisfies PackageData, parts.meta())
       }
       const stops = [
         onSnapshot(
           query(collection(db, 'packages'), orderBy('order')),
+          WITH_METADATA,
           (snap) => {
+            parts.note('packages', snap.metadata.fromCache)
             packages = snap.docs.map((d) => {
               const ids: unknown = d.get('serviceIds')
               return {
@@ -36,7 +41,9 @@ export function firebasePackageStore(): PackageStore {
         ),
         onSnapshot(
           query(collection(db, 'services'), orderBy('order')),
+          WITH_METADATA,
           (snap) => {
+            parts.note('services', snap.metadata.fromCache)
             services = snap.docs.map((d) => ({
               id: d.id,
               categoryId: String(d.get('categoryId') ?? ''),
@@ -52,7 +59,9 @@ export function firebasePackageStore(): PackageStore {
         ),
         onSnapshot(
           query(collection(db, 'categories'), orderBy('order')),
+          WITH_METADATA,
           (snap) => {
+            parts.note('categories', snap.metadata.fromCache)
             categories = snap.docs.map((d) => ({
               id: d.id,
               name: String(d.get('name') ?? ''),

@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { serverGate } from '../firebase/serverAnswer'
 import { useSessionUid } from '../notifications/useSessionUid'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { timeLabel } from './availability'
@@ -46,14 +47,23 @@ export default function MyBookings() {
       queueMicrotask(failed)
       return
     }
+    // An empty list from the phone's cache is not an answer: never "No bookings yet" before the server says so;
+    // offline (or "online" with no internet, after a while) the error state instead (CX-013).
+    const gate = serverGate(failed)
     try {
-      return store.watch(
+      const stop = store.watch(
         uid,
-        (r) => {
+        (r, meta) => {
+          if (!gate.shows(r.length === 0, meta)) return
+          setFailure(null)
           setRows({ uid, rows: r })
         },
         failed,
       )
+      return () => {
+        gate.stop()
+        stop()
+      }
     } catch {
       queueMicrotask(failed)
       return undefined

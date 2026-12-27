@@ -1,5 +1,6 @@
 import { collection, doc, onSnapshot } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
+import { cacheParts, WITH_METADATA } from '../firebase/serverAnswer'
 import type { ParlourSettings } from './availability'
 import type { Block } from './blocks'
 import { firebaseMenuStore } from './firebaseMenuStore'
@@ -18,13 +19,16 @@ export function firebaseSlotStore(): SlotStore {
       let settings: ParlourSettings | undefined
       let blocks: Block[] | undefined
       let menu: MenuData | undefined
+      const parts = cacheParts()
       const emit = () => {
-        if (settings && blocks && menu) cb({ settings, blocks, menu })
+        if (settings && blocks && menu) cb({ settings, blocks, menu }, parts.meta())
       }
       const stops = [
         onSnapshot(
           doc(db, 'settings', 'parlour'),
+          WITH_METADATA,
           (snap) => {
+            parts.note('settings', snap.metadata.fromCache)
             settings = readSettings((f) => snap.get(f) as unknown)
             emit()
           },
@@ -32,7 +36,9 @@ export function firebaseSlotStore(): SlotStore {
         ),
         onSnapshot(
           collection(db, 'blocks'),
+          WITH_METADATA,
           (snap) => {
+            parts.note('blocks', snap.metadata.fromCache)
             blocks = snap.docs.map((d) => ({
               id: d.id,
               from: text(d.get('from')) ?? '',
@@ -45,7 +51,8 @@ export function firebaseSlotStore(): SlotStore {
           },
           onError,
         ),
-        firebaseMenuStore().watch((m) => {
+        firebaseMenuStore().watch((m, meta) => {
+          parts.note('menu', meta?.fromCache ?? false)
           menu = m
           emit()
         }, onError),
@@ -59,9 +66,10 @@ export function firebaseSlotStore(): SlotStore {
     watchHeld: (date, cb, onError) =>
       onSnapshot(
         doc(db, 'slots', date),
+        WITH_METADATA,
         (snap) => {
           const held = readHolds(snap.get('holds'))
-          cb(held)
+          cb(held, { fromCache: snap.metadata.fromCache })
         },
         onError,
       ),

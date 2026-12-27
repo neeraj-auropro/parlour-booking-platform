@@ -2,6 +2,7 @@ import { useContext, useEffect, useId, useMemo, useRef, useState, type SubmitEve
 import { Link } from 'react-router'
 import { bookableServices } from '../../booking/bookable'
 import { formatMinutes, hiddenNote, packageView } from '../../booking/packages'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, EmptyState, ErrorState, Skeleton, TextField } from '../../ui'
 import { rupees } from '../services/checkService'
 import { checkPackage, EMPTY_PACKAGE, type PackageField } from './checkPackage'
@@ -18,6 +19,8 @@ export function OwnerPackages() {
   const store = useMemo(() => injected ?? firebasePackageStore(), [injected])
   const [data, setData] = useState<PackageData | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // Offline (or no server answer in time) with nothing kept on the phone; a later answer clears it (CX-013).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState(EMPTY_PACKAGE)
@@ -30,13 +33,28 @@ export function OwnerPackages() {
   const [returnFocus, setReturnFocus] = useState(0)
   const servicesMsg = useId()
 
-  useEffect(
-    () =>
-      store.watch(setData, () => {
+  // An empty answer from the phone's cache is not an answer: never the empty state before the server says so;
+  // offline (or "online" with no internet, after a while) the error state instead (CX-013).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setOffline(true)
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (!gate.shows(!next.packages.length || !next.services.length || !next.categories.length, meta))
+          return
+        setOffline(false)
+        setData(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
   // After saving or cancelling, focus goes back to Add a package.
   useEffect(() => {
@@ -49,13 +67,14 @@ export function OwnerPackages() {
       formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]')?.focus()
   }, [focusError])
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load packages."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setOffline(false)
           setAttempt((n) => n + 1)
         }}
       />

@@ -472,3 +472,69 @@ describe('pending requests', () => {
     expect(screen.queryByRole('button', { name: /^Confirm (Ritu|Meena)/ })).not.toBeInTheDocument()
   })
 })
+
+describe('offline: an empty request list from the phone cache is not an answer (CX-013)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+  /** The store's first answer is the phone's empty cache; `server` answers later. */
+  function cachedEmpty() {
+    const store = memoryStore([])
+    let listener: ((d: RequestData, meta?: { fromCache: boolean }) => void) | undefined
+    store.watch = vi.fn((cb: (d: RequestData, meta?: { fromCache: boolean }) => void) => {
+      listener = cb
+      cb({ requests: [], menu: { categories: [], services: [], packages: [] } }, { fromCache: true })
+      return () => undefined
+    })
+    const server = () => {
+      act(() => {
+        listener?.(
+          { requests: [], menu: { categories: [], services: [], packages: [] } },
+          { fromCache: false },
+        )
+      })
+    }
+    return { store, server }
+  }
+
+  it('offline: says it could not load, never "All caught up", until the server answers', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { store, server } = cachedEmpty()
+    setup(store)
+    expect(await screen.findByText(/Couldn't load the requests/)).toBeInTheDocument()
+    expect(screen.queryByText('All caught up')).not.toBeInTheDocument()
+    server()
+    expect(await screen.findByText('All caught up')).toBeInTheDocument()
+  })
+
+  it('online: keeps loading; after 10 s with no server answer it says it could not load', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    const { store } = cachedEmpty()
+    setup(store)
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenCalled()
+    })
+    expect(screen.queryByText('All caught up')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Couldn't load the requests/)).not.toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(await screen.findByText(/Couldn't load the requests/)).toBeInTheDocument()
+  })
+
+  it('a store error stays until Try again, even if another of its listeners keeps answering', async () => {
+    const store = memoryStore([request('r1')])
+    const real = store.watch
+    store.watch = vi.fn((cb: (d: RequestData, meta?: { fromCache: boolean }) => void, onError: () => void) =>
+      real((d) => {
+        cb(d, { fromCache: false })
+        onError() // one listener failed (permission, quota)…
+        cb(d, { fromCache: false }) // …while another one still sends
+      }, onError),
+    )
+    setup(store)
+    expect(await screen.findByText(/Couldn't load the requests/)).toBeInTheDocument()
+  })
+})
