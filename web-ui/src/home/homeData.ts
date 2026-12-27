@@ -94,14 +94,14 @@ async function queryRows<T>(
   read: Promise<Response>,
   row: (doc: { name?: unknown; fields?: Record<string, unknown> }) => T[],
 ): Promise<T[] | null> {
-  return read.then(
-    async (r) => {
+  // Any failure (no answer, an error status, or a body that drops mid-way) gives null: only this part is hidden.
+  return read
+    .then(async (r) => {
       if (!r.ok) return null
       const rows = (await r.json()) as { document?: { name?: unknown; fields?: Record<string, unknown> } }[]
       return Array.isArray(rows) ? rows.flatMap((x) => (x.document ? row(x.document) : [])) : null
-    },
-    () => null,
-  )
+    })
+    .catch(() => null)
 }
 
 /**

@@ -1,5 +1,5 @@
 # Implementation review: CX-004 Offers with countdown
-**Status**: In progress
+**Status**: Done
 **Branch**: story/CX-004-offers-countdown  ·  **Issue**: #51  ·  **PR**: —
 
 ## Plan
@@ -86,3 +86,47 @@ money, accounts, contradictions or scope changes). Assigned to this session by t
 - Push or WhatsApp messages about offers: the NTF stories don't include offers.
 - Deleting offers from the screen: an ended offer stays listed under Ended; the rules still allow the owner to
   delete.
+
+## Build notes
+
+- **Seen failing first** (2026-12-27 09:53, on the unchanged code): the offers rules V-1 tests failed (reads were
+  already open, so AC-1 passed); all 6 offers e2e tests failed on both phones; the unit and component tests failed
+  at import. Review fixes: the new `json()`-drops test failed before `queryRows` caught it; the "End now on an
+  ended offer" rules test is proved by the rule mutation below.
+- **First full run (11:42)** failed at rules: the V-1 rules test ended `offers/new` after `h.expect`, which resets
+  the data to the seed, so the update hit a missing document. Fixed in the test (the owner adds it again first);
+  no assertion was weakened.
+- **Second full run (15:34)**: all non-e2e steps passed. e2e found `getByLabel('Offer')` also matching the seeded
+  offer's buttons (now the exact textbox), and `home-speed` expecting one `runQuery` (Home now sends two; each
+  is named by its collection and must still be sent once).
+
+### Mutations
+| Mutation | Caught by |
+|---|---|
+| `activeOffers` keeps an offer at its exact end (`>=`) | offers.test, home.test (3 failed) |
+| `lastDayEnd` ends at the start of the last day | offers.test, owner offers (3 failed) |
+| a past last day accepted | offers.test, owner offers (2 failed) |
+| 61-character title accepted | offers.test, owner offers (2 failed) |
+| Ended list not capped at 5 | owner offers (1 failed) |
+| Home shows offers without the clock filter | home.test (3 failed) |
+| rules: create without `endsAt > request.time` | offers rules |
+| rules: End now may change other fields | offers rules (new assertion) |
+| rules: title up to 61 | offers rules |
+| rules: extra fields allowed | offers rules |
+| rules: no `endsAt is timestamp` | **survived**: equivalent; a non-timestamp end is still refused because comparing it with `request.time` fails. Kept as a guard. |
+
+## Independent review (reviewer agent, 2026-12-27)
+
+Nothing must-fix. Resolved:
+- **SHOULD** a body that drops after a 200 rejected the whole Home load: `queryRows` now catches it, so only the
+  offers (or blocks) are hidden; new test.
+- **SHOULD** the e2e brief offer (12 s) could end before a slow reload: now 45 s, still "less than a minute".
+- **SHOULD** End now on an already-ended offer moved its end date: the rule now requires the offer to be running;
+  new rules test.
+- **NIT** reviving an ended offer by giving it a later end: recorded as decided in C-074.
+- **NIT** focus after a refused save: already returns to the Offer field (it has `autoFocus`); a test now guards it.
+
+Kept, with reasons:
+- **NIT** right after End now, a phone clock behind the server could list the offer under Running now for those
+  seconds. The phone clock is display-only by C-064, and phones keep network time; not worth local state.
+- **NIT** the seeded sample offer ends at seed time + 7 days, not midnight: seed data only, harmless.

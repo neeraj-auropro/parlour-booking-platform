@@ -177,6 +177,8 @@ describe('owner offers (CX-004)', () => {
       "Couldn't save the offer. Check your connection and try again.",
     )
     expect(screen.getByLabelText('Offer')).toHaveValue('Festive offer')
+    // she keeps her place: focus is back in the reopened form, not lost on the page
+    expect(screen.getByLabelText('Offer')).toHaveFocus()
   })
 
   it('a load failure can be retried', async () => {

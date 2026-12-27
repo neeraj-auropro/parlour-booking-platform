@@ -518,6 +518,7 @@ service cloud.firestore {
       allow update: if isOwner() && validOffer(request.resource.data)
         && (request.resource.data.endsAt > request.time
             || (request.resource.data.endsAt == request.time
+                && resource.data.endsAt > request.time
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endsAt'])));
       allow delete: if isOwner();
     }

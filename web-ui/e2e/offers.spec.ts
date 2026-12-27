@@ -66,11 +66,12 @@ test('AC-1: an active offer shows on the home page with a countdown, and disappe
   })
   await page.emulateMedia({ colorScheme: 'light' })
 
-  // One ending in a few seconds: shown, then gone without a reload.
-  await putOffer(`${tag}-brief`, brief, new Date(Date.now() + 12_000))
+  // One ending in under a minute: shown, then gone without a reload. 45 s leaves room for a slow write and reload
+  // late in a full run, and still reads "less than a minute".
+  await putOffer(`${tag}-brief`, brief, new Date(Date.now() + 45_000))
   await page.reload()
   await expect(offerCard(page, brief)).toContainText('Ends in less than a minute')
-  await expect(offerCard(page, brief)).toHaveCount(0, { timeout: 20_000 })
+  await expect(offerCard(page, brief)).toHaveCount(0, { timeout: 60_000 })
   await expect(offerCard(page, title)).toBeVisible()
 })
 

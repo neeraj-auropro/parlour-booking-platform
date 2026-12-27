@@ -463,6 +463,27 @@ describe('offers on the home page (CX-004)', () => {
     expect(partial?.name).toBe('Rose')
     expect(partial?.blocks).toEqual([])
     expect(partial?.offers).toBeNull()
+
+    // Headers arrive (200) but the body drops on flaky 4G: still only the offers are hidden.
+    const dropped = () => {
+      const r = new Response('[]')
+      vi.spyOn(r, 'json').mockRejectedValue(new TypeError('network error'))
+      return r
+    }
+    const bodyDrops = vi.fn((...[url, init]: [string, RequestInit?]) =>
+      Promise.resolve(url !== QUERY ? rose() : isOffers(init) ? dropped() : new Response('[]')),
+    )
+    const cut = await restHomeStore(
+      BASE,
+      'k',
+      bodyDrops as unknown as typeof fetch,
+      undefined,
+      undefined,
+      now,
+    ).load()
+    expect(cut?.name).toBe('Rose')
+    expect(cut?.blocks).toEqual([])
+    expect(cut?.offers).toBeNull()
   })
 
   it('AC-1: uses the offers read index.html started early, once', async () => {

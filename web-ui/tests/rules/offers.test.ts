@@ -93,5 +93,7 @@ describe('offers rules', () => {
     )
     // An ended offer stays ended: no edits but a fresh end time still to come.
     await h.denied('owner', (db) => db.doc('offers/ended').update({ title: 'Diwali glow again' }))
+    // End now only ends a running offer: ending an ended one again would move its end date.
+    await h.denied('owner', (db) => db.doc('offers/ended').update({ endsAt: serverTimestamp() }))
   })
 })
