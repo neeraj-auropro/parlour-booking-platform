@@ -13,19 +13,42 @@ const WIDTHS = [360, 720, 1080, 1600]
 const KB = 1024
 const BUDGET = { smallest: 45 * KB, any: 300 * KB, preview: 1 * KB }
 
+interface Shot {
+  preview: string
+  files: { width: number; src: string }[]
+}
 interface Manifest {
-  photos: {
+  photos: (Shot & { id: string; alt: string; category: string; width: number; height: number })[]
+  pairs: {
     id: string
     alt: string
     category: string
     width: number
     height: number
-    preview: string
-    files: { width: number; src: string }[]
+    before: Shot
+    after: Shot
   }[]
 }
 
 const manifest = (): Manifest => JSON.parse(readFileSync(MANIFEST, 'utf8')) as Manifest
+/** Every served picture: gallery photos (CX-005) and both sides of each before/after pair (CX-006). */
+const pictures = () => {
+  const m = manifest()
+  return [
+    ...m.photos,
+    ...m.pairs.flatMap((p) => [
+      {
+        ...p.before,
+        id: `${p.id}-before`,
+        alt: p.alt,
+        category: p.category,
+        width: p.width,
+        height: p.height,
+      },
+      { ...p.after, id: `${p.id}-after`, alt: p.alt, category: p.category, width: p.width, height: p.height },
+    ]),
+  ]
+}
 
 /** Width and height from a WebP file's header (lossy VP8, lossless VP8L or extended VP8X). */
 function webpSize(b: Buffer): { width: number; height: number } {
@@ -50,6 +73,25 @@ function walk(dir: string): string[] {
   )
 }
 
+describe('CX-006 before/after files', () => {
+  it('AC-1: there are before/after pairs, and the two sides of each are exactly the same size so they line up', () => {
+    const { pairs } = manifest()
+    expect(pairs.length).toBeGreaterThanOrEqual(1)
+    for (const p of pairs) {
+      expect(p.alt.trim(), p.id).not.toBe('')
+      expect(
+        p.before.files.map((f) => f.width),
+        p.id,
+      ).toEqual(p.after.files.map((f) => f.width))
+      p.before.files.forEach((f, i) => {
+        const b = webpSize(readFileSync(path.join(PUBLIC, f.src)))
+        const a = webpSize(readFileSync(path.join(PUBLIC, p.after.files[i].src)))
+        expect(a, f.src).toEqual(b)
+      })
+    }
+  })
+})
+
 describe('CX-005 gallery files', () => {
   it('V-1: there are gallery photos, each with a description, category and tiny inline preview', () => {
     const { photos } = manifest()
@@ -63,7 +105,7 @@ describe('CX-005 gallery files', () => {
   })
 
   it('V-1: every photo is served as WebP at screen widths, each file the width it claims and no wider than 1600 px', () => {
-    for (const p of manifest().photos) {
+    for (const p of pictures()) {
       const widths = p.files.map((f) => f.width)
       // the usual widths, smallest first, never upscaled beyond the original
       expect(widths, p.id).toEqual(WIDTHS.filter((w) => w <= p.width).concat(p.width < 360 ? [p.width] : []))
@@ -81,7 +123,7 @@ describe('CX-005 gallery files', () => {
   })
 
   it('V-1: no served file carries camera metadata (EXIF, XMP: where GPS lives) or a colour profile', () => {
-    for (const p of manifest().photos) {
+    for (const p of pictures()) {
       for (const f of p.files) {
         const b = readFileSync(path.join(PUBLIC, f.src))
         const chunks: string[] = []
@@ -102,7 +144,7 @@ describe('CX-005 gallery files', () => {
   })
 
   it('V-1: the files are compressed — the phone-grid size within 45 KB, any size within 300 KB', () => {
-    for (const p of manifest().photos) {
+    for (const p of pictures()) {
       p.files.forEach((f, i) => {
         const bytes = statSync(path.join(PUBLIC, f.src)).size
         expect(bytes, f.src).toBeLessThanOrEqual(i === 0 ? BUDGET.smallest : BUDGET.any)
@@ -111,7 +153,7 @@ describe('CX-005 gallery files', () => {
   })
 
   it('V-1: nothing else is served from the gallery folder, and no camera original (JPEG/HEIC) or file over 300 KB anywhere in public/', () => {
-    const listed = new Set(manifest().photos.flatMap((p) => p.files.map((f) => path.join(PUBLIC, f.src))))
+    const listed = new Set(pictures().flatMap((p) => p.files.map((f) => path.join(PUBLIC, f.src))))
     const served = walk(path.join(PUBLIC, 'gallery'))
     expect(served.filter((f) => !listed.has(f))).toEqual([])
     const originals = walk(PUBLIC).filter(

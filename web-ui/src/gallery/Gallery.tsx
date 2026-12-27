@@ -2,19 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { EmptyState } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
+import { BeforeAfter } from './BeforeAfter'
 import { PhotoTile } from './PhotoTile'
 import { PhotoViewer } from './PhotoViewer'
-import { categoriesOf, type Photo } from './photos'
+import { categoriesOf, type Pair, type Photo } from './photos'
 
 const CHIP = 'min-h-tap shrink-0 rounded-round border px-4 font-semibold'
 /** The first two rows are on screen at once; the rest load as she scrolls near them. */
 const EAGER = 4
 
-/** CX-005 gallery (prototype `#gallery`): category chips, a two-column grid, a tap opens the photo full screen. */
-export function Gallery({ photos }: { photos: Photo[] }) {
+/**
+ * CX-005 gallery (prototype `#gallery`): category chips, a two-column grid, a tap opens the photo full screen.
+ * CX-006: before/after pairs follow in their own section; the *Before / after* chip shows only them (C-059).
+ */
+export function Gallery({ photos, pairs = [] }: { photos: Photo[]; pairs?: Pair[] }) {
   const [category, setCategory] = useState<string | null>(null)
-  const categories = categoriesOf(photos)
-  const shown = category === null ? photos : photos.filter((p) => p.category === category)
+  const [pairsOnly, setPairsOnly] = useState(false)
+  const categories = categoriesOf([...photos, ...pairs])
+  const shown = pairsOnly ? [] : category === null ? photos : photos.filter((p) => p.category === category)
+  const shownPairs = category === null ? pairs : pairs.filter((p) => p.category === category)
 
   // The open photo lives in the history entry, so the phone's Back closes the viewer instead of leaving the gallery
   // (C-058). Opening adds an entry; moving between photos replaces it. × and Escape close the viewer at once and then
@@ -55,7 +61,7 @@ export function Gallery({ photos }: { photos: Photo[] }) {
   return (
     <section className="flex flex-col gap-4">
       <h1 className="font-heading text-heading">Gallery</h1>
-      {photos.length === 0 ? (
+      {photos.length === 0 && pairs.length === 0 ? (
         <EmptyState
           title="Photos coming soon"
           text="Our work will be shown here. Meanwhile, see what we offer."
@@ -67,10 +73,10 @@ export function Gallery({ photos }: { photos: Photo[] }) {
         />
       ) : (
         <>
-          {categories.length > 1 && (
+          {(categories.length > 1 || pairs.length > 0) && (
             <div role="group" aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4">
               {[null, ...categories].map((c) => {
-                const on = category === c
+                const on = !pairsOnly && category === c
                 return (
                   <button
                     key={c ?? 'all'}
@@ -79,27 +85,53 @@ export function Gallery({ photos }: { photos: Photo[] }) {
                     className={`${CHIP} ${on ? 'border-primary bg-primary text-primary-ink' : 'border-line bg-surface'}`}
                     onClick={() => {
                       setCategory(c)
+                      setPairsOnly(false)
                     }}
                   >
                     {c ?? 'All'}
                   </button>
                 )
               })}
+              {pairs.length > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={pairsOnly}
+                  className={`${CHIP} ${pairsOnly ? 'border-primary bg-primary text-primary-ink' : 'border-line bg-surface'}`}
+                  onClick={() => {
+                    setCategory(null)
+                    setPairsOnly(true)
+                  }}
+                >
+                  Before / after
+                </button>
+              )}
             </div>
           )}
-          <ul ref={list} role="list" aria-label="Photos" className="grid grid-cols-2 gap-3">
-            {shown.map((p, i) => (
-              <PhotoTile
-                key={p.id}
-                photo={p}
-                eager={i < EAGER}
-                onOpen={() => {
-                  pushed.current = true
-                  show(i, false)
-                }}
-              />
-            ))}
-          </ul>
+          {shown.length > 0 && (
+            <ul ref={list} role="list" aria-label="Photos" className="grid grid-cols-2 gap-3">
+              {shown.map((p, i) => (
+                <PhotoTile
+                  key={p.id}
+                  photo={p}
+                  eager={i < EAGER}
+                  onOpen={() => {
+                    pushed.current = true
+                    show(i, false)
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+          {shownPairs.length > 0 && (
+            <section aria-labelledby="before-after" className="flex flex-col gap-4">
+              <h2 id="before-after" className="font-heading text-title">
+                Before &amp; after
+              </h2>
+              {shownPairs.map((p) => (
+                <BeforeAfter key={p.id} pair={p} />
+              ))}
+            </section>
+          )}
         </>
       )}
       {open !== null && (
