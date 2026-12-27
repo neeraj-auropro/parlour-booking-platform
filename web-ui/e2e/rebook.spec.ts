@@ -5,6 +5,10 @@ import { shortDate } from '../src/booking/blocks'
 import { ADMIN, DOCS, storedUser, testDay } from './support'
 
 const DAY = testDay()
+// Every test first signs a guest in through a whole booking flow (guest()). Late in a full Windows run each WebKit
+// action takes ~7 s, so 3 × 30 s ran out mid-flow (traces, 2026-12-27); alone each test takes under 20 s.
+test.describe.configure({ timeout: 180_000 })
+
 const made: string[] = []
 const restore: (() => Promise<unknown>)[] = []
 const lastMonth = new Date(Date.now() - 30 * 86_400_000).toLocaleDateString('en-CA', {
@@ -88,9 +92,6 @@ async function bookAgain(page: Page) {
 test("AC-1: Book again on a past booking preselects the same services at today's prices and opens Pick a time", async ({
   page,
 }, info) => {
-  // Two whole booking flows (the guest() set-up, then Book again through to Request booking). Late in a full
-  // Windows run each WebKit action takes ~7 s, so 3 × 30 s ran out mid-flow; alone it takes ~15 s.
-  test.setTimeout(180_000)
   const me = await guest(page)
   const id = `again-${info.project.name}`
   await pastVisit(id, me, [item('s5', 'Fruit facial', 60, 800), item('s1', 'Eyebrow threading', 15, 50)])
@@ -145,7 +146,6 @@ test("AC-1: Book again on a past booking preselects the same services at today's
 test('V-1: hidden or deleted services are left out with a note, not silently dropped', async ({
   page,
 }, info) => {
-  test.slow()
   const me = await guest(page)
   // The owner hides Upper lip after her visit.
   const hide = (visible: boolean) =>
@@ -174,7 +174,6 @@ test('V-1: hidden or deleted services are left out with a note, not silently dro
 test('Book again is reachable by keyboard and opens Pick a time, with no console errors', async ({
   page,
 }, info) => {
-  test.slow()
   const me = await guest(page)
   await pastVisit(`again-keys-${info.project.name}`, me, [item('s5', 'Fruit facial', 60, 800)])
   // Collected from here on, after her guest request (the write that triggers WebKit's known Windows message).
