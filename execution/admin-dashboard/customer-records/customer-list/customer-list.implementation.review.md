@@ -106,6 +106,25 @@ test:e2e          172 passed, 4 failed (all iPhone, none touch this story):
 evidence (EVIDENCE_STORY=ADM-003): 4 passed → screenshots/
 ```
 
+### Full local suite again (after merging dev up to #144; slot 1, PARLOUR_PORT_BASE=auto → 22210, 2026-12-28 01:18–02:34)
+The merges brought in #141, #143 and #144. My clarification C-074 clashed with CX-004's and is now **C-085**.
+```
+npm ci            exit 0
+npm run check     under full load: 6 timeouts, then 1 (slots-page "after 10 s" test from #144);
+                  slots-page alone 3/3 passed; check on the final head: 60 files, 549 tests passed  exit 0
+npm run build     exit 0
+test:scaffold     under load failed on the same check; on the final head 9 passed                 exit 0
+generate          no diff on the final head · lint-plan: 68 stories, no cycles · test-tools OK
+test:rules        47 files, 137 tests passed                                                     exit 0
+test:e2e          184 passed, 6 failed (all iPhone, none touch this story); re-run alone:
+  double-booking, google-sign-in, hours, pending-requests, reschedule  passed → load flakes
+  owner-sign-in AC-1   fails again: known local Windows-WebKit issue, also on dev, green on CI
+evidence (EVIDENCE_STORY=ADM-003): 4 passed → screenshots/
+```
+Then #145 (plan only: specs, mocks, catalogue, clarification index; no app code) was merged as well. The board was
+taken from dev and rebuilt with `generate`. After that, generate had no diff, lint-plan passed, and check (549) and
+scaffold (9) passed.
+
 ## Verification
 - AC-1: `customers.test.tsx` (unit + screen, 9 tests), `tests/rules/customer-list.test.ts`, `e2e/customer-list.spec.ts`.
 - Screenshots in `screenshots/`: 360 px Android and iPhone, light and dark (list, search by name, search by number,
