@@ -1,5 +1,5 @@
 # Implementation review: ADM-001 Today's appointments
-**Status**: Built, not pushed (waiting for a full suite on the latest dev)
+**Status**: Done
 **Branch**: story/ADM-001-today-view  ·  **Issue**: #61  ·  **PR**: —
 
 ## Plan
@@ -144,12 +144,34 @@ while loading, reschedule banner, midnight, empty-day stats, last list on error)
   in owner, blocks and packages tests, which pass alone 34/34. Full e2e 172 passed, 4 failed (all iPhone):
   double-booking, guest-details and pending-requests pass when re-run alone; owner-sign-in AC-1 is the known one.
 
-## Where I stopped (2026-12-27, 23:30)
+## Run a6 (2026-12-28, commit 2ec2cfb on dev 239d706, emulator slot 3, ports 22700–22709)
 
-**Not pushed.** dev moved this evening (#141, #143, #144), and the parent asked me to merge it before pushing. A full
-suite on the merged branch takes about 45 minutes and could not finish before the 23:30 end of the window.
+| Step | Result |
+|---|---|
+| `npm run check` (unit, lint, format, typecheck) | 561/561 |
+| build | OK |
+| worker | 60/60 |
+| plan: generate (no diff), lint-plan, test-tools | OK |
+| rules (`npm run test:rules`) | 137/137 |
+| e2e both phones | 183 passed, 7 failed. All 7 are in specs this story doesn't touch, and all pass when re-run alone (double-booking, hide-service, hold-slot, home-speed, packages ×2), except owner-sign-in AC-1 [iphone], the known local-Windows WebKit failure. `owner-today` passes on both phones. |
 
-Next window, in order:
-1. `git merge origin/dev` (if not already done), resolve, `npm ci` if the lockfile changed.
-2. Full suite with `PARLOUR_PORT_BASE=auto` in an emulator slot.
-3. Push, open the PR into dev (`Closes #61`), get 5/5 green and CLEAN, and message the parent. Do not merge.
+After merging dev 1c53316 (#145, plan only, no app code): generate made no diff, lint-plan and test-tools pass, and
+`npm run check` passed 560/561. The one failure was the slots-page CX-013 timer test (untouched); it passed alone
+(14/14).
+
+## Verified
+
+| Item | Evidence |
+|---|---|
+| AC-1 | `today.test.tsx` AC-1 (sections in order, Confirm and Decline, time order, stats, axe; confirming from Today); `tests/rules/today.test.ts` AC-1 (owner allowed, five roles refused); `e2e/owner-today.spec.ts` AC-1 on both phones and at 820×1180. Mutations caught 4/4. |
+| ui: prototype `#owner-today` | `screenshots/`: heading, stat cards, list rows with chips; requests on Today per C-076 |
+| ui: states | loading skeleton, empty, error with Try again, last list kept on a failed refresh, offline (CX-013): unit tests; empty and success screenshots |
+| ui: 360 px Android + iPhone, light + dark | e2e on both projects; screenshots for each phone and theme; tablet and laptop (C-013) |
+| ui: console, layout shift | rows wait for every name; the requests section shows nothing while loading |
+| ui: keyboard, names, contrast | axe in the AC-1 unit test; rows are links with names; visually hidden h2 labels the list; stats are a `dl`; token colours |
+| data | no rules change (owner list on `bookings`, owner get on `customers`); rules test for all roles; no new writes (Confirm and Decline are BKG-007/008's transactions) |
+| process | READY at start; branch from dev 8b758ca; plan approved (D-007); tests seen failing first; run a6 above |
+
+## Final state
+
+Pushed as `story/ADM-001-today-view`, PR into dev (`Closes #61`).
