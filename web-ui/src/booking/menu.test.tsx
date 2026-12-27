@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { routes } from '../app/routes'
 import { axeViolations } from '../test/axe'
 import { MenuStoreContext, type MenuStore } from './menuStore'
@@ -232,6 +232,106 @@ describe('choose services', () => {
     const empty = memoryStore({ categories: [], services: [], packages: [] })
     setup(empty)
     expect(await screen.findByText('No services yet')).toBeInTheDocument()
+  })
+
+  describe('offline: an empty menu from the phone cache is not an answer (CX-013)', () => {
+    const EMPTY: MenuData = { categories: [], services: [], packages: [] }
+    /** A store whose first answer comes from the cache; `server` pushes the later answer from the server. */
+    function cachedFirst(cached: MenuData) {
+      let listener: ((d: MenuData, meta?: { fromCache: boolean }) => void) | undefined
+      const store: MenuStore = {
+        watch: (cb) => {
+          listener = cb
+          cb(cached, { fromCache: true })
+          return () => {
+            listener = undefined
+          }
+        },
+      }
+      return {
+        store,
+        /** Resolves once the menu screen (a lazy chunk) is subscribed: answers and timers only count from then. */
+        watching: () =>
+          vi.waitFor(() => {
+            expect(listener).toBeDefined()
+          }),
+        server: (d: MenuData) => {
+          act(() => {
+            listener?.(d, { fromCache: false })
+          })
+        },
+      }
+    }
+    let online: MockInstance<() => boolean>
+    beforeEach(() => {
+      online = vi.spyOn(navigator, 'onLine', 'get')
+    })
+    afterEach(() => {
+      online.mockRestore()
+      vi.useRealTimers()
+    })
+
+    it('online: keeps loading until the server answers, never "No services yet" from the empty cache', async () => {
+      online.mockReturnValue(true)
+      const { store, server, watching } = cachedFirst(EMPTY)
+      setup(store)
+      await watching()
+      expect(await screen.findByLabelText('Loading the menu')).toBeInTheDocument()
+      expect(screen.queryByText('No services yet')).not.toBeInTheDocument()
+      server(EMPTY)
+      expect(await screen.findByText('No services yet')).toBeInTheDocument()
+    })
+
+    it('"online" but no internet (data pack over, Wi-Fi sign-in page): after 10 s it says it could not load, not loading forever', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      online.mockReturnValue(true)
+      const { store, watching } = cachedFirst(EMPTY)
+      setup(store)
+      await watching()
+      expect(await screen.findByLabelText('Loading the menu')).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(9_000)
+      })
+      expect(screen.getByLabelText('Loading the menu')).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(1_000)
+      })
+      expect(screen.getByText("Couldn't load the menu.")).toBeInTheDocument()
+      expect(screen.queryByText('No services yet')).not.toBeInTheDocument()
+    })
+
+    it('online: a server answer before 10 s stops the wait (no error later)', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      online.mockReturnValue(true)
+      const { store, server, watching } = cachedFirst(EMPTY)
+      setup(store)
+      await watching()
+      expect(await screen.findByLabelText('Loading the menu')).toBeInTheDocument()
+      server(DATA)
+      expect(await screen.findByRole('button', { name: /^Fruit facial/ })).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(20_000)
+      })
+      expect(screen.queryByText("Couldn't load the menu.")).not.toBeInTheDocument()
+    })
+
+    it('offline: says the menu could not load (with Try again), then shows it when the server answers', async () => {
+      online.mockReturnValue(false)
+      const { store, server, watching } = cachedFirst(EMPTY)
+      setup(store)
+      await watching()
+      expect(await screen.findByText("Couldn't load the menu.")).toBeInTheDocument()
+      expect(screen.getByText('Check your connection and try again.')).toBeInTheDocument()
+      expect(screen.queryByText('No services yet')).not.toBeInTheDocument()
+      server(DATA)
+      expect(await screen.findByRole('button', { name: /^Fruit facial/ })).toBeInTheDocument()
+    })
+
+    it('a menu kept in the cache is shown offline', async () => {
+      online.mockReturnValue(false)
+      setup(cachedFirst(DATA).store)
+      expect(await screen.findByRole('button', { name: /^Fruit facial/ })).toBeInTheDocument()
+    })
   })
 
   it('a load failure can be retried', async () => {
