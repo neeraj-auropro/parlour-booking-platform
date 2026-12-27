@@ -7,7 +7,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { axeViolations } from '../test/axe'
 import { Gallery } from './Gallery'
-import type { Photo } from './photos'
+import type { Pair, Photo } from './photos'
 
 const PREVIEW = 'data:image/webp;base64,UklGRgAAAABXRUJQ'
 
@@ -30,7 +30,7 @@ const PHOTOS = [photo(1), photo(2, 'Hair'), photo(3), photo(4, 'Hair'), photo(5)
 
 let router: ReturnType<typeof createMemoryRouter>
 
-function show(photos: Photo[] = PHOTOS) {
+function show(photos: Photo[] = PHOTOS, pairs: Pair[] = []) {
   router = createMemoryRouter(
     [
       { path: '/', element: <p>Home</p> },
@@ -38,7 +38,7 @@ function show(photos: Photo[] = PHOTOS) {
         path: '/gallery',
         element: (
           <main>
-            <Gallery photos={photos} />
+            <Gallery photos={photos} pairs={pairs} />
           </main>
         ),
       },
@@ -338,5 +338,73 @@ describe('CX-005 image sizes', () => {
     show([small])
     expect(tileImage(0)).toHaveAttribute('srcset', '/gallery/p9-360-x.webp 360w')
     expect(tileImage(0)).toHaveAttribute('src', '/gallery/p9-360-x.webp')
+  })
+})
+
+function pair(n: number, category = 'Bridal'): Pair {
+  const shot = (side: string) => ({
+    preview: PREVIEW,
+    files: [{ width: 360, src: `/gallery/q${String(n)}-${side}.webp` }],
+  })
+  return {
+    id: `q${String(n)}`,
+    alt: `Look ${String(n)}`,
+    category,
+    width: 300,
+    height: 400,
+    before: shot('b'),
+    after: shot('a'),
+  }
+}
+const PAIRS = [pair(1), pair(2, 'Hair')]
+const comparisons = () => screen.queryAllByRole('slider')
+
+describe('CX-006 before and after in the gallery', () => {
+  it('AC-1: the Before / after chip shows only the comparisons', async () => {
+    show(PHOTOS, PAIRS)
+    const chips = screen.getByRole('group', { name: 'Categories' })
+    expect(
+      within(chips)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['All', 'Bridal', 'Hair', 'Before / after'])
+    await userEvent.click(within(chips).getByRole('button', { name: 'Before / after' }))
+    expect(within(chips).getByRole('button', { name: 'Before / after' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.queryByRole('list', { name: 'Photos' })).not.toBeInTheDocument()
+    expect(comparisons().map((s) => s.getAttribute('aria-label'))).toEqual([
+      'Before and after: Look 1',
+      'Before and after: Look 2',
+    ])
+  })
+
+  it('AC-1: All shows the photos and then a Before & after section', () => {
+    show(PHOTOS, PAIRS)
+    expect(tiles()).toHaveLength(6)
+    expect(screen.getByRole('heading', { level: 2, name: 'Before & after' })).toBeInTheDocument()
+    expect(comparisons()).toHaveLength(2)
+  })
+
+  it('AC-1: a category shows its photos and its comparisons', async () => {
+    show(PHOTOS, PAIRS)
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Categories' })).getByRole('button', { name: 'Hair' }),
+    )
+    expect(tiles()).toHaveLength(2)
+    expect(comparisons().map((s) => s.getAttribute('aria-label'))).toEqual(['Before and after: Look 2'])
+  })
+
+  it('AC-1: with no pairs there is no Before / after chip or section', () => {
+    show(PHOTOS, [])
+    expect(screen.queryByRole('button', { name: 'Before / after' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Before & after' })).not.toBeInTheDocument()
+  })
+
+  it('AC-1: with pairs but no photos, the comparisons still show', () => {
+    show([], PAIRS)
+    expect(comparisons()).toHaveLength(2)
+    expect(screen.queryByRole('heading', { name: 'Photos coming soon' })).not.toBeInTheDocument()
   })
 })
