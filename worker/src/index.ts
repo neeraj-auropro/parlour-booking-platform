@@ -2,10 +2,21 @@
 // Every /api/* route requires a valid Firebase ID token; /health is public.
 import type { JWTVerifyGetKey } from 'jose'
 import { bearer, firebaseKeys, verifyFirebaseToken } from './auth'
-import { expireRequests, firestoreRest, type ExpiryResult } from '../../web-ui/src/shared/expireRequests'
+import {
+  expireRequests,
+  firestoreRest,
+  type ExpiryResult,
+  type Firestore,
+} from '../../web-ui/src/shared/expireRequests'
 import { serviceAccountToken } from './serviceAccount'
 import { fcmSender } from './fcm'
 import { pushEvent, restPushStore, type PushSender, type PushStore } from '../../web-ui/src/shared/pushEvents'
+import {
+  restReminderStore,
+  sendReminders,
+  type ReminderResult,
+  type ReminderStore,
+} from '../../web-ui/src/shared/reminders'
 
 export interface Env {
   /** Public: the Firebase project whose ID tokens are accepted (wrangler.toml [vars]). */
@@ -53,20 +64,19 @@ async function pushAndLog(
 }
 
 /**
- * NTF-004: the store and sender, or 'not configured' until the service account is set (C-044, C-066). With the
- * emulator (development) the store is the emulator's and "sending" is only logged: there is no FCM emulator.
+ * Firestore (as the service account) and the sender, or 'not configured' until the service account is set (C-044,
+ * C-066). With the emulator (development) Firestore is the emulator's and "sending" is only logged: there is no FCM
+ * emulator.
  */
-export function pushDeps(env: Env, fetcher: typeof fetch = fetch): PushDeps | 'not configured' {
+function backend(env: Env, fetcher: typeof fetch): { fs: Firestore; sender: PushSender } | 'not configured' {
   const path = `/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   if (env.FIRESTORE_EMULATOR_HOST)
     return {
-      store: restPushStore(
-        firestoreRest({
-          base: `http://${env.FIRESTORE_EMULATOR_HOST}${path}`,
-          token: () => Promise.resolve('owner'),
-          fetch: fetcher,
-        }),
-      ),
+      fs: firestoreRest({
+        base: `http://${env.FIRESTORE_EMULATOR_HOST}${path}`,
+        token: () => Promise.resolve('owner'),
+        fetch: fetcher,
+      }),
       sender: {
         send: (_phone, m) => {
           console.log(`push (development, not sent): ${m.title} | ${m.body}`)
@@ -79,9 +89,7 @@ export function pushDeps(env: Env, fetcher: typeof fetch = fetch): PushDeps | 'n
   let token: Promise<string> | undefined
   const getToken = () => (token ??= serviceAccountToken(sa, fetcher))
   return {
-    store: restPushStore(
-      firestoreRest({ base: `https://firestore.googleapis.com${path}`, token: getToken, fetch: fetcher }),
-    ),
+    fs: firestoreRest({ base: `https://firestore.googleapis.com${path}`, token: getToken, fetch: fetcher }),
     sender: fcmSender({
       projectId: env.FIREBASE_PROJECT_ID,
       appUrl: env.APP_URL ?? env.ALLOWED_ORIGIN ?? '',
@@ -89,6 +97,45 @@ export function pushDeps(env: Env, fetcher: typeof fetch = fetch): PushDeps | 'n
       fetch: fetcher,
     }),
   }
+}
+
+/** NTF-004: the store and sender for booking-event pushes. */
+export function pushDeps(env: Env, fetcher: typeof fetch = fetch): PushDeps | 'not configured' {
+  const b = backend(env, fetcher)
+  return b === 'not configured' ? b : { store: restPushStore(b.fs), sender: b.sender }
+}
+
+/** NTF-005: what the reminders need. */
+export interface ReminderDeps {
+  store: ReminderStore
+  sender: PushSender
+}
+
+export function reminderDeps(env: Env, fetcher: typeof fetch = fetch): ReminderDeps | 'not configured' {
+  const b = backend(env, fetcher)
+  return b === 'not configured' ? b : { store: restReminderStore(b.fs), sender: b.sender }
+}
+
+/**
+ * NTF-005: the reminders due now (24 h and 2 h before each Confirmed booking), once each. Anything still failing
+ * after its retry, and any error, is logged with the booking and counts only — never a phone token.
+ */
+export async function runReminders(
+  env: Env,
+  fetcher: typeof fetch = fetch,
+  deps: ReminderDeps | 'not configured' = reminderDeps(env, fetcher),
+  now: Date = new Date(),
+): Promise<ReminderResult[] | 'not configured'> {
+  if (deps === 'not configured') return deps
+  const results = await sendReminders({ ...deps, now })
+  for (const r of results)
+    if (r.error) console.error(`reminder ${r.kind} ${r.bookingId}: error ${r.error}`)
+    else if (r.failed > 0 || r.gone > 0)
+      console.error(
+        `reminder ${r.kind} ${r.bookingId}: ${String(r.sent)} sent, ${String(r.failed)} failed after retry` +
+          `, ${String(r.gone)} phone(s) no longer registered`,
+      )
+  return results
 }
 
 /**
@@ -232,6 +279,18 @@ export default {
         .catch((e: unknown) => {
           // Messages carry only statuses, never the secret.
           console.error(`expiry failed: ${e instanceof Error ? e.message : 'unknown'}`)
+        }),
+    )
+    // NTF-005: appointment reminders, independent of the expiry run (one failing never stops the other).
+    ctx.waitUntil(
+      runReminders(env)
+        .then((r) => {
+          console.log(
+            r === 'not configured' ? 'reminders: not configured' : `reminders: ${String(r.length)} sent`,
+          )
+        })
+        .catch((e: unknown) => {
+          console.error(`reminders failed: ${e instanceof Error ? e.message : 'unknown'}`)
         }),
     )
   },
