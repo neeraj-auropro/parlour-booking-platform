@@ -4,14 +4,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { firestoreRest } from '../../src/shared/expireRequests'
 import { pushEvent, restPushStore, type PushMessage, type PushSender } from '../../src/shared/pushEvents'
-import { rulesHarness, UID, type Harness } from './harness'
+import { FIRESTORE_HOST, rulesHarness, UID, type Harness } from './harness'
 
 const NAME = 'ntf004-push'
 let h: Harness
 const store = () =>
   restPushStore(
     firestoreRest({
-      base: `http://127.0.0.1:8080/v1/projects/demo-${NAME}/databases/(default)/documents`,
+      base: `http://${FIRESTORE_HOST}/v1/projects/demo-${NAME}/databases/(default)/documents`,
       token: () => Promise.resolve('owner'),
     }),
   )

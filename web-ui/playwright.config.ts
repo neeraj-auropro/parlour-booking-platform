@@ -2,6 +2,7 @@
 // and iPhone Safari). Run via `npm run test:e2e`, which starts the emulators and seeds them first.
 import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
+import { ports } from './scripts/ports.mjs'
 
 // Demo config for the app under test: .env if present, otherwise the committed .env.example.
 function demoEnv(): Record<string, string> {
@@ -16,7 +17,9 @@ function demoEnv(): Record<string, string> {
 
 const env = demoEnv()
 for (const key of ['SEED_OWNER_EMAIL', 'SEED_OWNER_PASSWORD']) process.env[key] ??= env[key]
-const PORT = 5174
+// Every port follows PARLOUR_PORT_BASE (scripts/ports.mjs); unset, the app is served on 5174 as before.
+const P = ports()
+const PORT = P.e2e
 
 export default defineConfig({
   testDir: 'e2e',
@@ -38,6 +41,10 @@ export default defineConfig({
     url: `http://127.0.0.1:${String(PORT)}`,
     reuseExistingServer: false,
     timeout: 60_000,
-    env: Object.fromEntries(Object.entries(env).filter(([k]) => k.startsWith('VITE_'))),
+    env: {
+      ...Object.fromEntries(Object.entries(env).filter(([k]) => k.startsWith('VITE_'))),
+      VITE_FIRESTORE_EMULATOR_HOST: `127.0.0.1:${String(P.firestore)}`,
+      VITE_AUTH_EMULATOR_HOST: `127.0.0.1:${String(P.auth)}`,
+    },
   },
 })

@@ -18,10 +18,11 @@
     "test:coverage": "vitest run --coverage",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run test",
     "test:scaffold": "vitest run --config vitest.scaffold.config.ts",
-    "emulators": "npm exec --yes --engine-strict=false --package=firebase-tools@15.38.1 -- firebase --project demo-parlour --config ../firebase.json emulators:start --only auth,firestore",
+    "emulators": "node scripts/emulators.mjs start",
     "seed": "node scripts/seed.mjs",
-    "test:e2e": "npm exec --yes --engine-strict=false --package=firebase-tools@15.38.1 -- firebase --project demo-parlour --config ../firebase.json emulators:exec --only auth,firestore \"node scripts/seed.mjs && playwright test\"",
-    "test:rules": "npm exec --yes --engine-strict=false --package=firebase-tools@15.38.1 -- firebase --project demo-parlour --config ../firebase.json emulators:exec --only auth,firestore \"vitest run --config vitest.rules.config.ts\""
+    "test:e2e": "node scripts/emulators.mjs exec \"node scripts/seed.mjs && playwright test\"",
+    "test:rules": "node scripts/emulators.mjs exec \"vitest run --config vitest.rules.config.ts\"",
+    "ports": "node scripts/emulators.mjs ports"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "5.3.0",
