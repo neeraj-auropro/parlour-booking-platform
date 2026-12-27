@@ -66,7 +66,25 @@ Approved under standing approval D-007 (parent session, 2026-12-28).
 - Day view: the Today tab (ADM-001).
 - Editing bookings or blocks from the calendar: the booking screen (BKG-010) and Days off (SET-008) do that.
 
+## Built (so far)
+
+- `owner/calendar/week.ts` (`weekOf`, `calendarDays`, `onCalendar`), `calendarStore.ts`, `firebaseCalendarStore.ts`
+  (one range query on `date`, names as Today) and `OwnerCalendar.tsx`, as planned. `/owner/calendar` shows it.
+- The shell test now opens the Settings hub, because the calendar loads data.
+- C-086 recorded in `knowledge/clarification-index.md`.
+
+Tests first:
+- `week.test.ts` failed (module missing) and `calendar.test.tsx` failed against the placeholder (2/2). Both pass
+  now (3/3 and 2/2). The whole unit suite passed 584/584 (the pre-push hook ran it).
+- `tests/rules/calendar.test.ts` AC-1 passes (with today.test.ts: 2/2). Mutation: `allow list: if signedIn()` makes
+  it fail.
+- `e2e/owner-calendar.spec.ts` AC-1 passes on Android and iPhone. Mutation: letting declined bookings onto the
+  calendar makes it fail (Android run).
+
 ## Where I stopped (2026-12-28, 05:30, end of the work window)
 
-See the commit log on the branch and the PR. Next: finish the screen and store, rules and e2e tests, evidence, full
-suite, then mark the PR ready.
+Pushed; draft PR. Still to do, in order:
+1. An offline (CX-013) unit test for the screen and a mocked-Firestore test for `firebaseCalendarStore` (as Today).
+2. Evidence screenshots via `e2e/evidence.spec.ts` (light and dark, both phones; loading, empty, success).
+3. Independent review subagent, then the full local suite with `PARLOUR_PORT_BASE=auto` in an emulator slot.
+4. Status Done with a Verified table, the full checklist in the PR, mark ready, 5/5 green and CLEAN, then report.
