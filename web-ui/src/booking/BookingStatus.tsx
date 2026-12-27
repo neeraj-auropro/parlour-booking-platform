@@ -232,7 +232,7 @@ export default function BookingStatus() {
             <>
               <p className="text-muted">The time to answer has passed. Please book again.</p>
               <Link
-                to="/menu"
+                to={`/booking/${id}/again`}
                 className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
               >
                 Book again
@@ -247,7 +247,7 @@ export default function BookingStatus() {
             The parlour couldn&apos;t answer in time, so the time was released. Please choose another time.
           </p>
           <Link
-            to="/menu"
+            to={`/booking/${id}/again`}
             className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
             Book again
@@ -260,7 +260,7 @@ export default function BookingStatus() {
             The parlour marked this appointment as missed. You're welcome to book again.
           </p>
           <Link
-            to="/menu"
+            to={`/booking/${id}/again`}
             className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
             Book again
@@ -271,7 +271,7 @@ export default function BookingStatus() {
         <div className="flex flex-col gap-3">
           <p className="text-muted">The time is free again for others.</p>
           <Link
-            to="/menu"
+            to={`/booking/${id}/again`}
             className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
             Book again
@@ -284,7 +284,7 @@ export default function BookingStatus() {
             {b.declineReason ? `Reason: ${b.declineReason}` : 'The parlour could not take this booking.'}
           </p>
           <Link
-            to="/menu"
+            to={`/booking/${id}/again`}
             className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
             Book again
