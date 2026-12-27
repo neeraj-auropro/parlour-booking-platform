@@ -81,6 +81,7 @@ Defects that pass casual review. Each needs its own test.
 | Key | Story | Tier |
 |---|---|:--:|
 | [CX-008](../../../customer-experience/showcase/reviews-carousel/reviews-carousel.story.md) | Reviews carousel | S4 |
+| [LNG-001](../../../languages/language-framework/language-switch/language-switch.story.md) | Language framework and switch | S6 |
 
 Check readiness: `make check-deps TIER=S4` — must show `READY` for `CX-007`.
 

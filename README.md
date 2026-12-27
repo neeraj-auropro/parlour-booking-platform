@@ -7,7 +7,7 @@ her phone. Runs entirely on free tiers.
 See [`specs/`](specs/) for the [vision](specs/vision.md), [personas](specs/personas.md),
 [system design](specs/system.md), [architecture](specs/architecture.md) and [technology](specs/technology.md).
 
-> **Status**: planning complete — 7 modules, 25 features, 64 stories with demo pages. No application code yet.
+> **Status**: planning complete — 8 modules, 27 features, 68 stories with demo pages. No application code yet.
 > First READY story: **FND-001 Scaffold the application**.
 
 ## How work flows
