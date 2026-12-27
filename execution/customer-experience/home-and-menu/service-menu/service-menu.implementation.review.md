@@ -1,5 +1,5 @@
 # Implementation review: CX-002 Service menu
-**Status**: In progress
+**Status**: Done
 **Branch**: story/CX-002-service-menu  ·  **Issue**: #49  ·  **PR**: —
 
 ## Plan
@@ -102,8 +102,38 @@ e2e    4 failed: AC-1 and V-1 on Android and iPhone ("toContainText" on the row;
 Green: unit `39 passed`; rules `19 passed` (service-menu plus the existing services, edit-service, hide-service and
 parlour-data tests); e2e `18 passed` (service-menu, menu, services and edit-service on both phones).
 
-## Where this stopped (27 Dec, 23:05, end of the work window)
-- Done: plan, tests first, seen failing, implementation, green targeted runs, C-085, origin/dev merged.
-- Review done and fixed (above).
-- Next: `/verify-story` (§9 table, screenshots: add a CX-002 scenario to `e2e/evidence.spec.ts`), independent review
-  agent, then the full suite in a slot and push, then the PR into dev. Nothing is pushed yet (no full suite run).
+## Verified
+| §9 item | Verdict | Evidence |
+|---|---|---|
+| AC-1 proved by a named test | ✅ | `e2e/service-menu.spec.ts` (Android 360 px + iPhone): "AC-1: services are grouped by category with price, duration and description, and Add to booking on each" (category regions, Fruit facial 1 hr ₹900 with its description, Add to booking on every row, tap → Added ✓ and "1 selected"). Unit `menu.test.tsx` "AC-1:" (grouping, price, duration, description, pressed state, accessible name, axe). Rules `service-menu.test.ts` "AC-1:" (all six identities read) |
+| V-1 owner-only description of at most 120 characters; no empty line | ✅ | Rules "V-1: only the owner adds, edits or removes a description" and "V-1: a description is text of at most 120 characters, never empty or another type" (121 chars, `''`, spaces only, number, boolean, list, map refused). Unit `services.test.tsx` "V-1:" (add, edit, remove; 121 refused, nothing saved) and `menu.test.tsx` "V-1:" ×2 (no description element; spaces only → none). e2e "V-1: the owner adds and removes a short description…" on both phones |
+| Matches the prototype screen | ✅ | `#menu` rows with the description and the pill (C-079, C-085). Screenshots `screenshots/*-{1-menu,2-descriptions,3-added,4-owner-field,5-owner-too-long}.webp`, both phones, light and dark |
+| Loading, empty, error, success states | ✅ | unchanged from BKG-001/CX-013 (skeleton, "Couldn't load the menu." + Try again, "No services yet"; their tests pass); success with and without a description (screenshots, unit); owner field error (screenshot 5, unit, e2e) |
+| 360 px Android Chrome and iPhone Safari | ✅ | both Playwright projects pass `service-menu.spec.ts`, `menu.spec.ts`, `services.spec.ts`, `edit-service.spec.ts`; screenshots for both |
+| No console errors; no layout shift | ✅ | the description is part of the row from the first render (no late insert); no console errors from the menu in the runs |
+| Keyboard; accessible names; focus visible | ✅ | the row stays one `button` with `aria-pressed`; name "<service> … Add to booking" in both states ("Added ✓" is `aria-hidden`); description field labelled with its hint as description; axe clean (unit) |
+| Reduced motion; contrast AA light/dark | ✅ | no new motion; description uses `text-muted`, pill uses the primary pair, both token pairs proved AA by FND-003 V-2 |
+| Firestore rules updated in the same PR | ✅ | `validService` in `firestore.rules` |
+| Rules tests for the five identities | ✅ | `service-menu.test.ts` covers signed out, guest, another guest, customer, another customer and owner; full rules suite 139/139 |
+| Transactions | n/a | each change is a single owner field edit on one document, with no read-then-write |
+| Server timestamps | n/a | no timestamps written |
+| No personal data public | ✅ | a description is parlour copy (seeded placeholders); no names or numbers |
+| Issue READY when work started | ✅ | `check-story-dependencies.py --story CX-002` → `🟢 S4 READY   CX-002   service-menu` |
+| Branch name, cut from latest dev | ✅ | `story/CX-002-service-menu` from `origin/dev`; latest `origin/dev` (239d706) merged in and re-tested |
+| Plan written and approved before coding | ✅ | Plan above, approved under D-007 (design C-079) |
+| Every AC/V has a test seen failing | ✅ | Proved → red runs (unit 3, rules 1, e2e 4 on both phones) |
+| `npm run check` + build pass locally, rules tests | ✅ | Full suite below |
+| No changes outside scope | ✅ | decision C-085; packages keep the tick (noted) |
+| Review complete, Status Done | ✅ | this file |
+| PR template, Closes #49, CI green | see PR | |
+| Reviewed with /review-pr | see PR | |
+
+## Full local suite (28 Dec, parallel slot 3, `PARLOUR_PORT_BASE=auto` → 20760, origin/dev 239d706 merged)
+| Step | Result |
+|---|---|
+| lint (zero warnings), typecheck, build | pass |
+| unit | `542 passed, 3 failed (545)` while three suites shared the machine: the 3 were 5-second timeouts in untouched files (categories, packages, rules); run alone `34 passed (34)`. The CX-002 unit tests pass |
+| rules | `47 files, 139 passed (139)` |
+| e2e (both phones) | `189 passed, 7 failed` in the full run. Alone: home (android) 3 passed, double-booking (iphone) 1 passed, google-sign-in (iphone) 5 passed, hide-service (iphone) 1 passed, pending-requests (iphone) 3 passed; the CX-002 evidence shot (iphone light, menu still loading at 5 s) passed after the wait was raised to 15 s, with `service-menu.spec.ts` 2 passed on iPhone. owner-sign-in AC-1 (iphone) still fails alone: the known Windows-WebKit "rewinding of the data stream" failure that passes on CI Linux. `service-menu.spec.ts` passed on both phones in the full run |
+| scaffold | see PR body (re-run after the unit timeouts) |
+| generate (no diff), lint-plan, test-tools | no diff beyond this story; `Plan lint passed: 68 stories`; `OK` |
