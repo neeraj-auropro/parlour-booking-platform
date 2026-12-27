@@ -67,3 +67,30 @@ booking.
 
 ### Approval
 Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12-27.
+
+## Review fixes (independent review: 1 must-fix, 5 should-fix, all handled)
+1. **Must-fix: one visit was not enough to open offline.** Only `/` was cached on install, and the first visit's
+   scripts loaded before the worker existed, so an app installed straight from a QR scan opened offline to a white
+   screen. Now the worker is a template (`web-ui/sw/sw.js`). The build (`sw/build.ts`, a Vite plugin) writes every
+   built file into it, and it caches them all on install, so screens never opened (lazy chunks) work offline too.
+   Its cache name is a hash of the file list, so each deploy installs a new worker and deletes the old cache (no
+   growth). New e2e: after **one** visit (no warm-up reload), offline, the app opens with the message and the
+   never-opened Services screen loads its own code. The previous e2e reloaded first, which hid the bug.
+2. **Firebase's pages are never stored as the shell.** `/__/` (e.g. `/__/auth/handler`, if the auth domain ever
+   becomes this site) and `/sw.js` pass through. Only a complete HTML page (200, `text/html`) replaces the cached
+   shell, and partial (206) responses are never stored.
+3. **The iPhone steps match current iOS.** "Tap Share (the square with an arrow). On newer iPhones it's in the
+   ••• menu." In Chrome, Firefox, Edge or an in-app browser on iPhone, the steps start with "Open this page in
+   Safari first".
+4. **The offline notice is announced:** an `aria-live="polite"` region is always in the page (empty while online).
+   It is not `role="status"`, which would clash with each screen's own status messages. The test finds it by test id
+   rather than an `aria-label` that would replace the spoken text.
+5. **The owner screens show the offline notice too** (C-069 says every screen).
+6. **No unbounded cache** (see 1).
+- Nits done: no orientation lock (tablets and landscape); manifest `id: "/"`; a refused install dialog is handled.
+  Not done: an iOS splash image (`apple-touch-startup-image`; AC-1's splash is Android, which builds it from the
+  manifest).
+- Mutation note: dropping `installed: true` on `appinstalled` changes nothing on Android, where the cleared offer
+  already hides the banner, and the event never fires on iPhone. It is defensive and kept.
+- Data note: on install the worker downloads every built file once, about 1 MB, including the owner screens. This
+  is the usual cost of a precached installable app; Workbox does the same by default.

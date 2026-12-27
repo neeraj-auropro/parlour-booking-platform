@@ -97,9 +97,13 @@ export async function promptInstall(): Promise<void> {
   const offer = state.offer
   if (!offer) return
   set({ offer: null })
-  await offer.prompt()
-  const { outcome } = await offer.userChoice
-  if (outcome === 'accepted') set({ installed: true })
+  try {
+    await offer.prompt()
+    const { outcome } = await offer.userChoice
+    if (outcome === 'accepted') set({ installed: true })
+  } catch {
+    // Chrome refused to show its dialog (rare): the offer is used up; the banner goes until Chrome offers again.
+  }
 }
 
 /** "Not now": hide the banner on this phone for 14 days. */

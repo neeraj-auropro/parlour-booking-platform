@@ -40,7 +40,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await context.setOffline(true)
     try {
       await page.evaluate('window.scrollTo(0, 0)')
-      await expect(page.getByRole('status', { name: 'Offline' })).toBeVisible()
+      await expect(page.getByTestId('offline-notice')).toContainText('Booking needs internet')
       await shot('3-offline')
     } finally {
       await context.setOffline(false)

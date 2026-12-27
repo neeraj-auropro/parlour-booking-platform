@@ -1,9 +1,10 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
 import { HomeStoreContext, type ParlourHome } from '../home/homeStore'
+import { OwnerLayout } from '../owner/OwnerLayout'
 import { axeViolations } from '../test/axe'
 import { captureInstallPrompt, DISMISS_KEY, resetInstallState, type InstallPromptEvent } from './install'
 
@@ -108,12 +109,26 @@ describe('add to home screen', () => {
     expect(await screen.findByRole('region', { name: 'Add to home screen' })).toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Install' }))
     const help = await screen.findByRole('dialog', { name: 'Add to your home screen' })
-    expect(help).toHaveTextContent('Tap Share (the square with an arrow) at the bottom of Safari.')
+    // Current iOS: Share sits in the toolbar or, on newer iPhones, in the ••• menu; on iPad it is at the top.
+    expect(help).toHaveTextContent(
+      "Tap Share (the square with an arrow). On newer iPhones it's in the ••• menu.",
+    )
     expect(help).toHaveTextContent('Scroll down and tap Add to Home Screen.')
+    expect(help).not.toHaveTextContent('Open this page in Safari first')
     expect(help).toHaveTextContent('Tap Add. The app opens from your home screen like any other.')
     expect(await axeViolations(document.body)).toEqual([])
     await userEvent.setup().click(screen.getByRole('button', { name: 'Got it' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('AC-2: in another iPhone browser (Chrome, an in-app browser) the steps start with opening Safari', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE.replace('Version/17.0', 'CriOS/131.0.0.0'))
+    setup()
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Install' }))
+    const steps = within(await screen.findByRole('dialog', { name: 'Add to your home screen' })).getAllByRole(
+      'listitem',
+    )
+    expect(steps[0]).toHaveTextContent('Open this page in Safari first')
   })
 
   it('Not now hides the banner on this phone for 14 days, then it comes back', async () => {
@@ -137,22 +152,31 @@ describe('add to home screen', () => {
   })
 
   it('V-1: offline, the app says booking needs internet; back online the message goes', async () => {
-    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
     setup()
-    expect(await screen.findByRole('status', { name: 'Offline' })).toHaveTextContent(
-      "You're offline. Booking needs internet — you can still look around.",
-    )
-    online.mockReturnValue(true)
-    act(() => {
-      window.dispatchEvent(new Event('online'))
-    })
-    await waitFor(() => {
-      expect(screen.queryByRole('status', { name: 'Offline' })).toBeNull()
-    })
+    // The live region is always there (empty while online), so screen readers announce the message when it appears.
+    const region = await screen.findByTestId('offline-notice')
+    expect(region).toHaveAttribute('aria-live', 'polite')
+    expect(region).toBeEmptyDOMElement()
     online.mockReturnValue(false)
     act(() => {
       window.dispatchEvent(new Event('offline'))
     })
-    expect(await screen.findByRole('status', { name: 'Offline' })).toBeInTheDocument()
+    expect(region).toHaveTextContent("You're offline. Booking needs internet — you can still look around.")
+    online.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+    expect(region).toBeEmptyDOMElement()
+  })
+
+  it('V-1: the owner screens say it too', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    render(
+      <MemoryRouter>
+        <OwnerLayout />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('offline-notice')).toHaveTextContent('Booking needs internet')
   })
 })

@@ -82,18 +82,38 @@ test('AC-1: the production build is installable on Android Chrome (no installabi
   expect(installabilityErrors).toEqual([])
 })
 
-test('V-1: offline, the app shell opens and says booking needs internet', async ({ page, context }) => {
-  await controlled(page)
-  await expect(page.getByRole('status', { name: 'Offline' })).toHaveCount(0)
+const OFFLINE = "You're offline. Booking needs internet — you can still look around."
+
+test('V-1: after one visit, offline, the app shell opens and says booking needs internet', async ({
+  page,
+  context,
+}) => {
+  // One visit only (no warm-up reload): she scans the QR code, installs, and later opens the app without internet.
+  await page.goto(URL_)
+  await page.evaluate('navigator.serviceWorker.ready.then(() => true)')
+  // Installed: every built file is cached (the worker lists them), not only what this first visit loaded.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        'caches.keys().then((k) => Promise.all(k.map((n) => caches.open(n).then((c) => c.keys())))).then((r) => r.flat().length)',
+      ),
+    )
+    .toBeGreaterThan(5)
+  await expect(page.getByTestId('offline-notice')).toBeEmpty()
   await context.setOffline(true)
   try {
     await page.reload()
     // The shell comes from the service worker: the hero and Book now draw, and the app says what needs internet.
     await expect(page.getByRole('link', { name: 'Book now' })).toBeVisible()
-    await expect(page.getByRole('status', { name: 'Offline' })).toHaveText(
-      "You're offline. Booking needs internet — you can still look around.",
-    )
-    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+    await expect(page.getByTestId('offline-notice')).toHaveText(OFFLINE)
+    // A screen she never opened (its own lazy chunk) opens offline too, with the same message.
+    await page.getByRole('link', { name: 'Services' }).click()
+    await expect(page).toHaveURL(/\/menu$/)
+    // The menu screen's own code ran (its data needs internet: loading or "Couldn't load"), not the app's error page.
+    await expect(
+      page.getByRole('status', { name: 'Loading the menu' }).or(page.getByText("Couldn't load the menu.")),
+    ).toBeVisible()
+    await expect(page.getByTestId('offline-notice')).toHaveText(OFFLINE)
   } finally {
     await context.setOffline(false)
   }

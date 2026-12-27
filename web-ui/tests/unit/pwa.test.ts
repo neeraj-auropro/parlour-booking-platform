@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { serviceWorkerSource } from '../../sw/build'
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const read = (p: string) => readFileSync(path.join(WEB, p), 'utf8')
@@ -46,6 +47,8 @@ describe('installable app', () => {
     expect(m.start_url).toBe('/')
     expect(m.scope).toBe('/')
     expect(m.display).toBe('standalone') // full screen, no browser bar
+    expect(m).not.toHaveProperty('orientation') // tablets and landscape stay usable
+    expect((m as Manifest & { id?: string }).id).toBe('/') // the app keeps its identity if start_url changes
     // The splash screen is drawn from the name, the background colour and the icon: the brand's own colours.
     expect(m.background_color.toLowerCase()).toBe(token('bg'))
     expect(m.theme_color.toLowerCase()).toBe(token('primary'))
@@ -77,16 +80,37 @@ describe('installable app', () => {
     expect(html).toMatch(/<meta name="apple-mobile-web-app-title" content="[^"]+" \/>/)
   })
 
-  it('V-1: the service worker keeps the app shell for offline use and never caches Firebase traffic', () => {
-    const sw = read('public/sw.js')
+  it('V-1: the build writes every built file into the service worker, so even a first visit works offline', () => {
+    const template = read('sw/sw.js')
+    const files = ['/assets/index-abc.js', '/assets/index-def.css', '/assets/MenuPage-123.js']
+    const sw = serviceWorkerSource(template, files)
+    for (const f of files) expect(sw).toContain(JSON.stringify(f))
+    expect(sw).not.toContain('__PRECACHE__')
+    expect(sw).not.toContain('__VERSION__')
+    // A new deploy (other files) gives a new worker and a new cache name, so old files are dropped on activate.
+    const next = serviceWorkerSource(template, ['/assets/index-xyz.js'])
+    expect(next).not.toBe(sw)
+    expect(/const VERSION = '([0-9a-f]{12})'/.exec(next)?.[1]).not.toBe(
+      /const VERSION = '([0-9a-f]{12})'/.exec(sw)?.[1],
+    )
+    expect(serviceWorkerSource(template, [...files].reverse())).toBe(sw) // order never matters
+  })
+
+  it('V-1: the service worker never caches Firebase traffic, Firebase pages or anything but a good page as the shell', () => {
+    const sw = read('sw/sw.js')
     expect(sw).toMatch(/addEventListener\('fetch'/)
     // Only this site's own GET requests are handled; Firestore, Auth and every other origin pass straight through.
     expect(sw).toMatch(/url\.origin !== self\.location\.origin/)
     expect(sw).toMatch(/request\.method !== 'GET'/)
-    // Pages fall back to the cached shell when the network is gone.
-    expect(sw).toMatch(/request\.mode === 'navigate'/)
-    // It is registered from the app, in production builds only (the dev server stays uncached).
-    const main = read('src/main.tsx')
-    expect(main).toMatch(/import\.meta\.env\.PROD[\s\S]*serviceWorker[\s\S]*register\('\/sw\.js'\)/)
+    // Firebase's own pages (/__/auth/handler and the like) are never stored as the app.
+    expect(sw).toMatch(/url\.pathname\.startsWith\('\/__\/'\)/)
+    // The shell is replaced only by a complete HTML page; partial (206) or error responses are never stored.
+    expect(sw).toMatch(/response\.status === 200/)
+    expect(sw).toMatch(/text\/html/)
+    // It is registered from the app, in production builds only (the dev server stays uncached), and built by Vite.
+    expect(read('src/main.tsx')).toMatch(
+      /import\.meta\.env\.PROD[\s\S]*serviceWorker[\s\S]*register\('\/sw\.js'\)/,
+    )
+    expect(read('vite.config.ts')).toMatch(/serviceWorkerPlugin\(\)/)
   })
 })

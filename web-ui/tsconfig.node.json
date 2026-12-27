@@ -23,6 +23,7 @@
     "e2e",
     "playwright.config.ts",
     "vite.config.ts",
+    "sw/build.ts",
     "vitest.scaffold.config.ts",
     "vitest.rules.config.ts"
   ]

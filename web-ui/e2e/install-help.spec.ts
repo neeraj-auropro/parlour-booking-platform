@@ -14,7 +14,9 @@ test('AC-2: on iPhone Safari, Install shows the Share → Add to Home Screen ste
   }
   await banner.getByRole('button', { name: 'Install' }).click()
   const help = page.getByRole('dialog', { name: 'Add to your home screen' })
-  await expect(help).toContainText('Tap Share (the square with an arrow) at the bottom of Safari.')
+  await expect(help).toContainText(
+    "Tap Share (the square with an arrow). On newer iPhones it's in the ••• menu.",
+  )
   await expect(help).toContainText('Scroll down and tap Add to Home Screen.')
   await expect(help).toContainText('Tap Add. The app opens from your home screen like any other.')
   await help.getByRole('button', { name: 'Got it' }).click()

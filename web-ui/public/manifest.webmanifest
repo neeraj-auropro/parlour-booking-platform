@@ -1,11 +1,11 @@
 {
+  "id": "/",
   "name": "Parlour",
   "short_name": "Parlour",
   "description": "See real free times and request a booking in a minute.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#fbf7f4",
   "theme_color": "#9c3d5e",
   "icons": [
