@@ -1,5 +1,5 @@
 # Implementation review: ADM-001 Today's appointments
-**Status**: In progress
+**Status**: Built, not pushed (waiting for a full suite on the latest dev)
 **Branch**: story/ADM-001-today-view  ·  **Issue**: #61  ·  **PR**: —
 
 ## Plan
@@ -115,25 +115,26 @@ A review subagent read the story, prototype and diff. Fixed:
 Seen failing first: against the previous screen code, 6 of the new unit tests fail (confirm note fades, no section
 while loading, reschedule banner, midnight, empty-day stats, last list on error).
 
-## Where I stopped (2026-12-27, work window ended at 17:30)
+## Test runs (2026-12-27, parallel emulator slots, PARLOUR_PORT_BASE=auto → 22700)
 
-Committed locally on `story/ADM-001-today-view` only. **Not pushed**: the full suite has not run yet.
+- **Rules:** `tests/rules/today.test.ts` passes (rules suite 134/134). Mutation: letting any signed-in user list
+  bookings makes it fail.
+- **e2e `owner-today.spec.ts`:** passes on Android and iPhone (and at 820×1180). Mutations caught: no sort, declined
+  counted as today, requests section removed. Under three suites at once it timed out on WebKit, so it is
+  `test.slow()` like the other seeding specs.
+- **Evidence:** `screenshots/`: empty and today, light and dark, on both phones, plus tablet and laptop (Android,
+  light). The loading screen could not be caught in a browser run (the skeleton is shown by the unit test).
+- **Run a4 (commit a289cc7, dev 90e8602):** build, worker 60/60, plan, rules all pass. Touched specs 13/14 (only
+  owner-sign-in AC-1 [iphone], the known local-Windows WebKit failure). Unit 478/481: three 5 s timeouts under load
+  in owner, blocks and packages tests, which pass alone 34/34. Full e2e 172 passed, 4 failed (all iPhone):
+  double-booking, guest-details and pending-requests pass when re-run alone; owner-sign-in AC-1 is the known one.
 
-Written but **not run yet** (they need the emulators; the lock was held by another session, with one more waiting,
-so a run would not start before 17:30):
-- `web-ui/tests/rules/today.test.ts`: AC-1. The owner may listen to `bookings where date == X`; customer, another
-  customer, guest, another guest and signed out are refused. The owner gets exactly that day's bookings.
-- `web-ui/e2e/owner-today.spec.ts`: AC-1 on both phones and at a tablet width (C-013), seeded over REST:
-  - a waiting request (on `testDay()`) shows in "Waiting for your answer" with Confirm and Decline;
-  - today's two confirmed bookings, seeded out of order, show in time order below it;
-  - a declined one is absent;
-  - screenshot `test-results/evidence/ADM-001-today-<phone>.png`.
+## Where I stopped (2026-12-27, 23:30)
 
-Lint and typecheck pass for both files.
+**Not pushed.** dev moved this evening (#141, #143, #144), and the parent asked me to merge it before pushing. A full
+suite on the merged branch takes about 45 minutes and could not finish before the 23:30 end of the window.
 
-Still to do, in order:
-1. Run both under the emulator queue. Each AC-1 test must be seen passing, and seen failing when the feature is
-   mutated (e.g. drop the sort, or include declined).
-2. Evidence screenshots (360 px, light and dark; loading, empty, error, success) via `e2e/evidence.spec.ts`.
-3. `/verify-story`, the independent review subagent, `python tools/run.py generate`, the full suite under the
-   emulator queue, push, PR into dev (`Closes #61`), then 5/5 green and CLEAN, and message the parent session.
+Next window, in order:
+1. `git merge origin/dev` (if not already done), resolve, `npm ci` if the lockfile changed.
+2. Full suite with `PARLOUR_PORT_BASE=auto` in an emulator slot.
+3. Push, open the PR into dev (`Closes #61`), get 5/5 green and CLEAN, and message the parent. Do not merge.
