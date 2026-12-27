@@ -80,10 +80,11 @@ test.describe('speed', () => {
 
   test('AC-1: usable within 2 seconds on a mid-range phone over 4G', async ({ page }) => {
     const DB = `https://firestore.googleapis.com/v1/projects/${SPEED_PROJECT}/databases/(default)/documents`
-    // Exactly the requests the app must make, each answered from the emulator: GET settings/parlour (CX-001) and
-    // POST :runQuery for today's blocks (CX-003). Anything else is a 404, so a typo in index.html or homeData.ts
-    // fails here. The query's JSON body needs a CORS preflight first: answered after the same 450 ms, so the
-    // blocks read costs two round trips here (conservative; real browsers keep the connection).
+    // Exactly the requests the app must make, each answered from the emulator: GET settings/parlour (CX-001), and
+    // POST :runQuery for today's blocks (CX-003) and for the offers still running (CX-004). Anything else is a 404,
+    // so a typo in index.html or homeData.ts fails here. A query's JSON body needs a CORS preflight first: answered
+    // after the same 450 ms, so each query costs two round trips here (conservative; real browsers keep the
+    // connection). Queries share one URL, so each is told apart by the collection it reads.
     const EXPECTED: Record<string, { to: string; method: string }> = {
       [`${DB}/settings/parlour?key=speed-key`]: { to: `${DOCS}/settings/parlour`, method: 'GET' },
       [`${DB}:runQuery?key=speed-key`]: { to: `${DOCS}:runQuery`, method: 'POST' },
@@ -101,7 +102,12 @@ test.describe('speed', () => {
         await route.fulfill({ status: 204, headers: CORS })
         return
       }
-      asked.push(`${req.method()} ${req.url()}`)
+      const body = req.postData()
+      const from = body
+        ? (JSON.parse(body) as { structuredQuery?: { from?: { collectionId?: string }[] } }).structuredQuery
+            ?.from?.[0]?.collectionId
+        : undefined
+      asked.push(`${req.method()} ${req.url()}${from ? ` ${from}` : ''}`)
       const target = EXPECTED[req.url()] as { to: string; method: string } | undefined
       const res =
         target && target.method === req.method()
@@ -154,9 +160,11 @@ test.describe('speed', () => {
     await seesTheHomePage(page)
     // Each read once, started by index.html and taken by the page — not a second time.
     expect(asked.sort()).toEqual(
-      Object.entries(EXPECTED)
-        .map(([url, t]) => `${t.method} ${url}`)
-        .sort(),
+      [
+        `GET ${DB}/settings/parlour?key=speed-key`,
+        `POST ${DB}:runQuery?key=speed-key blocks`,
+        `POST ${DB}:runQuery?key=speed-key offers`,
+      ].sort(),
     )
   })
 })

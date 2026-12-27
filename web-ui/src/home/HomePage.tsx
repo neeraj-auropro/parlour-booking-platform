@@ -8,7 +8,9 @@ import { BASE_CONTROL } from '../ui/Button'
 import { defaultHomeStore, mapsHref, telHref, whatsappHref } from './homeData'
 import { InstallBanner } from '../install/InstallBanner'
 import { HomeStoreContext, type ParlourHome } from './homeStore'
+import { activeOffers, endsInLabel, type Offer } from './offers'
 import { openStatus, statusLabel, type OpenStatus } from './openNow'
+import { useOfferClock } from './useOfferClock'
 
 /** Shown before the owner has set the parlour up (C-008 placeholder name). */
 const FALLBACK_NAME = 'Parlour'
@@ -127,9 +129,44 @@ function OpenBadge({ home, blocks, now }: { home: ParlourHome; blocks: Block[]; 
 }
 
 /**
+ * CX-004: the offers still running, soonest-ending first, as the prototype's card — what the offer is, "Ends in …"
+ * and See (the menu). The countdown follows the clock and each card leaves on its own when its offer ends (C-075).
+ */
+function OfferCards({ offers, now }: { offers: Offer[]; now: () => Date }) {
+  const at = useOfferClock(now, offers)
+  const shown = activeOffers(offers, at)
+  if (!shown.length) return null
+  return (
+    <section aria-label="Offers" className="flex flex-col gap-3">
+      {shown.map((o) => (
+        <article
+          key={o.id}
+          aria-labelledby={`offer-${o.id}`}
+          className="flex items-center gap-3 rounded-card bg-warning-soft p-4"
+        >
+          <div className="min-w-0 flex-1">
+            <p id={`offer-${o.id}`} className="font-semibold">
+              {o.title}
+            </p>
+            <p className="text-small text-muted">{endsInLabel(o.endsAt.getTime() - at.getTime())}</p>
+          </div>
+          <Link
+            to="/menu"
+            aria-label={`See: ${o.title}`}
+            className={`${BASE_CONTROL} shrink-0 border-line bg-surface text-ink`}
+          >
+            See
+          </Link>
+        </article>
+      ))}
+    </section>
+  )
+}
+
+/**
  * Prototype `#home` (CX-001): who the parlour is, Book now, timings, location and how to reach her. The hero
  * and Book now draw at once; the parlour's details come from one small read and show skeletons meanwhile (V-1).
- * The open-now badge is CX-003; offers, popular services, reviews and install are CX-004, CX-002, CX-008, CX-013.
+ * The open-now badge is CX-003, offers CX-004; popular services, reviews and install are CX-002, CX-008, CX-013.
  */
 export function HomePage() {
   const injected = useContext(HomeStoreContext)
@@ -234,6 +271,8 @@ export function HomePage() {
               )}
             </div>
           )}
+
+          {home?.offers && <OfferCards offers={home.offers} now={store.now ?? systemNow} />}
 
           {home ? (
             <>
