@@ -21,7 +21,8 @@ const ownerPage =
       | 'OwnerRules'
       | 'OwnerEarnings'
       | 'OwnerBooking'
-      | 'OwnerNotifications',
+      | 'OwnerNotifications'
+      | 'OwnerReviews',
   ) =>
   async () => {
     const pages = await import('../owner/pages')
@@ -98,6 +99,8 @@ export const routes: RouteObject[] = [
       { path: 'requests', lazy: ownerPage('OwnerRequests') },
       { path: 'booking/:id', lazy: ownerPage('OwnerBooking') },
       { path: 'notifications', lazy: ownerPage('OwnerNotifications') },
+      // CX-007: she shows or hides customers' reviews (C-070).
+      { path: 'reviews', lazy: ownerPage('OwnerReviews') },
       { path: 'calendar', lazy: ownerPage('OwnerCalendar') },
       { path: 'settings', lazy: ownerPage('OwnerSettings') },
       { path: 'settings/categories', lazy: ownerPage('OwnerCategories') },

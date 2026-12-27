@@ -3,16 +3,12 @@ import { Placeholder } from '../app/Placeholder'
 import { OwnerAccount } from './OwnerAccount'
 
 // data-area marks owner-only code so the FND-005 V-1 build test can find it in every owner chunk.
-export const OwnerToday = () => (
-  <div data-area="owner-area">
-    <Placeholder title="Today" story="ADM-001" />
-  </div>
-)
 export const OwnerCalendar = () => (
   <div data-area="owner-area">
     <Placeholder title="Calendar" story="ADM-002" />
   </div>
 )
+export { OwnerToday } from './today/OwnerToday'
 export { OwnerRequests } from './requests/OwnerRequests'
 export { OwnerNotifications } from './OwnerNotifications'
 export { OwnerBooking } from './booking/OwnerBooking'
@@ -23,6 +19,7 @@ export { OwnerBlocks } from './blocks/OwnerBlocks'
 export { OwnerPackages } from './packages/OwnerPackages'
 export { OwnerOffers } from './offers/OwnerOffers'
 export { OwnerRules } from './rules/OwnerRules'
+export { OwnerReviews } from './reviews/OwnerReviews'
 export { OwnerEarnings } from './earnings/OwnerEarnings'
 
 /** Settings hub: one row per area (SET stories add theirs), then the account (ACC-002). */
@@ -87,6 +84,17 @@ export const OwnerSettings = () => (
         <span>
           <span className="block font-semibold">Booking rules</span>
           <span className="block text-small text-muted">How far ahead and how soon customers can book</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
+      {/* CX-007: until Today (ADM-001) has its Reviews link (C-070). */}
+      <Link
+        to="/owner/reviews"
+        className="flex min-h-tap items-center justify-between rounded-card border border-line bg-surface px-4 py-3"
+      >
+        <span>
+          <span className="block font-semibold">Reviews</span>
+          <span className="block text-small text-muted">Choose which reviews customers see</span>
         </span>
         <span aria-hidden="true">›</span>
       </Link>
