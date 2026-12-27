@@ -1,5 +1,5 @@
 # Implementation review: CX-006 Before and after slider
-**Status**: In progress
+**Status**: Done
 **Branch**: story/CX-006-before-after  ·  **Issue**: #53  ·  **PR**: —
 
 ## Plan
