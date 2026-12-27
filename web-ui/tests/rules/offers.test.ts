@@ -54,7 +54,9 @@ describe('offers rules', () => {
       ONLY_OWNER,
     )
     await h.expect((db) => db.doc('offers/running').update({ endsAt: inDays(10) }), ONLY_OWNER)
-    // End now: the end becomes the server's time.
+    // End now: the end becomes the server's time. (h.expect resets the data to the seed afterwards, so the owner
+    // adds the offer again here before ending it.)
+    await h.allowed('owner', (db) => db.doc('offers/new').set(good()))
     await h.allowed('owner', (db) => db.doc('offers/new').update({ endsAt: serverTimestamp() }))
     await h.allowed('signedOut', async (db) => {
       const ended = (await db.doc('offers/new').get()).get('endsAt') as Timestamp
