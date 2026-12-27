@@ -12,6 +12,40 @@ test.skip(!DIR, 'set EVIDENCE_DIR to capture screenshots')
 const STORY = process.env.EVIDENCE_STORY ?? ''
 
 for (const scheme of ['light', 'dark'] as const) {
+  test(`CX-013 install banner, iPhone steps, offline notice (${scheme})`, async ({ page, context }, info) => {
+    test.skip(STORY !== 'CX-013', 'EVIDENCE_STORY=CX-013')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png` })
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Book now' })).toBeVisible()
+    if (info.project.name !== 'iphone') {
+      // Android: the banner appears when Chrome offers installation (replayed here as Chrome fires it).
+      await page.evaluate(`(() => {
+        const e = new Event('beforeinstallprompt', { cancelable: true })
+        e.prompt = () => Promise.resolve()
+        e.userChoice = Promise.resolve({ outcome: 'dismissed' })
+        window.dispatchEvent(e)
+      })()`)
+    }
+    const banner = page.getByRole('region', { name: 'Add to home screen' })
+    await banner.scrollIntoViewIfNeeded()
+    await shot('1-banner')
+    if (info.project.name === 'iphone') {
+      await banner.getByRole('button', { name: 'Install' }).click()
+      await expect(page.getByRole('dialog', { name: 'Add to your home screen' })).toBeVisible()
+      await shot('2-iphone-steps')
+      await page.getByRole('button', { name: 'Got it' }).click()
+    }
+    await context.setOffline(true)
+    try {
+      await page.evaluate('window.scrollTo(0, 0)')
+      await expect(page.getByRole('status', { name: 'Offline' })).toBeVisible()
+      await shot('3-offline')
+    } finally {
+      await context.setOffline(false)
+    }
+  })
   test(`CX-003 open-now badge (${scheme})`, async ({ page }, info) => {
     test.skip(STORY !== 'CX-003', 'EVIDENCE_STORY=CX-003')
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
