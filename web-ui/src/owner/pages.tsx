@@ -22,6 +22,7 @@ export { OwnerHours } from './hours/OwnerHours'
 export { OwnerBlocks } from './blocks/OwnerBlocks'
 export { OwnerPackages } from './packages/OwnerPackages'
 export { OwnerRules } from './rules/OwnerRules'
+export { OwnerEarnings } from './earnings/OwnerEarnings'
 
 /** Settings hub: one row per area (SET stories add theirs), then the account (ACC-002). */
 export const OwnerSettings = () => (
@@ -75,6 +76,17 @@ export const OwnerSettings = () => (
         <span>
           <span className="block font-semibold">Booking rules</span>
           <span className="block text-small text-muted">How far ahead and how soon customers can book</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
+      {/* ADM-005: Earnings lives here until ADM-001's Today screen links it (C-077). */}
+      <Link
+        to="/owner/earnings"
+        className="flex min-h-tap items-center justify-between rounded-card border border-line bg-surface px-4 py-3"
+      >
+        <span>
+          <span className="block font-semibold">Earnings</span>
+          <span className="block text-small text-muted">Money from completed visits</span>
         </span>
         <span aria-hidden="true">›</span>
       </Link>
