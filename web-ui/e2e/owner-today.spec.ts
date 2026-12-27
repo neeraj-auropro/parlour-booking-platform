@@ -67,14 +67,18 @@ test("AC-1: pending requests show at the top with Confirm and Decline, followed 
       name: { stringValue: name },
       phone: { stringValue: '9876543210' },
     })
-  // A request for a later day still waits for her answer; two confirmed today, seeded out of order; one declined.
+  // A request for a later day still waits for her answer; two confirmed today, seeded out of order (the later one
+  // has the smaller id, so Firestore's id order is not time order); one declined.
   await seed(
     `bookings/today-req-${tag}`,
     booking(`e2e-today-req-${tag}`, 'requested', testDay(), '16:00', 900),
   )
-  await seed(`bookings/today-late-${tag}`, booking(`e2e-today-late-${tag}`, 'confirmed', today, '19:00', 600))
   await seed(
-    `bookings/today-early-${tag}`,
+    `bookings/today-1-late-${tag}`,
+    booking(`e2e-today-late-${tag}`, 'confirmed', today, '19:00', 600),
+  )
+  await seed(
+    `bookings/today-2-early-${tag}`,
     booking(`e2e-today-early-${tag}`, 'confirmed', today, '10:30', 900),
   )
   await seed(`bookings/today-off-${tag}`, booking(`e2e-today-off-${tag}`, 'declined', today, '12:00', 500))
