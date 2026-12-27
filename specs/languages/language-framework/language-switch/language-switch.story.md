@@ -19,7 +19,7 @@
 ## 1. User story
 
 - **As a** customer
-- **I want** to use the app in English, Telugu or Hindi and switch language easily
+- **I want** to use the app in English or Telugu and switch language easily
 - **So that** I can read every screen in the language I am most comfortable with.
 
 ## 2. Business value
@@ -28,7 +28,7 @@ I can read every screen in the language I am most comfortable with. Without this
 
 ## 3. Scope
 
-**In scope** — exactly what §4 describes. The requirement, in the persona's words: *“I want to use the app in English, Telugu or Hindi and switch language easily.”*
+**In scope** — exactly what §4 describes. The requirement, in the persona's words: *“I want to use the app in English or Telugu and switch language easily.”*
 
 **Out of scope** — anything §4 does not require. Related work lives in its own stories:
 
@@ -47,7 +47,7 @@ written and seen failing **before** the implementation.
 ```gherkin
 Given a first visit with no language chosen yet,
 When the app opens,
-Then it uses the first of the browser's preferred languages that is English, Telugu or Hindi (so `te-IN, en` gives Telugu and `en-IN, te` gives English), and English when none is.
+Then it uses the first of the browser's preferred languages that is English or Telugu (so `te-IN, en` gives Telugu and `en-IN, te` gives English), and English when neither is.
 ```
 
 **AC-2**
@@ -55,7 +55,7 @@ Then it uses the first of the browser's preferred languages that is English, Tel
 ```gherkin
 Given any customer screen,
 When she taps the language button in the customer header (next to the bell, shown whether or not she is signed in) or the language row on her profile (Me), and picks a language,
-Then the screen changes to that language at once, without a reload and without losing what she has entered, and the picker names each language in its own script (English, తెలుగు, हिन्दी).
+Then the screen changes to that language at once, without a reload and without losing what she has entered, and the picker names each language in its own script (English, తెలుగు).
 ```
 
 **AC-3**
@@ -78,27 +78,27 @@ Then the choice is saved as `language` on her `customers/{uid}` record, and the 
 
 ```gherkin
 Given a price, a number, a date or a time,
-When it is shown in English, Telugu or Hindi,
+When it is shown in English or Telugu,
 Then it is formatted for that language: rupees with the ₹ sign and Indian grouping (₹1,500; ₹1,00,000), day and month names in that language, 12-hour times in parlour time (Asia/Kolkata), and digits 0–9 (C-082).
 ```
 
 **AC-6**
 
 ```gherkin
-Given Telugu or Hindi text,
+Given Telugu text,
 When the header, the picker, the profile and the home page show it at phone (360 px), tablet (768 px) and laptop (1280 px) width,
-Then every letter renders in a font made for that script (no empty boxes), and no text is cut off, overlaps or makes the page scroll sideways.
+Then every letter renders in a font made for Telugu script (no empty boxes), and no text is cut off, overlaps or makes the page scroll sideways.
 ```
 
 ### Verification traps
 
 Defects that pass casual review. Each needs its own test.
 
-- **V-1** All app text comes from per-language message files (`en`, `te`, `hi`); a test fails when any key in `en` is missing or empty in `te` or `hi`, when `te` or `hi` has a key `en` lacks, or when a key's placeholders (such as `{name}`) differ between languages.
-- **V-2** The order is fixed and tested: `language` on her customer record, then the choice saved on this phone, then the browser's languages, then English. A stored code other than `en`, `te` or `hi` falls back to English without an error. Signing out keeps this phone's choice; a guest who links Google keeps her record and so her language (same uid, D-008).
-- **V-3** The rules let a customer create or change only her own `language`, and only to `en`, `te` or `hi`, alongside the existing name and phone rules (rules tests for every identity); `specs/architecture.md`'s data model lists the field.
+- **V-1** All app text comes from per-language message files (`en`, `te`); a test fails when any key in `en` is missing or empty in `te`, when `te` has a key `en` lacks, or when a key's placeholders (such as `{name}`) differ between languages.
+- **V-2** The order is fixed and tested: `language` on her customer record, then the choice saved on this phone, then the browser's languages, then English. A stored code other than `en` or `te` (including `hi`) falls back to English without an error. Signing out keeps this phone's choice; a guest who links Google keeps her record and so her language (same uid, D-008).
+- **V-3** The rules let a customer create or change only her own `language`, and only to `en` or `te`, alongside the existing name and phone rules (rules tests for every identity); `specs/architecture.md`'s data model lists the field.
 - **V-4** The page's `lang` attribute always matches the language shown, so screen readers pronounce it correctly.
-- **V-5** Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu and Noto Sans Devanagari (SIL Open Font License) shipped with the app and declared with `unicode-range`, so a page load in English requests no Telugu or Devanagari font and the home page still meets CX-001's 2-second goal; the service worker may cache them after load (CX-013 precaches every built file), so Telugu and Hindi also work offline in the installed app (C-082).
+- **V-5** Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu (SIL Open Font License) shipped with the app and declared with `unicode-range`, so a page load in English requests no Telugu font and the home page still meets CX-001's 2-second goal; the service worker may cache them after load (CX-013 precaches every built file), so Telugu also works offline in the installed app (C-082).
 - **V-6** Playwright gains tablet (768 px) and laptop (1280 px) projects for this story's layout checks (C-013: the owner also uses tablets and laptops).
 - **V-7** The prototype gains the language picker (header menu and `#profile`) in the same PR, before the screen code (AI-RULES 8).
 
@@ -126,7 +126,7 @@ Defects that pass casual review. Each needs its own test.
 
 | Key | Story | Tier |
 |---|---|:--:|
-| [LNG-002](../../../languages/translated-app/translate-customer-screens/translate-customer-screens.story.md) | Customer screens in Telugu and Hindi | S6 |
+| [LNG-002](../../../languages/translated-app/translate-customer-screens/translate-customer-screens.story.md) | Customer screens in Telugu | S6 |
 | [LNG-003](../../../languages/translated-app/translate-owner-screens/translate-owner-screens.story.md) | Owner screens in her language | S6 |
 
 Check readiness: `make check-deps TIER=S6` — must show `READY` for `LNG-001`.
@@ -183,11 +183,11 @@ Copy into the PR description and tick only what has evidence.
 - [ ] **AC-6** proved by a named test
 
 ### Verification traps
-- [ ] **V-1** All app text comes from per-language message files (`en`, `te`, `hi`); a test fails when any key in `en` is missing or empty in `te` or `hi`, when `te` or `hi` has a key `en` lacks, or when a key's placeholders (such as `{name}`) differ between languages.
-- [ ] **V-2** The order is fixed and tested: `language` on her customer record, then the choice saved on this phone, then the browser's languages, then English. A stored code other than `en`, `te` or `hi` falls back to English without an error. Signing out keeps this phone's choice; a guest who links Google keeps her record and so her language (same uid, D-008).
-- [ ] **V-3** The rules let a customer create or change only her own `language`, and only to `en`, `te` or `hi`, alongside the existing name and phone rules (rules tests for every identity); `specs/architecture.md`'s data model lists the field.
+- [ ] **V-1** All app text comes from per-language message files (`en`, `te`); a test fails when any key in `en` is missing or empty in `te`, when `te` has a key `en` lacks, or when a key's placeholders (such as `{name}`) differ between languages.
+- [ ] **V-2** The order is fixed and tested: `language` on her customer record, then the choice saved on this phone, then the browser's languages, then English. A stored code other than `en` or `te` (including `hi`) falls back to English without an error. Signing out keeps this phone's choice; a guest who links Google keeps her record and so her language (same uid, D-008).
+- [ ] **V-3** The rules let a customer create or change only her own `language`, and only to `en` or `te`, alongside the existing name and phone rules (rules tests for every identity); `specs/architecture.md`'s data model lists the field.
 - [ ] **V-4** The page's `lang` attribute always matches the language shown, so screen readers pronounce it correctly.
-- [ ] **V-5** Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu and Noto Sans Devanagari (SIL Open Font License) shipped with the app and declared with `unicode-range`, so a page load in English requests no Telugu or Devanagari font and the home page still meets CX-001's 2-second goal; the service worker may cache them after load (CX-013 precaches every built file), so Telugu and Hindi also work offline in the installed app (C-082).
+- [ ] **V-5** Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu (SIL Open Font License) shipped with the app and declared with `unicode-range`, so a page load in English requests no Telugu font and the home page still meets CX-001's 2-second goal; the service worker may cache them after load (CX-013 precaches every built file), so Telugu also works offline in the installed app (C-082).
 - [ ] **V-6** Playwright gains tablet (768 px) and laptop (1280 px) projects for this story's layout checks (C-013: the owner also uses tablets and laptops).
 - [ ] **V-7** The prototype gains the language picker (header menu and `#profile`) in the same PR, before the screen code (AI-RULES 8).
 
