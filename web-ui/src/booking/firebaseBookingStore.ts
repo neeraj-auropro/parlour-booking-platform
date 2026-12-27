@@ -14,10 +14,11 @@ import {
 import { getFirebase } from '../firebase'
 import { bookingDays, daySlots } from './availability'
 import type { Block } from './blocks'
-import { readSettings } from './firebaseSlotStore'
+import { readSettings } from './readSettings'
 import { readHolds } from './holds'
 import type { BookingStore, SavedBooking } from './bookingStore'
 import { writeNotice } from '../notifications/writeNotice'
+import { requestPush } from '../notifications/pushClient'
 import { requestBooking } from './requestBooking'
 import type { SelectedItem } from './selection'
 
@@ -38,8 +39,8 @@ function item(v: unknown): SelectedItem[] {
   ]
 }
 
-/** A booking as she sees it; null when it doesn't exist. */
-function read(snap: DocumentSnapshot): SavedBooking | null {
+/** A booking as she sees it; null when it doesn't exist. Also used by her bookings list (CX-010). */
+export function readBooking(snap: DocumentSnapshot): SavedBooking | null {
   if (!snap.exists()) return null
   const d = snap.data({ serverTimestamps: 'estimate' })
   const items: unknown = d.items
@@ -216,13 +217,17 @@ export function firebaseBookingStore(): BookingStore {
         if (moveRef && has(moveHolds, `${id}_new`))
           tx.update(moveRef, { [`holds.${id}_new`]: deleteField(), released: id })
       })
+      requestPush(id, 'cancelled') // NTF-004
     },
 
     // The booking and its hold in one transaction that re-checks the time first (BKG-004/005, C-040).
-    request: (id, booking, stillFree) => requestBooking(db, id, booking, stillFree),
+    request: async (id, booking, stillFree) => {
+      await requestBooking(db, id, booking, stillFree)
+      requestPush(id, 'requested') // NTF-004
+    },
     async find(id) {
       try {
-        return read(await getDocFromServer(doc(db, 'bookings', id)))
+        return readBooking(await getDocFromServer(doc(db, 'bookings', id)))
       } catch (e) {
         if (refused(e)) return null
         throw e
@@ -232,7 +237,7 @@ export function firebaseBookingStore(): BookingStore {
       onSnapshot(
         doc(db, 'bookings', id),
         (snap) => {
-          cb(read(snap))
+          cb(readBooking(snap))
         },
         (e) => {
           if (refused(e)) cb(null)

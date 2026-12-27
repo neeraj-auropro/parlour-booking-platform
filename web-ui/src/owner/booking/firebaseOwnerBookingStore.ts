@@ -62,6 +62,11 @@ export function firebaseOwnerBookingStore(): OwnerBookingStore {
                   }
                 : null
             })(),
+            suggested:
+              snap.get('suggestedDate') && snap.get('suggestedStart')
+                ? { date: str(snap.get('suggestedDate')), start: str(snap.get('suggestedStart')) }
+                : null,
+            declineReason: str(snap.get('declineReason')),
           }
           if (booking.customerId !== watching) {
             watching = booking.customerId
@@ -86,6 +91,17 @@ export function firebaseOwnerBookingStore(): OwnerBookingStore {
         stopBooking()
         stopCustomer?.()
       }
+    },
+    watchParlourName(cb) {
+      return onSnapshot(
+        doc(db, 'settings', 'parlour'),
+        (snap) => {
+          cb(str(snap.get('name')))
+        },
+        () => {
+          cb('')
+        },
+      )
     },
     // NTF-001: each also tells the customer, in the same transaction (it reads the booking for her and the time).
     async markDone(id) {

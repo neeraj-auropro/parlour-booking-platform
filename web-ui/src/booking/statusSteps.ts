@@ -13,6 +13,15 @@ const CHIPS: Record<string, { label: string; tone: Tone }> = {
   'no-show': { label: 'No-show', tone: 'bad' },
 }
 
+/** The chip's colours per tone (prototype `.chip.ok` / `.warn` / `.info` / `.bad`); shared by CX-009 and CX-010. */
+export const CHIP_TONE: Record<Tone, string> = {
+  ok: 'bg-success-soft text-success',
+  warn: 'bg-warning-soft text-warning',
+  info: 'bg-info-soft text-info',
+  bad: 'bg-danger-soft text-danger',
+  neutral: 'bg-surface-2 text-ink',
+}
+
 export function statusChip(status: string): { label: string; tone: Tone } {
   return CHIPS[status] ?? { label: 'Unknown', tone: 'neutral' }
 }

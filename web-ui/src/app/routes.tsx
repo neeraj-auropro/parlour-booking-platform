@@ -1,9 +1,9 @@
 import type { RouteObject } from 'react-router'
+import { HomePage } from '../home/HomePage'
 import { Skeleton } from '../ui'
 import { CustomerLayout } from './CustomerLayout'
 import { ErrorScreen } from './ErrorScreen'
 import { NotFound } from './NotFound'
-import { Placeholder } from './Placeholder'
 
 const ownerPage =
   (
@@ -33,7 +33,8 @@ export const routes: RouteObject[] = [
     element: <CustomerLayout />,
     errorElement: <ErrorScreen />,
     children: [
-      { index: true, element: <Placeholder title="Home" story="CX-001" /> },
+      // Home (CX-001) is in the entry chunk so it draws at once; it reads its data without Firebase.
+      { index: true, element: <HomePage /> },
       // Menu (BKG-001): its own lazy chunk, so Firebase never loads on the home page.
       { path: 'menu', lazy: async () => ({ Component: (await import('../booking/MenuPage')).default }) },
       // CX-005: the photo gallery, its own lazy chunk (photos are files in the repo, D-002).
@@ -41,7 +42,11 @@ export const routes: RouteObject[] = [
         path: 'gallery',
         lazy: async () => ({ Component: (await import('../gallery/GalleryPage')).default }),
       },
-      { path: 'bookings', element: <Placeholder title="My bookings" story="CX-010" /> },
+      // My bookings (CX-010): its own lazy chunk, like the booking flow.
+      {
+        path: 'bookings',
+        lazy: async () => ({ Component: (await import('../booking/MyBookings')).default }),
+      },
       // Me tab: sign in with Google (ACC-004); its own lazy chunk, like the booking flow.
       { path: 'me', lazy: async () => ({ Component: (await import('../account/MePage')).default }) },
       // Booking flow: its own lazy chunk, so Firebase never loads on the home page (ACC-003)
@@ -61,13 +66,21 @@ export const routes: RouteObject[] = [
         path: 'booking/:id',
         lazy: async () => ({ Component: (await import('../booking/BookingStatus')).default }),
       },
+      // CX-011: Book again — preselects a past booking's services and opens Pick a time.
+      {
+        path: 'booking/:id/again',
+        lazy: async () => ({ Component: (await import('../booking/RebookPage')).default }),
+      },
       // NTF-001: her notifications, opened from the bell.
       {
         path: 'notifications',
         lazy: async () => ({ Component: (await import('../notifications/NotificationsPage')).default }),
       },
-      // The review form is CX-012 (C-043): the invitation already links here.
-      { path: 'booking/:id/review', element: <Placeholder title="Leave a review" story="CX-012" /> },
+      // CX-012: the review form, opened from the status page of a visit marked Done (C-043, C-065).
+      {
+        path: 'booking/:id/review',
+        lazy: async () => ({ Component: (await import('../booking/LeaveReview')).default }),
+      },
       { path: '*', element: <NotFound /> },
     ],
   },

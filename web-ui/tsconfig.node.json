@@ -8,6 +8,8 @@
     "moduleDetection": "force",
     "types": ["node"],
     "noEmit": true,
+    // vite.config.ts imports sw/build.ts with its extension, as Vite's native config loader requires (CX-013)
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
@@ -23,6 +25,7 @@
     "e2e",
     "playwright.config.ts",
     "vite.config.ts",
+    "sw/build.ts",
     "vitest.scaffold.config.ts",
     "vitest.rules.config.ts"
   ]

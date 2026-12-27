@@ -12,6 +12,76 @@ test.skip(!DIR, 'set EVIDENCE_DIR to capture screenshots')
 const STORY = process.env.EVIDENCE_STORY ?? ''
 
 for (const scheme of ['light', 'dark'] as const) {
+  test(`CX-013 install banner, iPhone steps, offline notice (${scheme})`, async ({ page, context }, info) => {
+    test.skip(STORY !== 'CX-013', 'EVIDENCE_STORY=CX-013')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png` })
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Book now' })).toBeVisible()
+    if (info.project.name !== 'iphone') {
+      // Android: the banner appears when Chrome offers installation (replayed here as Chrome fires it).
+      await page.evaluate(`(() => {
+        const e = new Event('beforeinstallprompt', { cancelable: true })
+        e.prompt = () => Promise.resolve()
+        e.userChoice = Promise.resolve({ outcome: 'dismissed' })
+        window.dispatchEvent(e)
+      })()`)
+    }
+    const banner = page.getByRole('region', { name: 'Add to home screen' })
+    await banner.scrollIntoViewIfNeeded()
+    await shot('1-banner')
+    if (info.project.name === 'iphone') {
+      await banner.getByRole('button', { name: 'Install' }).click()
+      await expect(page.getByRole('dialog', { name: 'Add to your home screen' })).toBeVisible()
+      await shot('2-iphone-steps')
+      await page.getByRole('button', { name: 'Got it' }).click()
+    }
+    await context.setOffline(true)
+    try {
+      await page.evaluate('window.scrollTo(0, 0)')
+      await expect(page.getByTestId('offline-notice')).toContainText('Booking needs internet')
+      await shot('3-offline')
+    } finally {
+      await context.setOffline(false)
+    }
+  })
+  test(`CX-003 open-now badge (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'CX-003', 'EVIDENCE_STORY=CX-003')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    await page.goto('/')
+    await expect(page.getByText(/^● ?(Open now|Opens at|Closed today)/)).toBeVisible()
+    await page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-1-home.png` })
+  })
+  test(`CX-001 home page states (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'CX-001', 'EVIDENCE_STORY=CX-001')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    await page.goto('/')
+    await expect(page.getByRole('region', { name: 'Location' })).toBeVisible()
+    await shot('1-home')
+    // Loading: the parlour's details are held back.
+    let release: () => void = () => undefined
+    const held = new Promise<void>((r) => {
+      release = r
+    })
+    await page.route('**/documents/settings/parlour?*', async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.reload()
+    await expect(page.getByRole('status', { name: /Loading/ }).first()).toBeVisible()
+    await shot('2-loading')
+    release()
+    await expect(page.getByRole('region', { name: 'Location' })).toBeVisible()
+    await page.unroute('**/documents/settings/parlour?*')
+    // Error: the read fails (offline).
+    await page.route('**/documents/settings/parlour?*', (route) => route.abort())
+    await page.reload()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await shot('3-error')
+  })
   test(`ACC-003 guest details screens (${scheme})`, async ({ page }, info) => {
     test.skip(STORY !== 'ACC-003', 'EVIDENCE_STORY=ACC-003')
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })

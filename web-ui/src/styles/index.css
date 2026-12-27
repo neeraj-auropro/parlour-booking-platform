@@ -28,6 +28,9 @@
   --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-hero-from: var(--hero-from);
+  --color-hero-to: var(--hero-to);
+  --color-on-hero: var(--on-hero);
 
   --spacing: initial;
   --spacing-*: initial;
@@ -47,6 +50,10 @@
   --spacing-safe-top: calc(var(--space-2) + env(safe-area-inset-top));
   --spacing-safe-x: calc(var(--space-2) + max(env(safe-area-inset-left), env(safe-area-inset-right)));
   --spacing-skeleton: calc(var(--tap) + var(--space-4));
+  /* home hero illustration (CX-001): two tap heights */
+  --spacing-hero-art: calc(var(--tap) * 2);
+  /* home hero tagline: always two lines of the display size (line-height 1.5), so loading moves nothing */
+  --spacing-hero-title: calc(var(--fs-2xl) * 3);
 
   --text-*: initial;
   --text-caption: var(--fs-xs);
