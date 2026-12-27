@@ -829,6 +829,122 @@ Then she sees today's, this week's and this month's totals, plus top services by
             },
         ],
     },
+    {
+        # C-078 (answered 2026-12-27): English, Telugu and Hindi. Choices in C-082, C-083, C-084.
+        "slug": "languages", "name": "Languages", "tier": "S6",
+        "purpose": "The whole app, and every message it sends, in English, Telugu or Hindi (C-078).",
+        "depends": ["accounts-access", "notifications", "customer-experience", "admin-dashboard"],
+        "features": [
+            {
+                "slug": "language-framework", "name": "Language Framework",
+                "purpose": "Message files per language, a language switch, and formatting and fonts that suit each language.",
+                "stories": [
+                    dict(slug="language-switch", title="Language framework and switch", p="P1", who=CUSTOMER,
+                         want="to use the app in English, Telugu or Hindi and switch language easily",
+                         so="I can read every screen in the language I am most comfortable with",
+                         ac="""Given a first visit with no language chosen yet,
+When the app opens,
+Then it uses Telugu if the browser's preferred language is Telugu, Hindi if it is Hindi, and English otherwise.
+
+Given any customer screen,
+When she opens the language picker from the header menu or from her profile and picks a language,
+Then the screen changes to that language at once, without a reload and without losing what she has entered, and the picker names each language in its own script (English, తెలుగు, हिन्दी).
+
+Given she has chosen a language,
+When she opens the app again later on the same phone,
+Then it opens in that language.
+
+Given a signed-in customer who has chosen a language,
+When she signs in on another phone,
+Then the app uses the language saved on her profile.
+
+Given a price, a number, a date or a time,
+When it is shown in English, Telugu or Hindi,
+Then it is formatted for that language: rupees with the ₹ sign and Indian grouping (₹1,500; ₹1,00,000), day and month names in that language, 12-hour times in parlour time (Asia/Kolkata), and digits 0–9 (C-082).
+
+Given Telugu or Hindi text,
+When any screen built so far shows it at phone (360 px), tablet (768 px) and laptop (1280 px) width,
+Then every letter renders in a font made for that script (no empty boxes), and no text is cut off, overlaps or makes the page scroll sideways.""",
+                         verify=["All app text comes from per-language message files (`en`, `te`, `hi`); a test fails when any key in `en` is missing or empty in `te` or `hi`, when `te` or `hi` has a key `en` lacks, or when a key's placeholders (such as `{name}`) differ between languages.",
+                                 "The order is fixed and tested: the language saved on the profile, then the choice saved on this phone, then the browser's language, then English. A stored code other than `en`, `te` or `hi` falls back to English without an error. Signing out keeps this phone's choice.",
+                                 "The rules let a signed-in customer change only her own `language`, and only to `en`, `te` or `hi` (rules tests for every identity).",
+                                 "The page's `lang` attribute always matches the language shown, so screen readers pronounce it correctly.",
+                                 "Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu and Noto Sans Devanagari (SIL Open Font License) shipped with the app, loaded only when that script is on screen; English visitors download no extra font, the home page still meets CX-001's 2-second goal, and Telugu and Hindi work offline in the installed app (CX-013).",
+                                 "The prototype gains the language picker (header menu and `#profile`) in the same PR, before the screen code (AI-RULES 8)."],
+                         after=[]),
+                ],
+            },
+            {
+                "slug": "translated-app", "name": "Translated App",
+                "purpose": "Every customer screen, owner screen and message in the reader's language.",
+                "stories": [
+                    dict(slug="translate-customer-screens", title="Customer screens in Telugu and Hindi", p="P1", who=CUSTOMER,
+                         want="every customer screen in my language",
+                         so="I can browse, book and follow my booking without struggling with English",
+                         ac="""Given the customer has chosen Telugu or Hindi,
+When she goes through every customer screen (home, menu, gallery, sign-in, booking steps, booking status, my bookings, notifications, profile, reviews, install help, offline, not-found and error pages),
+Then every label, button, message, empty, loading and error state, and accessible name is in that language.
+
+Given text the owner typed (parlour name, service and category names, descriptions, packages, offers) or customers wrote (reviews),
+When it shows in any language,
+Then it appears exactly as typed, not translated (C-083).
+
+Given Telugu or Hindi,
+When she requests a booking from the home page to the status page,
+Then every step works exactly as it does in English, including validation messages, on Android Chrome at 360 px and on iPhone Safari.""",
+                         verify=["A test or lint rule fails on hard-coded user-visible text in customer screens (text, `aria-label`, `placeholder`, `title`, `alt`) outside the message files.",
+                                 "Counts use the language's plural rules (`Intl.PluralRules`), and no sentence is built by joining translated fragments, so word order is right in each language.",
+                                 "The Telugu and Hindi texts are AI drafts: the PR says so, attaches 360 px screenshots of every customer screen in both languages for the family's review, and nothing claims they are reviewed (the native-speaker review is a go-live item in `docs/GO-LIVE.md`)."],
+                         after=[]),
+                    dict(slug="translate-owner-screens", title="Owner screens in her language", p="P1", who=OWNER,
+                         want="to choose my own language and see every owner screen in it",
+                         so="I can run my day in the language I read best",
+                         ac="""Given the owner is signed in,
+When she picks English, Telugu or Hindi from her menu,
+Then every owner screen (sign-in, today, requests, booking details, calendar, customers, customer record, earnings, services, categories, packages, hours, breaks, blocked dates, booking rules, reviews, offers) shows in that language, and the choice is saved on her own profile.
+
+Given the owner and a customer have chosen different languages,
+When each uses the app,
+Then each sees her own language; the owner's choice never changes what customers see.
+
+Given text the owner or customers typed (names, phone numbers, services, notes, review comments),
+When it shows on an owner screen in any language,
+Then it appears exactly as typed (C-083).""",
+                         verify=["A test or lint rule fails on hard-coded user-visible text in owner screens outside the message files.",
+                                 "Earnings totals, prices, dates and times are formatted for her language and are the same amounts as in English (tested in all three languages).",
+                                 "Longer Telugu and Hindi words never truncate or hide an action button (Confirm, Decline, Suggest another time, Done, No-show) at 360 px; buttons keep 44 × 44 px targets.",
+                                 "The Telugu and Hindi texts are AI drafts: the PR says so, attaches 360 px screenshots of every owner screen in both languages, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`)."],
+                         after=[]),
+                    dict(slug="messages-in-language", title="Messages in the reader's language", p="P2", who=CUSTOMER,
+                         want="notifications, reminders and WhatsApp texts in my language",
+                         so="every message about my booking is clear to me",
+                         ac="""Given a customer whose language is Telugu or Hindi,
+When a push about her booking is sent (confirmed, declined, new time suggested, expired) or her reminder is sent,
+Then its title and text are in her language, with the day and time formatted for it.
+
+Given the owner's language,
+When she gets a push about a new request or a cancellation, or her morning summary,
+Then it is in her language.
+
+Given a WhatsApp button,
+When the owner messages a customer, or a customer messages the parlour,
+Then the pre-filled text is in the customer's language, with the booking's day, time and services (C-084).
+
+Given a guest who is not signed in,
+When she requests a booking,
+Then her current language is saved with the request, and every message about that booking uses it.
+
+Given a bell notification,
+When the reader opens the bell,
+Then it shows in her current language, including items written before she changed language.""",
+                         verify=["Messages are built from the language code and the booking, never from text sent by the phone; a missing or unknown code, or a missing key, falls back to English and never sends an empty text or a key name (tested on the Worker).",
+                                 "The Worker's Telugu and Hindi texts are covered by the same missing-key check as the app's.",
+                                 "The Telugu and Hindi message texts are AI drafts: the PR lists every message in all three languages for the family's review, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`)."],
+                         after=[]),
+                ],
+            },
+        ],
+    },
 ]
 
 
@@ -840,6 +956,7 @@ RETIRED_NUMBERS = {"parlour-setup": [9]}
 MODULE_CODE = {
     "foundation": "FND", "accounts-access": "ACC", "parlour-setup": "SET", "booking": "BKG",
     "notifications": "NTF", "customer-experience": "CX", "admin-dashboard": "ADM",
+    "languages": "I18N",
 }
 
 # What kind of work each feature is. Drives the standard checks in every story's
@@ -872,9 +989,12 @@ FEATURE_META = {
     "daily-operations": dict(kind=["ui", "data"], screen="owner-today"),
     "customer-records": dict(kind=["ui", "data"], screen="owner-customers"),
     "earnings": dict(kind=["ui", "data"], screen="owner-earnings"),
+    "language-framework": dict(kind=["ui", "data"], screen="profile"),
+    "translated-app": dict(kind=["ui"], screen="home"),
 }
 STORY_KIND = {"auto-expire": ["job", "data"], "own-bookings-only": ["data"], "owner-only-writes": ["data"],
-              "push-booking-events": ["job"], "repo-scaffold": ["infra"], "ci-pipeline": ["infra"]}
+              "push-booking-events": ["job"], "repo-scaffold": ["infra"], "ci-pipeline": ["infra"],
+              "translate-owner-screens": ["ui", "data"], "messages-in-language": ["ui", "job", "data"]}
 STORY_SCREEN = {"confirm-booking": "owner-requests", "decline-booking": "owner-requests",
                 "suggest-new-time": "owner-requests", "mark-done-no-show": "owner-booking",
                 "reschedule-booking": "book-slots", "customer-google-sign-in": "sign-in",
@@ -884,7 +1004,8 @@ STORY_SCREEN = {"confirm-booking": "owner-requests", "decline-booking": "owner-r
                 "calendar-view": "owner-calendar", "customer-history": "owner-customer",
                 "booking-status-page": "booking-status", "leave-review": "booking-status",
                 "manage-packages": "owner-packages", "block-dates": "owner-hours",
-                "app-shell-routing": "not-found", "enable-push": "booking-status"}
+                "app-shell-routing": "not-found", "enable-push": "booking-status",
+                "translate-owner-screens": "owner-today", "messages-in-language": "owner-booking"}
 
 # Dependencies across features or modules, at story level (stricter than module order).
 # "Story X needs story Y merged first." Within-feature order lives in each story's `after`.
@@ -930,4 +1051,12 @@ NEEDS = {
     "today-view": ["confirm-booking", "decline-booking", "mark-done-no-show"],
     "customer-list": ["mark-done-no-show"],
     "earnings-summary": ["mark-done-no-show"],
+    # C-078 (2026-12-27): languages start once every screen is built, so no string moves twice.
+    "language-switch": ["customer-profile", "service-menu", "offers-countdown", "before-after", "approve-reviews",
+                        "reviews-carousel", "today-view", "calendar-view", "customer-list", "customer-history",
+                        "earnings-summary"],
+    "translate-customer-screens": ["language-switch"],
+    "translate-owner-screens": ["language-switch"],
+    "messages-in-language": ["translate-customer-screens", "translate-owner-screens", "notification-bell",
+                             "push-booking-events", "customer-reminders", "owner-morning-summary", "whatsapp-buttons"],
 }

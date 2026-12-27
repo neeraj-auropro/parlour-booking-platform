@@ -68,7 +68,9 @@ Defects that pass casual review. Each needs its own test.
 
 **This story unblocks:**
 
-No later story depends directly on this one.
+| Key | Story | Tier |
+|---|---|:--:|
+| [I18N-004](../../../languages/translated-app/messages-in-language/messages-in-language.story.md) | Messages in the reader's language | S6 |
 
 Check readiness: `make check-deps TIER=S4` — must show `READY` for `NTF-005`.
 

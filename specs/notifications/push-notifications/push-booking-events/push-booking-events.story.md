@@ -83,6 +83,7 @@ Defects that pass casual review. Each needs its own test.
 |---|---|:--:|
 | [NTF-005](../../../notifications/reminders/customer-reminders/customer-reminders.story.md) | Appointment reminders | S4 |
 | [NTF-006](../../../notifications/reminders/owner-morning-summary/owner-morning-summary.story.md) | Morning summary | S4 |
+| [I18N-004](../../../languages/translated-app/messages-in-language/messages-in-language.story.md) | Messages in the reader's language | S6 |
 
 Check readiness: `make check-deps TIER=S4` — must show `READY` for `NTF-004`.
 
