@@ -1,5 +1,5 @@
 # Implementation review: ADM-005 Earnings summary
-**Status**: Done
+**Status**: In progress
 **Branch**: story/ADM-005-earnings-summary  ·  **Issue**: #65  ·  **PR**: —
 
 ## Plan
@@ -144,3 +144,18 @@ standing approval D-007; record it and carry on"). Open points are decided by ma
 | Server timestamps | ✅ | nothing is written; "today" is parlour time from `parlourDate` |
 | No personal data public | ✅ | only the owner can list bookings; the screen shows service names and amounts, no customer names |
 | Process items | ✅ | READY at pick; branch from dev 8b758ca with dev merged since; plan approved under D-007; tests seen failing (table above); full suite in the PR; scope = 12 files, all in the plan; no `.only`, `eslint-disable`, `@ts-ignore` or `any` added; generate leaves no diff |
+
+## Open after the independent review (28 Dec, 04:50)
+
+The review found nothing that breaks AC-1, V-1 or V-2. To fix before merge:
+1. **Must-fix:** no test exercises the India time zone on this screen (the plan's "at 23:30 IST" test was not
+   written; the screen tests use a time that is the same day in UTC and IST). Add a screen test at
+   2026-12-31T19:00Z (00:30 IST on 1 Jan): the query starts at Monday 29 Dec and the month reads January.
+2. **Must-fix:** "today" is fixed when the screen opens. Left open past midnight (an installed app), Today and
+   This month keep showing the old day. Recompute it when the app becomes visible again and once a minute.
+3. Nit: the query has no upper bound and also streams future bookings; add `where('date', '<=', today)`, which
+   matches the plan's "reads only this period".
+4. Nit: amounts use `break-all` and can split mid-number at 360 px; use `break-words`.
+5. Kept as is: a package and a service with the same name share one line (C-077 counts a package under its own
+   name; the menu does not use the same name for both). The dummy phone number in the tests is the one dev's
+   specs already use.
