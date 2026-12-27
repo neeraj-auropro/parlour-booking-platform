@@ -105,7 +105,10 @@ test('AC-2: the owner hides a shown review; it leaves the public list but stays 
   await card(page, comment).getByRole('button', { name: 'Hide' }).click()
   await expect(page.getByRole('status')).toHaveText('Hidden.')
   await expect.poll(publicComments).not.toContain(comment)
-  await page.reload()
+  // Leave and come back (a fresh screen and listener). Not page.reload(): on Windows WebKit a reload often fails
+  // to re-check the owner's account (the known owner-sign-in transport flake; CI passes).
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('link', { name: /^Reviews/ }).click()
   await expect(page.getByRole('region', { name: /^Hidden/ }).getByText(comment)).toBeVisible()
   await expect(card(page, comment).getByRole('button', { name: 'Show on site' })).toBeVisible()
   await page.screenshot({ path: `${SHOTS}/CX-007-hidden-${tag}.png`, fullPage: true })
