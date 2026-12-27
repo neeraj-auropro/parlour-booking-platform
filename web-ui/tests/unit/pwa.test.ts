@@ -107,6 +107,9 @@ describe('installable app', () => {
     // The shell is replaced only by a complete HTML page; partial (206) or error responses are never stored.
     expect(sw).toMatch(/response\.status === 200/)
     expect(sw).toMatch(/text\/html/)
+    // Cached files must match the page's own requests even when the server varies on Origin (module scripts are
+    // requested with crossorigin, the precache without): without ignoreVary the app opens offline as a blank page.
+    expect(sw.match(/caches\.match\(/g)?.length).toBe(sw.match(/ignoreVary: true/g)?.length)
     // It is registered from the app, in production builds only (the dev server stays uncached), and built by Vite.
     expect(read('src/main.tsx')).toMatch(
       /import\.meta\.env\.PROD[\s\S]*serviceWorker[\s\S]*register\('\/sw\.js'\)/,

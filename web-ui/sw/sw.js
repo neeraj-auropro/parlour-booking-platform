@@ -45,13 +45,15 @@ self.addEventListener('fetch', (event) => {
           }
           return response
         })
-        .catch(() => caches.match('/').then((cached) => cached || Response.error())),
+        .catch(() => caches.match('/', { ignoreVary: true }).then((cached) => cached || Response.error())),
     )
     return
   }
 
   event.respondWith(
-    caches.match(request).then(
+    // ignoreVary: servers vary on Origin, and the page's module scripts are requested with crossorigin while the
+    // precache stored them without; matching by URL is right for these immutable, hashed files.
+    caches.match(request, { ignoreVary: true }).then(
       (cached) =>
         cached ||
         fetch(request).then((response) => {
