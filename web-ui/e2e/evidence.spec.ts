@@ -112,7 +112,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await shot('2-error')
     await page.getByLabel('Password').fill(OWNER.password)
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
     await shot('3-dashboard')
   })
   test(`ACC-002 owner sign-out screens (${scheme})`, async ({ page }, info) => {
