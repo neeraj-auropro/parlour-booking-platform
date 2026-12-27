@@ -44,7 +44,7 @@ declines or suggests another time, and runs her day from her phone. Built by her
 5. Opening hours per day, break, weekly off
 6. Booking window, minimum notice, request expiry, cancellation cutoff
 7. WhatsApp number and area/address
-8. ~~Languages~~ — answered 2026-12-27: English, Telugu and Hindi (C-078, stories I18N-001…004)
+8. ~~Languages~~ — answered 2026-12-27: English, Telugu and Hindi (C-078, stories LNG-001…004)
 9. The owner's phone model (admin side is designed for it first)
 
 Record each answer in `knowledge/clarification-index.md` when given.

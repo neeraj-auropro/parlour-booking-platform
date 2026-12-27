@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>I18N-004 · Messages in the reader&#x27;s language — story demo</title>
+<title>LNG-004 · Messages in the reader&#x27;s language — story demo</title>
 <style>
 :root{--bg:#fbf6f3;--surface:#fff;--ink:#2b1726;--soft:#6f5867;--line:#ead9d8;--plum:#5a2149;
 --kum:#9e2a3a;--turm:#b9781a;--ok:#1f7a4d;--tint:#f5e7ea;color-scheme:light}
@@ -57,17 +57,17 @@ ul.traps{margin:0;padding-left:20px}ul.traps li{margin:6px 0;max-width:72ch}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../developer-board.html">Developer board</a><span>/</span>
 <span>Languages</span><span>/</span><span>Translated App</span></nav>
 <h1>Messages in the reader&#x27;s language</h1>
-<div class="meta"><span class="tag key">I18N-004</span><span class="tag">Tier S6</span>
+<div class="meta"><span class="tag key">LNG-004</span><span class="tag">Tier S6</span>
 <span class="tag">P2</span><span class="tag">ui, job, data</span></div>
 <div class="story"><p><b>As a</b> customer</p><p><b>I want</b> notifications, reminders and WhatsApp texts in my language</p>
 <p><b>So that</b> every message about my booking is clear to me.</p></div>
 <div class="tools"><button id="copyBranch">Copy branch name</button>
 <a class="btn" href="../../specs/languages/translated-app/messages-in-language/messages-in-language.story.md">Open the story file</a></div>
-<p class="note">Branch <code>story/I18N-004-messages-in-language</code> · Issue <code>[I18N-004] Messages in the reader&#x27;s language</code></p>
+<p class="note">Branch <code>story/LNG-004-messages-in-language</code> · Issue <code>[LNG-004] Messages in the reader&#x27;s language</code></p>
 
 <h2>Where it sits</h2>
-<div class="flow"><div class="col"><h3>Needs merged first</h3><a class="node " href="I18N-002-translate-customer-screens.html"><b>I18N-002</b><span>Customer screens in Telugu and Hindi</span></a><a class="node " href="I18N-003-translate-owner-screens.html"><b>I18N-003</b><span>Owner screens in her language</span></a><a class="node " href="NTF-001-notification-bell.html"><b>NTF-001</b><span>Notification bell</span></a><a class="node " href="NTF-004-push-booking-events.html"><b>NTF-004</b><span>Push booking events</span></a><a class="node " href="NTF-005-customer-reminders.html"><b>NTF-005</b><span>Appointment reminders</span></a><a class="node " href="NTF-006-owner-morning-summary.html"><b>NTF-006</b><span>Morning summary</span></a><a class="node " href="NTF-007-whatsapp-buttons.html"><b>NTF-007</b><span>WhatsApp message buttons</span></a></div><div class="arrow" aria-hidden="true">→</div>
-<div class="col"><h3>This story</h3><div class="node me"><b>I18N-004</b><span>Messages in the reader&#x27;s language</span></div></div>
+<div class="flow"><div class="col"><h3>Needs merged first</h3><a class="node " href="LNG-002-translate-customer-screens.html"><b>LNG-002</b><span>Customer screens in Telugu and Hindi</span></a><a class="node " href="LNG-003-translate-owner-screens.html"><b>LNG-003</b><span>Owner screens in her language</span></a><a class="node " href="NTF-001-notification-bell.html"><b>NTF-001</b><span>Notification bell</span></a><a class="node " href="NTF-004-push-booking-events.html"><b>NTF-004</b><span>Push booking events</span></a><a class="node " href="NTF-005-customer-reminders.html"><b>NTF-005</b><span>Appointment reminders</span></a><a class="node " href="NTF-006-owner-morning-summary.html"><b>NTF-006</b><span>Morning summary</span></a><a class="node " href="NTF-007-whatsapp-buttons.html"><b>NTF-007</b><span>WhatsApp message buttons</span></a></div><div class="arrow" aria-hidden="true">→</div>
+<div class="col"><h3>This story</h3><div class="node me"><b>LNG-004</b><span>Messages in the reader&#x27;s language</span></div></div>
 <div class="arrow" aria-hidden="true">→</div><div class="col"><h3>Unblocks</h3><p class="empty">No later story depends on this directly.</p></div></div>
 
 <h2>Scenarios, step by step</h2>
@@ -92,7 +92,7 @@ Every step must be true in the finished feature, and each scenario needs a test 
 <div class="tools"><button id="copyCheck" class="primary">Copy checklist as markdown</button></div>
 </div>
 <script>
-const D={"branch": "story/I18N-004-messages-in-language", "ac": [{"id": "AC-1", "steps": [{"k": "Given", "t": "a customer whose language is Telugu or Hindi"}, {"k": "When", "t": "a push about her booking is sent (confirmed, declined, new time suggested, expired) or her reminder is sent"}, {"k": "Then", "t": "its title and text are in her language, with the day and time formatted for it."}]}, {"id": "AC-2", "steps": [{"k": "Given", "t": "the owner's language"}, {"k": "When", "t": "she gets a push about a new request or a cancellation, or her morning summary"}, {"k": "Then", "t": "it is in her language."}]}, {"id": "AC-3", "steps": [{"k": "Given", "t": "a WhatsApp button"}, {"k": "When", "t": "the owner messages a customer, or a customer messages the parlour"}, {"k": "Then", "t": "the pre-filled text is in the customer's language, with the booking's day, time and services (C-084)."}]}, {"id": "AC-4", "steps": [{"k": "Given", "t": "a guest who is not signed in"}, {"k": "When", "t": "she requests a booking"}, {"k": "Then", "t": "her current language is saved with the request, and every message about that booking uses it."}]}, {"id": "AC-5", "steps": [{"k": "Given", "t": "a bell notification"}, {"k": "When", "t": "the reader opens the bell"}, {"k": "Then", "t": "it shows in her current language, including items written before she changed language."}]}]};let tab=0,pos=0;
+const D={"branch": "story/LNG-004-messages-in-language", "ac": [{"id": "AC-1", "steps": [{"k": "Given", "t": "a customer whose language is Telugu or Hindi"}, {"k": "When", "t": "a push about her booking is sent (confirmed, declined, new time suggested, expired) or her reminder is sent"}, {"k": "Then", "t": "its title and text are in her language, with the day and time formatted for it."}]}, {"id": "AC-2", "steps": [{"k": "Given", "t": "the owner's language"}, {"k": "When", "t": "she gets a push about a new request or a cancellation, or her morning summary"}, {"k": "Then", "t": "it is in her language."}]}, {"id": "AC-3", "steps": [{"k": "Given", "t": "a WhatsApp button"}, {"k": "When", "t": "the owner messages a customer, or a customer messages the parlour"}, {"k": "Then", "t": "the pre-filled text is in the customer's language, with the booking's day, time and services (C-084)."}]}, {"id": "AC-4", "steps": [{"k": "Given", "t": "a guest who is not signed in"}, {"k": "When", "t": "she requests a booking"}, {"k": "Then", "t": "her current language is saved with the request, and every message about that booking uses it."}]}, {"id": "AC-5", "steps": [{"k": "Given", "t": "a bell notification"}, {"k": "When", "t": "the reader opens the bell"}, {"k": "Then", "t": "it shows in her current language, including items written before she changed language."}]}]};let tab=0,pos=0;
 const $=s=>document.querySelector(s);
 function drawTabs(){$("#tabs").innerHTML=D.ac.map((a,i)=>`<button role="tab" aria-selected="${i===tab}" data-i="${i}">${a.id}</button>`).join("")}
 function drawStage(){const s=D.ac[tab].steps;let then=false;

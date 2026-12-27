@@ -11,9 +11,9 @@ Every customer screen, owner screen and message in the reader's language.
 
 | Key | Story | Priority | Depends on |
 |---|---|:--:|---|
-| I18N-002 | [Customer screens in Telugu and Hindi](translate-customer-screens/translate-customer-screens.story.md) | P1 | I18N-001 |
-| I18N-003 | [Owner screens in her language](translate-owner-screens/translate-owner-screens.story.md) | P1 | I18N-001 |
-| I18N-004 | [Messages in the reader's language](messages-in-language/messages-in-language.story.md) | P2 | I18N-002, I18N-003, NTF-001, NTF-004, NTF-005, NTF-006, NTF-007 |
+| LNG-002 | [Customer screens in Telugu and Hindi](translate-customer-screens/translate-customer-screens.story.md) | P1 | LNG-001 |
+| LNG-003 | [Owner screens in her language](translate-owner-screens/translate-owner-screens.story.md) | P1 | LNG-001 |
+| LNG-004 | [Messages in the reader's language](messages-in-language/messages-in-language.story.md) | P2 | LNG-002, LNG-003, NTF-001, NTF-004, NTF-005, NTF-006, NTF-007 |
 
 ## Out of scope
 

@@ -56,6 +56,6 @@ WhatsApp is a manual fallback button on every booking, never the only channel.
 - **Prices are stored on the booking** at request time; history never changes when prices do.
 
 ## Revisions
-- 2026-12-27: Added Languages (S6, I18N-001…I18N-004) after the person chose English, Telugu and Hindi (C-078); it starts once every screen story is merged.
+- 2026-12-27: Added Languages (S6, LNG-001…LNG-004) after the person chose English, Telugu and Hindi (C-078); it starts once every screen story is merged.
 - 2026-11-26: Added Foundation (S0) and renumbered tiers; story-level dependencies; moved *Mark done or no-show* into Booking; added *See pending requests* and *Approve reviews*.
 - 2026-11-26: Created. Capacity per slot is configurable, default 1, pending the owner's answer (C-001).

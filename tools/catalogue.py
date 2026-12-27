@@ -956,7 +956,7 @@ RETIRED_NUMBERS = {"parlour-setup": [9]}
 MODULE_CODE = {
     "foundation": "FND", "accounts-access": "ACC", "parlour-setup": "SET", "booking": "BKG",
     "notifications": "NTF", "customer-experience": "CX", "admin-dashboard": "ADM",
-    "languages": "I18N",
+    "languages": "LNG",
 }
 
 # What kind of work each feature is. Drives the standard checks in every story's

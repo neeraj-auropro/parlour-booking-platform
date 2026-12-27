@@ -70,7 +70,7 @@ Defects that pass casual review. Each needs its own test.
 
 | Key | Story | Tier |
 |---|---|:--:|
-| [I18N-001](../../../languages/language-framework/language-switch/language-switch.story.md) | Language framework and switch | S6 |
+| [LNG-001](../../../languages/language-framework/language-switch/language-switch.story.md) | Language framework and switch | S6 |
 
 Check readiness: `make check-deps TIER=S5` — must show `READY` for `ADM-002`.
 

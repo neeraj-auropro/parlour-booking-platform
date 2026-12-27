@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>I18N-002 · Customer screens in Telugu and Hindi — story demo</title>
+<title>LNG-002 · Customer screens in Telugu and Hindi — story demo</title>
 <style>
 :root{--bg:#fbf6f3;--surface:#fff;--ink:#2b1726;--soft:#6f5867;--line:#ead9d8;--plum:#5a2149;
 --kum:#9e2a3a;--turm:#b9781a;--ok:#1f7a4d;--tint:#f5e7ea;color-scheme:light}
@@ -57,18 +57,18 @@ ul.traps{margin:0;padding-left:20px}ul.traps li{margin:6px 0;max-width:72ch}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../developer-board.html">Developer board</a><span>/</span>
 <span>Languages</span><span>/</span><span>Translated App</span></nav>
 <h1>Customer screens in Telugu and Hindi</h1>
-<div class="meta"><span class="tag key">I18N-002</span><span class="tag">Tier S6</span>
+<div class="meta"><span class="tag key">LNG-002</span><span class="tag">Tier S6</span>
 <span class="tag">P1</span><span class="tag">ui</span></div>
 <div class="story"><p><b>As a</b> customer</p><p><b>I want</b> every customer screen in my language</p>
 <p><b>So that</b> I can browse, book and follow my booking without struggling with English.</p></div>
 <div class="tools"><button id="copyBranch">Copy branch name</button>
 <a class="btn" href="../../specs/languages/translated-app/translate-customer-screens/translate-customer-screens.story.md">Open the story file</a></div>
-<p class="note">Branch <code>story/I18N-002-translate-customer-screens</code> · Issue <code>[I18N-002] Customer screens in Telugu and Hindi</code></p>
+<p class="note">Branch <code>story/LNG-002-translate-customer-screens</code> · Issue <code>[LNG-002] Customer screens in Telugu and Hindi</code></p>
 
 <h2>Where it sits</h2>
-<div class="flow"><div class="col"><h3>Needs merged first</h3><a class="node " href="I18N-001-language-switch.html"><b>I18N-001</b><span>Language framework and switch</span></a></div><div class="arrow" aria-hidden="true">→</div>
-<div class="col"><h3>This story</h3><div class="node me"><b>I18N-002</b><span>Customer screens in Telugu and Hindi</span></div></div>
-<div class="arrow" aria-hidden="true">→</div><div class="col"><h3>Unblocks</h3><a class="node " href="I18N-004-messages-in-language.html"><b>I18N-004</b><span>Messages in the reader&#x27;s language</span></a></div></div>
+<div class="flow"><div class="col"><h3>Needs merged first</h3><a class="node " href="LNG-001-language-switch.html"><b>LNG-001</b><span>Language framework and switch</span></a></div><div class="arrow" aria-hidden="true">→</div>
+<div class="col"><h3>This story</h3><div class="node me"><b>LNG-002</b><span>Customer screens in Telugu and Hindi</span></div></div>
+<div class="arrow" aria-hidden="true">→</div><div class="col"><h3>Unblocks</h3><a class="node " href="LNG-004-messages-in-language.html"><b>LNG-004</b><span>Messages in the reader&#x27;s language</span></a></div></div>
 
 <h2>Scenarios, step by step</h2>
 <p class="note">Each scenario is an acceptance criterion. Step through it with the buttons or the arrow keys.
@@ -92,7 +92,7 @@ Every step must be true in the finished feature, and each scenario needs a test 
 <div class="tools"><button id="copyCheck" class="primary">Copy checklist as markdown</button></div>
 </div>
 <script>
-const D={"branch": "story/I18N-002-translate-customer-screens", "ac": [{"id": "AC-1", "steps": [{"k": "Given", "t": "the customer has chosen Telugu or Hindi"}, {"k": "When", "t": "she goes through every customer screen (home, menu, gallery, sign-in, booking steps, booking status, my bookings, notifications, profile, reviews, install help, offline, not-found and error pages)"}, {"k": "Then", "t": "every label, button, message, empty, loading and error state, and accessible name is in that language."}]}, {"id": "AC-2", "steps": [{"k": "Given", "t": "text the owner typed (parlour name, service and category names, descriptions, packages, offers) or customers wrote (reviews)"}, {"k": "When", "t": "it shows in any language"}, {"k": "Then", "t": "it appears exactly as typed, not translated (C-083)."}]}, {"id": "AC-3", "steps": [{"k": "Given", "t": "Telugu or Hindi"}, {"k": "When", "t": "she requests a booking from the home page to the status page"}, {"k": "Then", "t": "every step works exactly as it does in English, including validation messages, on Android Chrome at 360 px and on iPhone Safari."}]}]};let tab=0,pos=0;
+const D={"branch": "story/LNG-002-translate-customer-screens", "ac": [{"id": "AC-1", "steps": [{"k": "Given", "t": "the customer has chosen Telugu or Hindi"}, {"k": "When", "t": "she goes through every customer screen (home, menu, gallery, sign-in, booking steps, booking status, my bookings, notifications, profile, reviews, install help, offline, not-found and error pages)"}, {"k": "Then", "t": "every label, button, message, empty, loading and error state, and accessible name is in that language."}]}, {"id": "AC-2", "steps": [{"k": "Given", "t": "text the owner typed (parlour name, service and category names, descriptions, packages, offers) or customers wrote (reviews)"}, {"k": "When", "t": "it shows in any language"}, {"k": "Then", "t": "it appears exactly as typed, not translated (C-083)."}]}, {"id": "AC-3", "steps": [{"k": "Given", "t": "Telugu or Hindi"}, {"k": "When", "t": "she requests a booking from the home page to the status page"}, {"k": "Then", "t": "every step works exactly as it does in English, including validation messages, on Android Chrome at 360 px and on iPhone Safari."}]}]};let tab=0,pos=0;
 const $=s=>document.querySelector(s);
 function drawTabs(){$("#tabs").innerHTML=D.ac.map((a,i)=>`<button role="tab" aria-selected="${i===tab}" data-i="${i}">${a.id}</button>`).join("")}
 function drawStage(){const s=D.ac[tab].steps;let then=false;

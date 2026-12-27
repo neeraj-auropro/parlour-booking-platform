@@ -69,7 +69,7 @@
 | S5 | `ADM-003` | [Customer list](admin-dashboard/customer-records/customer-list/customer-list.story.md) | P2 | BKG-010 | `story/ADM-003-customer-list` |
 | S5 | `ADM-004` | [Customer visit history](admin-dashboard/customer-records/customer-history/customer-history.story.md) | P2 | ADM-003 | `story/ADM-004-customer-history` |
 | S5 | `ADM-005` | [Earnings summary](admin-dashboard/earnings/earnings-summary/earnings-summary.story.md) | P2 | BKG-010 | `story/ADM-005-earnings-summary` |
-| S6 | `I18N-001` | [Language framework and switch](languages/language-framework/language-switch/language-switch.story.md) | P1 | ACC-005, CX-002, CX-004, CX-006, CX-007, CX-008, ADM-001, ADM-002, ADM-003, ADM-004, ADM-005 | `story/I18N-001-language-switch` |
-| S6 | `I18N-002` | [Customer screens in Telugu and Hindi](languages/translated-app/translate-customer-screens/translate-customer-screens.story.md) | P1 | I18N-001 | `story/I18N-002-translate-customer-screens` |
-| S6 | `I18N-003` | [Owner screens in her language](languages/translated-app/translate-owner-screens/translate-owner-screens.story.md) | P1 | I18N-001 | `story/I18N-003-translate-owner-screens` |
-| S6 | `I18N-004` | [Messages in the reader's language](languages/translated-app/messages-in-language/messages-in-language.story.md) | P2 | I18N-002, I18N-003, NTF-001, NTF-004, NTF-005, NTF-006, NTF-007 | `story/I18N-004-messages-in-language` |
+| S6 | `LNG-001` | [Language framework and switch](languages/language-framework/language-switch/language-switch.story.md) | P1 | ACC-005, CX-002, CX-004, CX-006, CX-007, CX-008, ADM-001, ADM-002, ADM-003, ADM-004, ADM-005 | `story/LNG-001-language-switch` |
+| S6 | `LNG-002` | [Customer screens in Telugu and Hindi](languages/translated-app/translate-customer-screens/translate-customer-screens.story.md) | P1 | LNG-001 | `story/LNG-002-translate-customer-screens` |
+| S6 | `LNG-003` | [Owner screens in her language](languages/translated-app/translate-owner-screens/translate-owner-screens.story.md) | P1 | LNG-001 | `story/LNG-003-translate-owner-screens` |
+| S6 | `LNG-004` | [Messages in the reader's language](languages/translated-app/messages-in-language/messages-in-language.story.md) | P2 | LNG-002, LNG-003, NTF-001, NTF-004, NTF-005, NTF-006, NTF-007 | `story/LNG-004-messages-in-language` |

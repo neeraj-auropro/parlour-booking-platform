@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>I18N-003 · Owner screens in her language — story demo</title>
+<title>LNG-003 · Owner screens in her language — story demo</title>
 <style>
 :root{--bg:#fbf6f3;--surface:#fff;--ink:#2b1726;--soft:#6f5867;--line:#ead9d8;--plum:#5a2149;
 --kum:#9e2a3a;--turm:#b9781a;--ok:#1f7a4d;--tint:#f5e7ea;color-scheme:light}
@@ -57,18 +57,18 @@ ul.traps{margin:0;padding-left:20px}ul.traps li{margin:6px 0;max-width:72ch}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="../developer-board.html">Developer board</a><span>/</span>
 <span>Languages</span><span>/</span><span>Translated App</span></nav>
 <h1>Owner screens in her language</h1>
-<div class="meta"><span class="tag key">I18N-003</span><span class="tag">Tier S6</span>
+<div class="meta"><span class="tag key">LNG-003</span><span class="tag">Tier S6</span>
 <span class="tag">P1</span><span class="tag">ui, data</span></div>
 <div class="story"><p><b>As a</b> parlour owner</p><p><b>I want</b> to choose my own language and see every owner screen in it</p>
 <p><b>So that</b> I can run my day in the language I read best.</p></div>
 <div class="tools"><button id="copyBranch">Copy branch name</button>
 <a class="btn" href="../../specs/languages/translated-app/translate-owner-screens/translate-owner-screens.story.md">Open the story file</a></div>
-<p class="note">Branch <code>story/I18N-003-translate-owner-screens</code> · Issue <code>[I18N-003] Owner screens in her language</code></p>
+<p class="note">Branch <code>story/LNG-003-translate-owner-screens</code> · Issue <code>[LNG-003] Owner screens in her language</code></p>
 
 <h2>Where it sits</h2>
-<div class="flow"><div class="col"><h3>Needs merged first</h3><a class="node " href="I18N-001-language-switch.html"><b>I18N-001</b><span>Language framework and switch</span></a></div><div class="arrow" aria-hidden="true">→</div>
-<div class="col"><h3>This story</h3><div class="node me"><b>I18N-003</b><span>Owner screens in her language</span></div></div>
-<div class="arrow" aria-hidden="true">→</div><div class="col"><h3>Unblocks</h3><a class="node " href="I18N-004-messages-in-language.html"><b>I18N-004</b><span>Messages in the reader&#x27;s language</span></a></div></div>
+<div class="flow"><div class="col"><h3>Needs merged first</h3><a class="node " href="LNG-001-language-switch.html"><b>LNG-001</b><span>Language framework and switch</span></a></div><div class="arrow" aria-hidden="true">→</div>
+<div class="col"><h3>This story</h3><div class="node me"><b>LNG-003</b><span>Owner screens in her language</span></div></div>
+<div class="arrow" aria-hidden="true">→</div><div class="col"><h3>Unblocks</h3><a class="node " href="LNG-004-messages-in-language.html"><b>LNG-004</b><span>Messages in the reader&#x27;s language</span></a></div></div>
 
 <h2>Scenarios, step by step</h2>
 <p class="note">Each scenario is an acceptance criterion. Step through it with the buttons or the arrow keys.
@@ -92,7 +92,7 @@ Every step must be true in the finished feature, and each scenario needs a test 
 <div class="tools"><button id="copyCheck" class="primary">Copy checklist as markdown</button></div>
 </div>
 <script>
-const D={"branch": "story/I18N-003-translate-owner-screens", "ac": [{"id": "AC-1", "steps": [{"k": "Given", "t": "the owner is signed in"}, {"k": "When", "t": "she picks English, Telugu or Hindi from her menu"}, {"k": "Then", "t": "every owner screen (sign-in, today, requests, booking details, calendar, customers, customer record, earnings, services, categories, packages, hours, breaks, blocked dates, booking rules, reviews, offers) shows in that language, and the choice is saved on her own profile."}]}, {"id": "AC-2", "steps": [{"k": "Given", "t": "the owner and a customer have chosen different languages"}, {"k": "When", "t": "each uses the app"}, {"k": "Then", "t": "each sees her own language; the owner's choice never changes what customers see."}]}, {"id": "AC-3", "steps": [{"k": "Given", "t": "text the owner or customers typed (names, phone numbers, services, notes, review comments)"}, {"k": "When", "t": "it shows on an owner screen in any language"}, {"k": "Then", "t": "it appears exactly as typed (C-083)."}]}]};let tab=0,pos=0;
+const D={"branch": "story/LNG-003-translate-owner-screens", "ac": [{"id": "AC-1", "steps": [{"k": "Given", "t": "the owner is signed in"}, {"k": "When", "t": "she picks English, Telugu or Hindi from her menu"}, {"k": "Then", "t": "every owner screen (sign-in, today, requests, booking details, calendar, customers, customer record, earnings, services, categories, packages, hours, breaks, blocked dates, booking rules, reviews, offers) shows in that language, and the choice is saved on her own profile."}]}, {"id": "AC-2", "steps": [{"k": "Given", "t": "the owner and a customer have chosen different languages"}, {"k": "When", "t": "each uses the app"}, {"k": "Then", "t": "each sees her own language; the owner's choice never changes what customers see."}]}, {"id": "AC-3", "steps": [{"k": "Given", "t": "text the owner or customers typed (names, phone numbers, services, notes, review comments)"}, {"k": "When", "t": "it shows on an owner screen in any language"}, {"k": "Then", "t": "it appears exactly as typed (C-083)."}]}]};let tab=0,pos=0;
 const $=s=>document.querySelector(s);
 function drawTabs(){$("#tabs").innerHTML=D.ac.map((a,i)=>`<button role="tab" aria-selected="${i===tab}" data-i="${i}">${a.id}</button>`).join("")}
 function drawStage(){const s=D.ac[tab].steps;let then=false;

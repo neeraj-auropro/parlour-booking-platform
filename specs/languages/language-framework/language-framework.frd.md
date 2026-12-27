@@ -11,7 +11,7 @@ Message files per language, a language switch, and formatting and fonts that sui
 
 | Key | Story | Priority | Depends on |
 |---|---|:--:|---|
-| I18N-001 | [Language framework and switch](language-switch/language-switch.story.md) | P1 | ACC-005, CX-002, CX-004, CX-006, CX-007, CX-008, ADM-001, ADM-002, ADM-003, ADM-004, ADM-005 |
+| LNG-001 | [Language framework and switch](language-switch/language-switch.story.md) | P1 | ACC-005, CX-002, CX-004, CX-006, CX-007, CX-008, ADM-001, ADM-002, ADM-003, ADM-004, ADM-005 |
 
 ## Out of scope
 

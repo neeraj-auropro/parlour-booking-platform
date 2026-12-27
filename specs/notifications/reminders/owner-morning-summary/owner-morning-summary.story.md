@@ -70,7 +70,7 @@ Defects that pass casual review. Each needs its own test.
 
 | Key | Story | Tier |
 |---|---|:--:|
-| [I18N-004](../../../languages/translated-app/messages-in-language/messages-in-language.story.md) | Messages in the reader's language | S6 |
+| [LNG-004](../../../languages/translated-app/messages-in-language/messages-in-language.story.md) | Messages in the reader's language | S6 |
 
 Check readiness: `make check-deps TIER=S4` — must show `READY` for `NTF-006`.
 
