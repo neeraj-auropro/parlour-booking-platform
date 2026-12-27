@@ -1,5 +1,5 @@
 # Implementation review: ADM-003 Customer list
-**Status**: In progress
+**Status**: Done
 **Branch**: story/ADM-003-customer-list  ·  **Issue**: #63  ·  **PR**: —
 
 ## Plan
@@ -88,3 +88,28 @@ passed with the fixes (8/8).
 Found on the first screenshots: the avatar was a squashed pill, because `size-10` is not a size in this theme (only
 the token sizes exist). It now uses `size-tap` (48 px) and `rounded-round`. `e2e/customer-list.spec.ts` checks that the avatar
 is square and wider than 40 px; the earlier screenshots show the failing shape.
+
+### Full local suite (after merging origin/dev with #140; slot 1, PARLOUR_PORT_BASE=auto → 22200, 2026-12-27 20:13–21:04)
+```
+npm ci            exit 0
+npm run check     56 files, 475 tests passed (lint, format, typecheck, unit)   exit 0
+npm run build     exit 0
+test:scaffold     9 passed                                                     exit 0
+generate          no diff · lint-plan: 68 stories, no cycles · test-tools OK
+test:rules        46 files, 134 tests passed                                    exit 0
+test:e2e          172 passed, 4 failed (all iPhone, none touch this story):
+  hide-service AC-1      re-run alone: 1 passed  → load flake
+  packages AC-1, V-1     re-run alone: 2 passed  → load flake
+  owner-sign-in AC-1     re-run alone: fails ("Send failed since rewinding of the data stream failed"):
+                         known local Windows-WebKit issue, also on dev, green on CI
+  customer-list AC-1 passed on Android and iPhone
+evidence (EVIDENCE_STORY=ADM-003): 4 passed → screenshots/
+```
+
+## Verification
+- AC-1: `customers.test.tsx` (unit + screen, 9 tests), `tests/rules/customer-list.test.ts`, `e2e/customer-list.spec.ts`.
+- Screenshots in `screenshots/`: 360 px Android and iPhone, light and dark (list, search by name, search by number,
+  no match), tablet and laptop (C-013). Loading, error and empty states: screen tests.
+- Accessibility: axe clean in the screen test; the search field and list are named; the result count is announced;
+  the back link is named; everything is a native link or input (keyboard), focus ring from the shared field style.
+- Data: read-only screen, no rules change (both lists owner-only, proved for all six identities).
