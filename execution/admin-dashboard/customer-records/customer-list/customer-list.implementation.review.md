@@ -131,7 +131,24 @@ the document". The fake store rejected at once, so on a fast runner the error ha
 `toBeVisible()` ran (`findByRole` had found it a moment earlier). The test now holds the first load open on a promise
 and rejects it only after the skeleton has been seen, so the order is fixed and nothing depends on timing. It still
 proves loading, then the error with Try again, then the list after a second load. Customer tests passed 5/5 in a row; check
-60 files / 549 tests, scaffold 9, generate no diff. Only this test file changed, so rules, e2e and evidence were not re-run.
+60 files / 549 tests, scaffold 9, generate no diff. Only this test file changed, so rules, e2e and evidence were not re-run. CI on `218edfc`: 5/5 green.
+
+### Full local suite after merging #133 (CX-007; slot 2, PARLOUR_PORT_BASE=auto → 22200, 2026-12-28 03:35–04:37)
+The merge conflicted in `routes.tsx` and `owner/pages.tsx`, where both sides added a line; I kept both
+(`OwnerCustomers`, `OwnerReviews`). The board was taken from dev and rebuilt with `generate`.
+```
+npm run check     62 files, 566 tests passed                                                    exit 0
+npm run build     exit 0
+test:scaffold     8 passed, V-3 failed: the unit run it starts hit a 5 s timeout in slots-page "after 10 s
+                  without one it says so" (#144, not this story) while two other suites ran; that file alone 3/3
+generate          no diff · lint-plan: 68 stories, no cycles · test-tools OK
+test:rules        48 files, 140 tests passed                                                    exit 0
+test:e2e          191 passed, 5 failed (all iPhone, none touch this story); re-run alone:
+  approve-reviews, hide-service, notification-bell, pending-requests  passed → load flakes
+  owner-sign-in AC-1   fails again: known local Windows-WebKit issue, also on dev, green on CI
+evidence (EVIDENCE_STORY=ADM-003): 4 passed → screenshots/
+```
+The approve-reviews spec rewrote CX-007's screenshots during e2e; they were restored, not committed.
 
 ## Verification
 - AC-1: `customers.test.tsx` (unit + screen, 9 tests), `tests/rules/customer-list.test.ts`, `e2e/customer-list.spec.ts`.
