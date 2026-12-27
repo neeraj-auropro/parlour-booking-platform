@@ -31,6 +31,7 @@ export function OwnerReviews() {
   // Saves run per review: one waiting for the network never blocks deciding another.
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
   const statusRef = useRef<HTMLParagraphElement>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
   const [saveFailed, setSaveFailed] = useState(false)
 
@@ -46,17 +47,21 @@ export function OwnerReviews() {
     })
   }, [store, attempt])
 
-  async function decide(id: string, shown: boolean) {
+  /** `next` is the neighbouring review in the same group: where her focus goes once this card moves away. */
+  async function decide(id: string, shown: boolean, next: string | undefined) {
     if (!store || busy.has(id)) return
     setBusy((b) => new Set(b).add(id))
-    setMessage('')
+    setMessage('Saving…')
     setSaveFailed(false)
+    // Firestore's cache moves the card to its new group at once (its button disappears), even before the
+    // server confirms, so focus moves now: to the next review in the group, or to the message if none.
+    const target = next ? pageRef.current?.querySelector<HTMLElement>(`[data-review="${next}"] button`) : null
+    ;(target ?? statusRef.current)?.focus()
     try {
       await store.setShown(id, shown)
       setMessage(shown ? 'Shown on your page.' : 'Hidden.')
-      // The card moves to another group (its button is gone), so focus goes to the message.
-      statusRef.current?.focus()
     } catch {
+      setMessage('')
       setSaveFailed(true)
     } finally {
       setBusy((b) => {
@@ -97,29 +102,38 @@ export function OwnerReviews() {
             {`${title} (${String(list.length)})`}
           </h2>
           <ul className="flex flex-col gap-3">
-            {list.map((r) => (
-              <ReviewCard
-                key={r.id}
-                review={r}
-                busy={busy.has(r.id)}
-                onShow={() => void decide(r.id, true)}
-                onHide={() => void decide(r.id, false)}
-              />
-            ))}
+            {list.map((r, i) => {
+              const next = (list.at(i + 1) ?? (i > 0 ? list.at(i - 1) : undefined))?.id
+              return (
+                <ReviewCard
+                  key={r.id}
+                  review={r}
+                  busy={busy.has(r.id)}
+                  onShow={() => void decide(r.id, true, next)}
+                  onHide={() => void decide(r.id, false, next)}
+                />
+              )
+            })}
           </ul>
         </section>
       )
     })
 
   return (
-    <div data-area="owner-area" className="flex flex-col gap-4">
+    <div ref={pageRef} data-area="owner-area" className="flex flex-col gap-4">
       <h1 className="font-heading text-display">Reviews</h1>
       <p className="text-muted">Choose which reviews customers see on your page. Hidden ones stay here.</p>
       <p
         ref={statusRef}
         tabIndex={-1}
         role="status"
-        className={message ? 'rounded-control bg-success-soft p-3 text-success' : 'sr-only'}
+        className={
+          message === 'Saving…'
+            ? 'rounded-control bg-surface-2 p-3 text-muted'
+            : message
+              ? 'rounded-control bg-success-soft p-3 text-success'
+              : 'sr-only'
+        }
       >
         {message}
       </p>
@@ -145,8 +159,10 @@ function ReviewCard({
   onHide: () => void
 }) {
   const group = groupOf(r)
+  // Every card has the same button names, so each button is described by its own review's words and name.
+  const about = `review-${r.id}-text review-${r.id}-by`
   return (
-    <li className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+    <li data-review={r.id} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
       <span
         role="img"
         aria-label={`${String(r.rating)} out of 5 stars`}
@@ -154,23 +170,32 @@ function ReviewCard({
       >
         {'★'.repeat(r.rating) + '☆'.repeat(5 - r.rating)}
       </span>
-      {r.comment ? <p>{r.comment}</p> : <p className="text-muted">No comment, stars only.</p>}
-      <p className="text-small text-muted">{`— ${r.customerName} · ${shortDate(r.sentDate)}`}</p>
+      {r.comment ? (
+        <p id={`review-${r.id}-text`}>{r.comment}</p>
+      ) : (
+        <p id={`review-${r.id}-text`} className="text-muted">
+          No comment, stars only.
+        </p>
+      )}
+      <p
+        id={`review-${r.id}-by`}
+        className="text-small text-muted"
+      >{`— ${r.customerName} · ${shortDate(r.sentDate)}`}</p>
       {group === 'waiting' ? (
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="success" disabled={busy} onClick={onShow}>
+          <Button variant="success" aria-describedby={about} disabled={busy} onClick={onShow}>
             Show on site
           </Button>
-          <Button variant="secondary" disabled={busy} onClick={onHide}>
+          <Button variant="secondary" aria-describedby={about} disabled={busy} onClick={onHide}>
             Keep hidden
           </Button>
         </div>
       ) : group === 'shown' ? (
-        <Button variant="secondary" disabled={busy} onClick={onHide}>
+        <Button variant="secondary" aria-describedby={about} disabled={busy} onClick={onHide}>
           Hide
         </Button>
       ) : (
-        <Button variant="success" disabled={busy} onClick={onShow}>
+        <Button variant="success" aria-describedby={about} disabled={busy} onClick={onShow}>
           Show on site
         </Button>
       )}

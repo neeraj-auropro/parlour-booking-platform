@@ -170,3 +170,18 @@ None.
   so keep it that way (no publicly readable data keyed by uid).
 - Nits left: the comment is free text (her approval is the filter, as the story intends); a missing `createdAt`
   shows today (rules always set it).
+
+## PR review fixes (independent review of PR #133: nothing must-fix, 4 should-fix, 5 nits)
+- **Should-fix: focus was lost before the save was confirmed.** The cache moves the card at once, so focus now moves
+  on the tap, before the server answers, with "Saving…" in the status line. Test: `the last one in a group: focus
+  moves to the message at once, even before the save is confirmed` (failed first).
+- **Should-fix: focus jumped to the top after every decision.** It now goes to the next review in the same group
+  (the message only when the group is empty). Test: `after a decision, focus goes to the next review in the same
+  group, not the top of the page` (failed first).
+- **Should-fix: every card's buttons had the same names.** Each button is described (`aria-describedby`) by its
+  review's words and name line. Test: `each button says which review it is for` (failed first).
+- **Should-fix: the PR's review boxes were ticked on the pre-PR review.** Ticked again only now that this PR's
+  review findings are resolved.
+- Nits left: one malformed review shows the error state (the rules make it impossible); stars in `primary`
+  (contrast, as CX-012); the last message stays until the next decision; a same-render double tap writes the same
+  value twice (harmless); transaction n/a (idempotent write).

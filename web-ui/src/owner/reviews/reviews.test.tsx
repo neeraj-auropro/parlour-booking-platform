@@ -122,12 +122,36 @@ describe('approve reviews', () => {
     expect(store.watch).not.toHaveBeenCalled()
   })
 
-  it('after a decision, focus moves to the message so a screen reader hears it', async () => {
+  it('after a decision, focus goes to the next review in the same group, not the top of the page', async () => {
+    const next = { ...WAITING, id: 'w2', comment: 'Neat threading.' }
+    const store = memoryStore([WAITING, next])
+    setup(store)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Show on site', description: /Lovely facial/ }),
+    )
+    store.push([{ ...WAITING, approved: true, decided: true }, next])
+    expect(screen.getByRole('button', { name: 'Show on site', description: /Neat threading/ })).toHaveFocus()
+    expect(await screen.findByRole('status')).toHaveTextContent('Shown on your page.')
+  })
+
+  it('the last one in a group: focus moves to the message at once, even before the save is confirmed', async () => {
     const store = memoryStore([WAITING])
+    store.setShown.mockImplementationOnce(() => new Promise<void>(() => undefined)) // offline: never confirms
     setup(store)
     await userEvent.click(await screen.findByRole('button', { name: 'Show on site' }))
-    const status = await screen.findByText('Shown on your page.')
+    store.push([{ ...WAITING, approved: true, decided: true }]) // the cache moves the card straight away
+    const status = screen.getByRole('status')
     expect(status).toHaveFocus()
+    expect(status).toHaveTextContent('Saving…')
+  })
+
+  it("each button says which review it is for (the review's words and name)", async () => {
+    setup(memoryStore([WAITING, SHOWN]))
+    const show = await screen.findByRole('button', { name: 'Show on site' })
+    expect(show).toHaveAccessibleDescription(/Lovely facial, very gentle\..*Meena/)
+    expect(screen.getByRole('button', { name: 'Hide' })).toHaveAccessibleDescription(
+      /A bit of a wait on Saturday\..*Asha/,
+    )
   })
 
   it('while one save waits for the network, another review can still be decided', async () => {
