@@ -33,6 +33,13 @@ export const routes: RouteObject[] = [
     path: '/',
     element: <CustomerLayout />,
     errorElement: <ErrorScreen />,
+    // shown while a lazy page's chunk downloads on a direct visit (a shared /menu link, a reload): the customer
+    // frame with a loading state, not a blank screen
+    hydrateFallbackElement: (
+      <CustomerLayout>
+        <Skeleton label="Loading" />
+      </CustomerLayout>
+    ),
     children: [
       // Home (CX-001) is in the entry chunk so it draws at once; it reads its data without Firebase.
       { index: true, element: <HomePage /> },
