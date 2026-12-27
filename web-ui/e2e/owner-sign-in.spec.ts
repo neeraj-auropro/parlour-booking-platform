@@ -19,9 +19,9 @@ test('AC-1: the owner stays signed in after reloading', async ({ page }) => {
   await page.goto('/owner')
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   await signIn(page, OWNER.email, OWNER.password)
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Owner' })).toBeVisible()
   expect(errors).toEqual([])
 })
@@ -30,7 +30,7 @@ test('V-2: a wrong password shows the plain message', async ({ page }) => {
   await page.goto('/owner')
   await signIn(page, OWNER.email, 'definitely-wrong')
   await expect(page.getByRole('alert')).toHaveText('Email or password is incorrect.')
-  await expect(page.getByRole('heading', { name: 'Today' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toHaveCount(0)
 })
 
 test('AC-2: another account opening an admin page sees the customer home', async ({ page }, info) => {

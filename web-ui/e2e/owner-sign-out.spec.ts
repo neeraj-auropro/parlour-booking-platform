@@ -50,7 +50,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
 }
 
 test('AC-1: signing out ends the session and Back does not reopen admin pages', async ({ page }, info) => {
@@ -85,7 +85,7 @@ test('AC-2: sign out everywhere ends every other session within one minute', asy
   await laptop.getByLabel('Email').fill(owner.email)
   await laptop.getByLabel('Password').fill(owner.password)
   await laptop.getByRole('button', { name: 'Sign in' }).click()
-  await expect(laptop.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(laptop.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
 })
 
 test('V-1: cached admin data is cleared from the device on sign-out', async ({ page }, info) => {
