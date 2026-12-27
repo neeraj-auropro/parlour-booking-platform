@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { AnswerMeta } from '../firebase/serverAnswer'
 import type { Notice } from './notices'
 
 /** One item in a bell (NTF-001). */
@@ -18,8 +19,11 @@ export interface BellData {
 
 /** Firebase implements it; tests use an in-memory store. */
 export interface BellStore {
-  /** Live: calls `cb` now and on every change; `onError` if the bell can't be read. Returns an unsubscribe. */
-  watch: (bell: string, cb: (d: BellData) => void, onError: () => void) => () => void
+  /**
+   * Live: calls `cb` now and on every change; `onError` if the bell can't be read. Returns an unsubscribe.
+   * `fromCache`: (part of) the answer came from the phone's cache (an empty one is not an answer yet: CX-013).
+   */
+  watch: (bell: string, cb: (d: BellData, meta?: AnswerMeta) => void, onError: () => void) => () => void
   /** NTF-002: marks one item read (the live count follows). Rejects if refused; offline it is queued. */
   markRead: (bell: string, id: string) => Promise<void>
 }

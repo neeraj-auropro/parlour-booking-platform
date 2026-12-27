@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, EmptyState, ErrorState, Select, Skeleton, Switch, TextField } from '../../ui'
 import { firebaseServiceStore } from './firebaseServiceStore'
 import { ServiceStoreContext, type Menu, type Service } from './serviceStore'
@@ -15,6 +16,8 @@ export function OwnerServices() {
   const store = useMemo(() => injected ?? firebaseServiceStore(), [injected])
   const [menu, setMenu] = useState<Menu | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // Offline (or no server answer in time) with nothing kept on the phone; a later answer clears it (CX-013).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Service | null>(null)
@@ -29,13 +32,27 @@ export function OwnerServices() {
   const addButton = useRef<HTMLDivElement>(null)
   const [returnFocus, setReturnFocus] = useState(0)
 
-  useEffect(
-    () =>
-      store.watch(setMenu, () => {
+  // An empty answer from the phone's cache is not an answer: never the empty state before the server says so;
+  // offline (or "online" with no internet, after a while) the error state instead (CX-013).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setOffline(true)
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (!gate.shows(!next.categories.length || !next.services.length, meta)) return
+        setOffline(false)
+        setMenu(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
   // After saving or cancelling, focus goes back to the button she came from: that service's Edit, found
   // by id (a rename or a duplicate name cannot mislead it), or Add a service. Re-tried as the live list
@@ -56,13 +73,14 @@ export function OwnerServices() {
     if (focusError) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [focusError])
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load services."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setOffline(false)
           setAttempt((n) => n + 1)
         }}
       />

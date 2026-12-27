@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
+import { serverGate } from '../firebase/serverAnswer'
 import { BellStoreContext, type BellData } from './bellStore'
 import { firebaseBellStore } from './firebaseBellStore'
 
@@ -30,14 +31,21 @@ export function useBell(bell: string): BellState {
         },
       })
     }
+    // An empty bell from the phone's cache is not an answer: never "No notifications yet" before the server says so;
+    // offline (or "online" with no internet, after a while) the error state instead (CX-013).
+    const gate = serverGate(failed)
     try {
-      return (injected ?? firebaseBellStore()).watch(
+      const stop = (injected ?? firebaseBellStore()).watch(
         bell,
-        (data) => {
-          put({ status: 'ready', data })
+        (data, meta) => {
+          if (gate.shows(data.items.length === 0, meta)) put({ status: 'ready', data })
         },
         failed,
       )
+      return () => {
+        gate.stop()
+        stop()
+      }
     } catch {
       // Firebase could not start (no configuration): the bell stays, without a count; its page says why.
       failed()

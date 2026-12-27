@@ -1,7 +1,7 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/routes'
 import { AuthBackendContext } from '../../auth/backend'
 import type { Block } from '../../booking/blocks'
@@ -292,5 +292,30 @@ describe('blocked dates', () => {
       'href',
       '/owner/settings/hours',
     )
+  })
+})
+
+describe('offline: no days off from the phone cache is not an answer (CX-013)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('offline: says the days off could not load, never "No days off planned.", until the server answers', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const store = memoryStore()
+    let listener: ((b: Block[], meta?: { fromCache: boolean }) => void) | undefined
+    store.watch = vi.fn((cb: (b: Block[], meta?: { fromCache: boolean }) => void) => {
+      listener = cb
+      cb([], { fromCache: true })
+      return () => undefined
+    })
+    setup(store)
+    expect(await screen.findByText("Couldn't load the days off.")).toBeInTheDocument()
+    expect(screen.queryByText('No days off planned.')).not.toBeInTheDocument()
+    act(() => {
+      listener?.([], { fromCache: false })
+    })
+    expect(await screen.findByText('No days off planned.')).toBeInTheDocument()
   })
 })
