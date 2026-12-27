@@ -6,8 +6,8 @@ clarification that explains it.
 
 ## Content and language
 
-- [ ] **Telugu and Hindi reviewed by a native speaker in the family** (C-078). Every Telugu and
-      Hindi text is an AI draft until then: the app's message files (`te`, `hi`), owner screens,
+- [ ] **Telugu reviewed by a native speaker in the family** (C-078). Every Telugu text is an
+      AI draft until then: the app's message file (`te`), owner screens,
       and every push, reminder, morning summary and WhatsApp text (LNG-001, LNG-002, LNG-003, LNG-004).
       Review on a phone, using the screenshots and message lists attached to those PRs, and fix
       any wording through a `[BUG]` issue and a `fix/` branch.

@@ -5,7 +5,7 @@
 
 ## Module overview
 
-The whole app, and every message it sends, in English, Telugu or Hindi (C-078).
+The whole app, and every message it sends, in English or Telugu (C-078).
 
 ## Features
 
