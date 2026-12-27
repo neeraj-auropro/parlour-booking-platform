@@ -134,8 +134,7 @@ files are immutable and hashed, so matching by URL is right). A unit test pins t
 - `preventDefault` is removed;
 - "Not now" lasts forever;
 - the iPhone help never opens;
-- the offline notice never shows;
-- the old closing rule.
+- the offline notice never shows.
 
 ## Verified
 | Item | Verdict | Evidence |
