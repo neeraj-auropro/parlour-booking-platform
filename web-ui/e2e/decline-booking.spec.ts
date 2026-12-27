@@ -65,7 +65,11 @@ test('AC-1: declining with a reason reopens the slot and the customer sees the r
     // Her page shows the reason and Book again, without a refresh.
     await expect(page.getByRole('heading', { name: 'Request declined' })).toBeVisible()
     await expect(page.getByText('Reason: The parlour is closed then')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+    // CX-011 (C-067): Book again rebooks the same services.
+    await expect(page.getByRole('link', { name: 'Book again' })).toHaveAttribute(
+      'href',
+      `${new URL(page.url()).pathname}/again`,
+    )
     await page.screenshot({
       path: `test-results/evidence/BKG-008-customer-${test.info().project.name}.png`,
       fullPage: true,

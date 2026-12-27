@@ -90,7 +90,7 @@ describe('booking status page', () => {
     setup(statusStore({ ...BOOKING, status: 'declined', declineReason: 'The parlour is closed then' }))
     expect(await screen.findByRole('heading', { name: 'Request declined' })).toBeInTheDocument()
     expect(screen.getByText('Reason: The parlour is closed then')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/booking/b1/again')
   })
 
   it('a decline without a stored reason still explains itself', async () => {
@@ -110,7 +110,7 @@ describe('cancel a booking (BKG-012)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, cancel' }))
     expect(store.cancel).toHaveBeenCalledWith('b1')
     expect(await screen.findByRole('heading', { name: 'Booking cancelled' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/booking/b1/again')
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
   })
 
@@ -190,7 +190,7 @@ describe('after the visit (BKG-010)', () => {
   it('a no-show is shown plainly, with Book again', async () => {
     setup(statusStore({ ...BOOKING, status: 'no-show' }, new Date('2026-12-16T12:00:00Z')))
     expect(await screen.findByRole('heading', { name: 'Missed appointment' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/booking/b1/again')
   })
 })
 
@@ -208,7 +208,7 @@ describe('expired request (BKG-011)', () => {
     expect(
       screen.getByText(/The parlour couldn't answer in time, so the time was released/),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/booking/b1/again')
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
   })
 })
@@ -279,7 +279,7 @@ describe('a suggested time (BKG-009)', () => {
     setup(statusStore(SUGGESTED, new Date('2026-12-12T08:30:00Z')))
     expect(await screen.findByText('The time to answer has passed. Please book again.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+    expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/booking/b1/again')
   })
 })
 
@@ -370,7 +370,10 @@ describe('booking status page (CX-009)', () => {
     ['no-show', 'No-show', 'Missed'],
   ])('AC-1: a %s booking shows how it ended and only Book again', async (status, label, step) => {
     setup(statusStore({ ...BOOKING, status }))
-    expect(await screen.findByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/menu')
+    expect(await screen.findByRole('link', { name: 'Book again' })).toHaveAttribute(
+      'href',
+      '/booking/b1/again',
+    )
     expect(chip()).toBe(`Status: ${label}`)
     expect(current()).toEqual([step])
     for (const name of ['Add to calendar', 'Message the parlour on WhatsApp'])
