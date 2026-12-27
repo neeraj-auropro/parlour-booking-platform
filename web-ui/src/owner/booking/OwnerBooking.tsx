@@ -8,18 +8,10 @@ import { formatPhone } from '../../booking/phone'
 import { whatsappLink, whatsappNumber } from '../../booking/whatsapp'
 import { ownerMessage } from '../../notifications/ownerMessage'
 import { rupees } from '../../booking/selection'
+import { statusChip } from '../../booking/statusSteps'
 import { Button, ErrorState, Skeleton } from '../../ui'
 import { firebaseOwnerBookingStore } from './firebaseOwnerBookingStore'
 import { OwnerBookingStoreContext, type OwnerBookingData } from './ownerBookingStore'
-
-const STATUS: Record<string, string> = {
-  requested: 'Requested',
-  confirmed: 'Confirmed',
-  declined: 'Declined',
-  cancelled: 'Cancelled',
-  done: 'Done',
-  'no-show': 'No-show',
-}
 
 /**
  * Prototype `#owner-booking` (BKG-010): one booking — who, when, what, Message on WhatsApp with a ready message for
@@ -119,7 +111,7 @@ export function OwnerBooking() {
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-heading text-display">{customer.name}</h1>
         <span className="rounded-round bg-surface-2 px-3 py-1 text-small font-semibold">
-          {STATUS[b.status] ?? b.status}
+          {statusChip(b.status).label}
         </span>
       </div>
       {message && (
