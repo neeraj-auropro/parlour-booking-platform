@@ -15,13 +15,20 @@ export function firebaseMenuStore(): MenuStore {
       let categories: Category[] | undefined
       let services: Service[] | undefined
       let packages: Package[] | undefined
+      // Which of the three lists last came from the cache: the menu is "from cache" while any of them is.
+      const cached = new Set<string>()
       const emit = () => {
-        if (categories && services && packages) cb({ categories, services, packages })
+        if (categories && services && packages)
+          cb({ categories, services, packages }, { fromCache: cached.size > 0 })
       }
       const live = (name: string, read: (docs: { id: string; get: (f: string) => unknown }[]) => void) =>
         onSnapshot(
           query(collection(db, name), orderBy('order')),
+          // With metadata changes: the server confirming the same (empty) list as the cache still arrives.
+          { includeMetadataChanges: true },
           (snap) => {
+            if (snap.metadata.fromCache) cached.add(name)
+            else cached.delete(name)
             read(snap.docs.map((d) => ({ id: d.id, get: (f: string) => d.get(f) as unknown })))
             emit()
           },

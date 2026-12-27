@@ -17,6 +17,12 @@ import {
   type ReminderResult,
   type ReminderStore,
 } from '../../web-ui/src/shared/reminders'
+import {
+  restSummaryStore,
+  sendMorningSummary,
+  type SummaryResult,
+  type SummaryStore,
+} from '../../web-ui/src/shared/morningSummary'
 
 export interface Env {
   /** Public: the Firebase project whose ID tokens are accepted (wrangler.toml [vars]). */
@@ -138,6 +144,40 @@ export async function runReminders(
   return results
 }
 
+/** NTF-006: what the morning summary needs. */
+export interface SummaryDeps {
+  store: SummaryStore
+  sender: PushSender
+}
+
+export function summaryDeps(env: Env, fetcher: typeof fetch = fetch): SummaryDeps | 'not configured' {
+  const b = backend(env, fetcher)
+  return b === 'not configured' ? b : { store: restSummaryStore(b.fs), sender: b.sender }
+}
+
+/**
+ * NTF-006: the owner's morning summary (08:00 parlour time on an open day), once a day. Anything still failing after
+ * its retry, and any error, is logged with the date and counts only — never a phone token. null: nothing was due.
+ */
+export async function runMorningSummary(
+  env: Env,
+  fetcher: typeof fetch = fetch,
+  deps: SummaryDeps | 'not configured' = summaryDeps(env, fetcher),
+  now: Date = new Date(),
+): Promise<SummaryResult | null | 'not configured'> {
+  if (deps === 'not configured') return deps
+  const r = await sendMorningSummary({ ...deps, now })
+  if (r && !('closed' in r)) {
+    if (r.error) console.error(`summary ${r.date}: error ${r.error}`)
+    else if (r.failed > 0 || r.gone > 0)
+      console.error(
+        `summary ${r.date}: ${String(r.sent)} sent, ${String(r.failed)} failed after retry` +
+          `, ${String(r.gone)} phone(s) no longer registered`,
+      )
+  }
+  return r
+}
+
 /**
  * BKG-011: the cron job. Expires unanswered requests by this server's clock; does nothing (and says so) until
  * the service account (or, in development, the emulator) is configured.
@@ -146,37 +186,17 @@ export async function runExpiry(
   env: Env,
   fetcher: typeof fetch = fetch,
   push: PushDeps | 'not configured' = pushDeps(env, fetcher),
+  firestore: Firestore | 'not configured' = firestoreOf(backend(env, fetcher)),
 ): Promise<ExpiryResult | 'not configured'> {
-  const result = await expireOnly(env, fetcher)
+  if (firestore === 'not configured') return firestore
+  const result = await expireRequests(firestore, new Date())
   // NTF-004 AC-1: each expired request pushes its customer (its bell item was written in the same commit).
-  if (result !== 'not configured' && push !== 'not configured')
+  if (push !== 'not configured')
     for (const id of result.expired) await pushAndLog(push, new Date(), 'system', id, 'expired')
   return result
 }
 
-async function expireOnly(env: Env, fetcher: typeof fetch): Promise<ExpiryResult | 'not configured'> {
-  const path = `/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
-  const sa = env.FIREBASE_SERVICE_ACCOUNT
-  if (env.FIRESTORE_EMULATOR_HOST)
-    return expireRequests(
-      firestoreRest({
-        base: `http://${env.FIRESTORE_EMULATOR_HOST}${path}`,
-        token: () => Promise.resolve('owner'),
-        fetch: fetcher,
-      }),
-      new Date(),
-    )
-  if (!sa) return 'not configured'
-  let token: Promise<string> | undefined
-  return expireRequests(
-    firestoreRest({
-      base: `https://firestore.googleapis.com${path}`,
-      token: () => (token ??= serviceAccountToken(sa, fetcher)),
-      fetch: fetcher,
-    }),
-    new Date(),
-  )
-}
+const firestoreOf = (b: ReturnType<typeof backend>) => (b === 'not configured' ? b : b.fs)
 
 const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...extra } })
@@ -267,8 +287,13 @@ export default {
   // Every 5 minutes (wrangler.toml [triggers]).
   // Only ctx.waitUntil is needed (typed locally, so the Node-typed tests compile this file too).
   scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): void {
+    // One backend for the run, so the three jobs share one service-account token (the free plan allows 50 requests
+    // per run, NTF-006).
+    const b = backend(env, fetch)
+    const deps = <S>(store: (fs: Firestore) => S) =>
+      b === 'not configured' ? b : { store: store(b.fs), sender: b.sender }
     ctx.waitUntil(
-      runExpiry(env)
+      runExpiry(env, fetch, deps(restPushStore), firestoreOf(b))
         .then((r) => {
           if (r === 'not configured') console.log('expiry: not configured')
           else {
@@ -283,7 +308,7 @@ export default {
     )
     // NTF-005: appointment reminders, independent of the expiry run (one failing never stops the other).
     ctx.waitUntil(
-      runReminders(env)
+      runReminders(env, fetch, deps(restReminderStore))
         .then((r) => {
           console.log(
             r === 'not configured' ? 'reminders: not configured' : `reminders: ${String(r.length)} sent`,
@@ -291,6 +316,18 @@ export default {
         })
         .catch((e: unknown) => {
           console.error(`reminders failed: ${e instanceof Error ? e.message : 'unknown'}`)
+        }),
+    )
+    // NTF-006: the owner's morning summary, independent of the other two.
+    ctx.waitUntil(
+      runMorningSummary(env, fetch, deps(restSummaryStore))
+        .then((r) => {
+          if (r === 'not configured') console.log('summary: not configured')
+          else if (r)
+            console.log('closed' in r ? `summary ${r.date}: closed today` : `summary ${r.date}: sent`)
+        })
+        .catch((e: unknown) => {
+          console.error(`summary failed: ${e instanceof Error ? e.message : 'unknown'}`)
         }),
     )
   },
