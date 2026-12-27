@@ -62,6 +62,10 @@ test('AC-1: the owner searches by name or number and sees visits and the last vi
   await expect(list.getByRole('listitem')).toHaveText([new RegExp(`${meera}2 visits · last 15 Nov`)])
   await search.fill(kavya.toUpperCase())
   await expect(list.getByRole('listitem')).toHaveText([new RegExp(`${kavya}No visits yet`)])
+  // The initial sits in a round avatar (a square box), as in the prototype.
+  const avatar = await list.getByRole('listitem').first().locator('[aria-hidden="true"]').boundingBox()
+  expect(avatar?.width).toBeGreaterThan(40)
+  expect(avatar?.width).toBe(avatar?.height)
   // Phone width: nothing scrolls sideways.
   expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
 })

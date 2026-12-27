@@ -84,3 +84,7 @@ An independent review subagent read the diff, the story, the prototype and the r
 
 The 4 new or changed unit/screen tests were run against the previous code first and failed (4 failed, 4 passed), then
 passed with the fixes (8/8).
+
+Found on the first screenshots: the avatar was a squashed pill, because `size-10` is not a size in this theme (only
+the token sizes exist). It now uses `size-tap` (48 px) and `rounded-round`. `e2e/customer-list.spec.ts` checks that the avatar
+is square and wider than 40 px; the earlier screenshots show the failing shape.

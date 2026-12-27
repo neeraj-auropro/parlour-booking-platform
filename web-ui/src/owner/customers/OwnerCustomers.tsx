@@ -73,7 +73,7 @@ export function OwnerCustomers() {
             >
               <span
                 aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary"
+                className="flex size-tap shrink-0 items-center justify-center rounded-round bg-primary-soft font-semibold text-primary"
               >
                 {r.name.trim().charAt(0).toUpperCase() || '?'}
               </span>
