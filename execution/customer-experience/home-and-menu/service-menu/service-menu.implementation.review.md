@@ -89,6 +89,15 @@ Approved under standing approval D-007, 2026-12-27 (design approved by the perso
 | — | NIT (not done) | Packages still use the tick, services the pill | Out of scope (packages are SET-005/BKG-001); noted for a later polish |
 | — | NIT (not done) | No rules test that show/hide still works on a service with a description | The show/hide path never calls `validService`; covered by the hide-service rules tests passing |
 
+### Second independent review (28 Dec, full story diff after merging origin/dev; no MUST)
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| 1 | SHOULD | The spaces-only menu test would pass without the guard (the old code showed no description at all) | The test now also shows a real description on another service; new `src/shared/description.test.ts` for `descriptionOf`. Both fail with the guard removed (mutation run), pass with it (44/44) |
+| 2 | NIT | When added, the pill reads "Added ✓" but the name ends "Add to booking" (label in name for voice control) | Kept: the earlier review chose one stable name plus `aria-pressed`; recorded as a trade-off |
+| 3 | NIT | The row's accessible name includes the whole description | Kept: the existing specs and flows find rows by a name starting with the service name; moving the description to `aria-describedby` is a later polish |
+| 4 | NIT | `maxLength` ×2 needed a comment | Comment added |
+| 5 | NIT | No rules test for the 1-character lower limit | Added 1 and 120 characters as allowed (rules 139/139) |
+
 ## Proved
 Red first. Unit tests (implementation not written yet): `3 failed | 36 passed (39)`. All three new tests failed for the
 right reasons: no `service-description`, no "Description (optional)" field.
@@ -135,5 +144,5 @@ parlour-data tests); e2e `18 passed` (service-menu, menu, services and edit-serv
 | unit | `542 passed, 3 failed (545)` while three suites shared the machine: the 3 were 5-second timeouts in untouched files (categories, packages, rules); run alone `34 passed (34)`. The CX-002 unit tests pass |
 | rules | `47 files, 139 passed (139)` |
 | e2e (both phones) | `189 passed, 7 failed` in the full run. Alone: home (android) 3 passed, double-booking (iphone) 1 passed, google-sign-in (iphone) 5 passed, hide-service (iphone) 1 passed, pending-requests (iphone) 3 passed; the CX-002 evidence shot (iphone light, menu still loading at 5 s) passed after the wait was raised to 15 s, with `service-menu.spec.ts` 2 passed on iPhone. owner-sign-in AC-1 (iphone) still fails alone: the known Windows-WebKit "rewinding of the data stream" failure that passes on CI Linux. `service-menu.spec.ts` passed on both phones in the full run |
-| scaffold | see PR body (re-run after the unit timeouts) |
+| scaffold | 7 of 9 pass. AC-1 fresh clone and V-3 tooling run the whole unit suite inside them, and each run hit one 5-second load timeout in a different untouched test (`544 passed, 1 failed`: services "add a service" AC-1 in one run, slots-page CX-013 in the other). Both pass alone (`36 passed`). Load came from three suites sharing the machine; CI runs scaffold on Linux |
 | generate (no diff), lint-plan, test-tools | no diff beyond this story; `Plan lint passed: 68 stories`; `OK` |

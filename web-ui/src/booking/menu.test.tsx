@@ -419,10 +419,19 @@ describe('CX-002 service menu', () => {
     setup(
       memoryStore({
         ...DATA,
-        services: DATA.services.map((s) => (s.id === 'thread' ? { ...s, description: '   ' } : s)),
+        services: DATA.services.map((s) =>
+          s.id === 'thread'
+            ? { ...s, description: '   ' }
+            : s.id === 'facial'
+              ? { ...s, description: 'Cleanses and brightens.' }
+              : s,
+        ),
       }),
     )
-    const thread = await screen.findByRole('button', { name: /^Eyebrow threading/ })
+    // A real description shows, so the blank one is hidden by the guard, not because none are rendered.
+    const fruit = await screen.findByRole('button', { name: /^Fruit facial/ })
+    expect(within(fruit).getByTestId('service-description')).toHaveTextContent('Cleanses and brightens.')
+    const thread = screen.getByRole('button', { name: /^Eyebrow threading/ })
     expect(within(thread).queryByTestId('service-description')).toBeNull()
   })
 })

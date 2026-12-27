@@ -67,6 +67,9 @@ describe('service description rules', () => {
       await h.denied('owner', (db) => db.doc('services/s2').set({ ...good, description: bad }))
       await h.denied('owner', (db) => db.doc('services/s1').update({ description: bad }))
     }
+    // The limits themselves are allowed: 1 and 120 characters.
+    await h.allowed('owner', (db) => db.doc('services/s4').set({ ...good, description: 'x' }))
+    await h.allowed('owner', (db) => db.doc('services/s1').update({ description: 'x'.repeat(120) }))
     // It stays optional: a service without one is still valid.
     await h.allowed('owner', (db) => db.doc('services/s3').set(good))
   })

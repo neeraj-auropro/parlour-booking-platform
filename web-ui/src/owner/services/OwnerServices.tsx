@@ -297,6 +297,7 @@ export function OwnerServices() {
           />
           <TextField
             label="Description (optional)"
+            // Room to paste a little over the limit, so the 120-character message names the problem.
             maxLength={DESCRIPTION_MAX * 2}
             hint={`Up to ${String(DESCRIPTION_MAX)} characters, shown on the menu.`}
             value={form.description}
