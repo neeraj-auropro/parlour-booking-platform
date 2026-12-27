@@ -45,8 +45,12 @@ function memoryStore(now: Date, data: OwnerBookingData | null = DATA, parlourNam
 }
 
 function setup(store: OwnerBookingStore) {
+  renderPage(store)
+}
+
+function renderPage(store: OwnerBookingStore) {
   const router = createMemoryRouter(routes, { initialEntries: ['/owner/booking/b1'] })
-  render(
+  return render(
     <AuthBackendContext.Provider value={signedInOwner()}>
       <OwnerBookingStoreContext.Provider value={store}>
         <RouterProvider router={router} />
@@ -222,5 +226,25 @@ Your booking: ${LINK}`,
     setup(memoryStore(BEFORE, { ...DATA, customer: { name: 'Sneha', phone: '' } }))
     await screen.findByRole('heading', { name: 'Sneha', level: 1 })
     expect(screen.queryByRole('link', { name: /WhatsApp/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('status chip labels', () => {
+  it('every status shows its word, as the customer sees it, never the raw value', async () => {
+    const cases: [OwnerBookingData['booking'], string][] = [
+      [
+        { ...DATA.booking, status: 'suggested', suggested: { date: '2026-12-17', start: '11:30' } },
+        'Suggested',
+      ],
+      [{ ...DATA.booking, status: 'expired' }, 'Expired'],
+      [{ ...DATA.booking, status: 'no-show' }, 'No-show'],
+    ]
+    for (const [booking, label] of cases) {
+      const { unmount } = renderPage(memoryStore(BEFORE, { ...DATA, booking }))
+      await screen.findByRole('heading', { name: 'Sneha', level: 1 })
+      expect(screen.getByText(label)).toBeInTheDocument()
+      expect(screen.queryByText(booking.status)).not.toBeInTheDocument()
+      unmount()
+    }
   })
 })
