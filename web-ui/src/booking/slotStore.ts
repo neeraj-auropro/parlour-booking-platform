@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { AnswerMeta } from '../firebase/serverAnswer'
 import type { Held, ParlourSettings } from './availability'
 import type { Block } from './blocks'
 import type { MenuData } from './selection'
@@ -14,9 +15,10 @@ export interface SlotData {
 export interface SlotStore {
   /** The current instant (the phone's clock: display only; BKG-003's rules decide with the server's). */
   now: () => Date
-  watch: (cb: (data: SlotData) => void, onError: () => void) => () => void
-  /** Live holds for one parlour date; `{}` when the day has none. */
-  watchHeld: (date: string, cb: (held: Held) => void, onError: () => void) => () => void
+  /** `fromCache`: (part of) the answer came from the phone's cache — an empty part is not an answer yet (CX-013). */
+  watch: (cb: (data: SlotData, meta?: AnswerMeta) => void, onError: () => void) => () => void
+  /** Live holds for one parlour date; `{}` when the day has none (or, `fromCache`, none kept on this phone). */
+  watchHeld: (date: string, cb: (held: Held, meta?: AnswerMeta) => void, onError: () => void) => () => void
 }
 
 export const SlotStoreContext = createContext<SlotStore | null>(null)

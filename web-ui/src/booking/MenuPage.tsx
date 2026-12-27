@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { serverGate } from '../firebase/serverAnswer'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { bookableServices } from './bookable'
 import { firebaseMenuStore } from './firebaseMenuStore'
@@ -42,9 +43,6 @@ function offered(data: MenuData) {
   }
 }
 
-/** How long an "online" phone waits for the server before being told the menu couldn't load. */
-const SERVER_WAIT_MS = 10_000
-
 function menuIsEmpty(data: MenuData) {
   const { services, packages } = offered(data)
   return !services.length && !packages.length
@@ -70,22 +68,15 @@ export default function MenuPage() {
   const lastDropped = useRef('')
 
   useEffect(() => {
-    let wait: ReturnType<typeof setTimeout> | undefined
+    // An empty menu from the phone's cache is not an answer: keep loading until the server answers, or say the
+    // menu couldn't load when offline. Never "No services yet" before the server says so (CX-013). A phone that
+    // says "online" with no internet (data pack over, a Wi-Fi sign-in page) is told the same after a while.
+    const gate = serverGate(() => {
+      setOffline(true)
+    })
     const stop = store.watch(
       (next, meta) => {
-        // An empty menu from the phone's cache is not an answer: keep loading until the server answers, or say the
-        // menu couldn't load when offline. Never "No services yet" before the server says so (CX-013). A phone that
-        // says "online" with no internet (data pack over, a Wi-Fi sign-in page) is told the same after a while.
-        if (meta?.fromCache && menuIsEmpty(next)) {
-          if (!navigator.onLine) setOffline(true)
-          else
-            wait ??= setTimeout(() => {
-              setOffline(true)
-            }, SERVER_WAIT_MS)
-          return
-        }
-        clearTimeout(wait)
-        wait = undefined
+        if (!gate.shows(menuIsEmpty(next), meta)) return
         setOffline(false)
         // Anything picked that is not offered now stops counting — and she is told (V-1). The ids stay in the
         // selection, so an item that comes back moments later (an owner mid-edit) counts again.
@@ -105,7 +96,7 @@ export default function MenuPage() {
       },
     )
     return () => {
-      clearTimeout(wait)
+      gate.stop()
       stop()
     }
   }, [store, attempt])

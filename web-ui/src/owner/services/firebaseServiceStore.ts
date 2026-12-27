@@ -1,5 +1,6 @@
 import { addDoc, collection, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
+import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
 import type { Category } from '../categories/categoryStore'
 import { SLOT_STEPS } from '../rules/rulesStore'
 import type { Menu, Service, ServiceStore } from './serviceStore'
@@ -11,14 +12,17 @@ export function firebaseServiceStore(): ServiceStore {
       let categories: Category[] | undefined
       let services: Service[] | undefined
       let slotStep: number | undefined
+      const parts = cacheParts()
       const emit = () => {
         if (categories && services && slotStep !== undefined)
-          cb({ categories, services, slotStep } satisfies Menu)
+          cb({ categories, services, slotStep } satisfies Menu, parts.meta())
       }
       const stops = [
         onSnapshot(
           query(collection(db, 'categories'), orderBy('order')),
+          WITH_METADATA,
           (snap) => {
+            parts.note('p1', snap.metadata.fromCache)
             categories = snap.docs.map((d) => ({
               id: d.id,
               name: String(d.get('name') ?? ''),
@@ -30,7 +34,9 @@ export function firebaseServiceStore(): ServiceStore {
         ),
         onSnapshot(
           query(collection(db, 'services'), orderBy('order')),
+          WITH_METADATA,
           (snap) => {
+            parts.note('p2', snap.metadata.fromCache)
             services = snap.docs.map((d) => ({
               id: d.id,
               categoryId: String(d.get('categoryId') ?? ''),
@@ -46,7 +52,9 @@ export function firebaseServiceStore(): ServiceStore {
         ),
         onSnapshot(
           doc(db, 'settings', 'parlour'),
+          WITH_METADATA,
           (snap) => {
+            parts.note('p3', snap.metadata.fromCache)
             const step: unknown = snap.get('rules.slotStepMinutes')
             // Same default as the rules (C-021): a whole number above 0, else 15 minutes.
             slotStep = SLOT_STEPS.some((s) => s === step) ? (step as number) : 15

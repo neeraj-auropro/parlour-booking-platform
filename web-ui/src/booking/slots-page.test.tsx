@@ -1,8 +1,9 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
+import type { AnswerMeta } from '../firebase/serverAnswer'
 import { axeViolations } from '../test/axe'
 import type { Held, ParlourSettings } from './availability'
 import { readSlot, SlotStoreContext, type SlotData, type SlotStore } from './slotStore'
@@ -226,5 +227,82 @@ describe('pick a time', () => {
     setup(store)
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('group', { name: 'Free times' })).toBeInTheDocument()
+  })
+
+  describe('offline: an empty answer from the phone cache is not an answer (CX-013)', () => {
+    const CLOSED: SlotData = {
+      ...DATA,
+      settings: {
+        ...SETTINGS,
+        hours: Object.fromEntries(Object.keys(SETTINGS.hours).map((d) => [d, null])) as never,
+      },
+      blocks: [],
+      menu: { categories: [], services: [], packages: [] },
+    }
+    /** Slot data and holds whose first answer comes from the phone's cache; `server` answers later. */
+    function cachedStore(cached: SlotData, heldMeta: AnswerMeta = { fromCache: false }) {
+      let data: ((d: SlotData, meta?: AnswerMeta) => void) | undefined
+      const store: SlotStore & { server: (d: SlotData) => void } = {
+        now: () => NOW,
+        watch: (cb: (d: SlotData, meta?: AnswerMeta) => void) => {
+          data = cb
+          cb(cached, { fromCache: true })
+          return () => undefined
+        },
+        watchHeld: (_date: string, cb: (h: Held, meta?: AnswerMeta) => void) => {
+          cb({}, heldMeta)
+          return () => undefined
+        },
+        server: (d) => {
+          act(() => {
+            data?.(d, { fromCache: false })
+          })
+        },
+      }
+      return store
+    }
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    })
+
+    it('offline: says free times could not load, never "Closed this day" or times from the empty cache', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const store = cachedStore(CLOSED)
+      setup(store)
+      expect(await screen.findByText("We couldn't load free times.")).toBeInTheDocument()
+      expect(screen.queryByText('Closed this day')).not.toBeInTheDocument()
+      store.server(DATA)
+      expect(await screen.findByRole('group', { name: 'Free times' })).toBeInTheDocument()
+    })
+
+    it('offline: no blocks from the cache is not an answer either (times could show as free when they are not)', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      setup(cachedStore({ ...DATA, blocks: [] }))
+      expect(await screen.findByText("We couldn't load free times.")).toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'Free times' })).not.toBeInTheDocument()
+    })
+
+    it('offline: holds missing from the cache are not "nothing held": it says free times could not load', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const store = cachedStore(DATA, { fromCache: true })
+      store.watch = (cb) => {
+        cb(DATA, { fromCache: false })
+        return () => undefined
+      }
+      setup(store)
+      expect(await screen.findByText("We couldn't load free times.")).toBeInTheDocument()
+    })
+
+    it('online: keeps loading until the server answers; after 10 s without one it says so', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+      setup(cachedStore(CLOSED))
+      expect(await screen.findByLabelText('Loading free times')).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(10_000)
+      })
+      expect(await screen.findByText("We couldn't load free times.")).toBeInTheDocument()
+    })
   })
 })

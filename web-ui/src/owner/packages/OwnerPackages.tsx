@@ -2,6 +2,7 @@ import { useContext, useEffect, useId, useMemo, useRef, useState, type SubmitEve
 import { Link } from 'react-router'
 import { bookableServices } from '../../booking/bookable'
 import { formatMinutes, hiddenNote, packageView } from '../../booking/packages'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, EmptyState, ErrorState, Skeleton, TextField } from '../../ui'
 import { rupees } from '../services/checkService'
 import { checkPackage, EMPTY_PACKAGE, type PackageField } from './checkPackage'
@@ -30,13 +31,28 @@ export function OwnerPackages() {
   const [returnFocus, setReturnFocus] = useState(0)
   const servicesMsg = useId()
 
-  useEffect(
-    () =>
-      store.watch(setData, () => {
+  // An empty answer from the phone's cache is not an answer: never the empty state before the server says so;
+  // offline (or "online" with no internet, after a while) the error state instead (CX-013).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setLoadFailed(true)
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (!gate.shows(!next.packages.length || !next.services.length || !next.categories.length, meta))
+          return
+        setLoadFailed(false)
+        setData(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
   // After saving or cancelling, focus goes back to Add a package.
   useEffect(() => {

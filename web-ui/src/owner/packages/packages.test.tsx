@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/routes'
 import { AuthBackendContext } from '../../auth/backend'
 import type { Package } from '../../booking/packages'
@@ -248,5 +248,54 @@ describe('packages', () => {
     setup(memoryStore(), '/owner/settings')
     await userEvent.setup().click(await screen.findByRole('link', { name: /Packages/ }))
     expect(await screen.findByRole('heading', { name: 'Packages', level: 1 })).toBeInTheDocument()
+  })
+})
+
+describe('offline: an empty package list from the phone cache is not an answer (CX-013)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+  /** The store's first answer is the phone's empty cache; `server` answers later. */
+  function cachedEmpty() {
+    const store = memoryStore()
+    let listener: ((d: PackageData, meta?: { fromCache: boolean }) => void) | undefined
+    store.watch = vi.fn((cb: (d: PackageData, meta?: { fromCache: boolean }) => void) => {
+      listener = cb
+      cb({ packages: [], services: [], categories: [] }, { fromCache: true })
+      return () => undefined
+    })
+    const server = () => {
+      act(() => {
+        listener?.({ packages: [], services: [], categories: [] }, { fromCache: false })
+      })
+    }
+    return { store, server }
+  }
+
+  it('offline: says it could not load, never "No packages yet", until the server answers', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { store, server } = cachedEmpty()
+    setup(store)
+    expect(await screen.findByText("Couldn't load packages.")).toBeInTheDocument()
+    expect(screen.queryByText('No packages yet')).not.toBeInTheDocument()
+    server()
+    expect(await screen.findByText('No packages yet')).toBeInTheDocument()
+  })
+
+  it('online: keeps loading; after 10 s with no server answer it says it could not load', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    const { store } = cachedEmpty()
+    setup(store)
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenCalled()
+    })
+    expect(screen.queryByText('No packages yet')).not.toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load packages.")).not.toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(await screen.findByText("Couldn't load packages.")).toBeInTheDocument()
   })
 })

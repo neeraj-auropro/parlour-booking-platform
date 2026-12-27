@@ -3,6 +3,7 @@ import { timeLabel } from '../../booking/availability'
 import { shortDate } from '../../booking/blocks'
 import { formatMinutes } from '../../booking/packages'
 import { rupees } from '../../booking/selection'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
 import { answerBy } from '../../booking/answerBy'
 import { problemText } from './confirm'
@@ -133,13 +134,33 @@ export function OwnerRequests() {
     }
   }
 
-  useEffect(
-    () =>
-      store.watch(setData, () => {
+  // An empty answer from the phone's cache is not an answer: never the empty state before the server says so;
+  // offline (or "online" with no internet, after a while) the error state instead (CX-013).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setFailed(true)
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (
+          !gate.shows(
+            !next.requests.length || (!next.menu.services.length && !next.menu.packages.length),
+            meta,
+          )
+        )
+          return
+        setFailed(false)
+        setData(next)
+      },
+      () => {
         setFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
   useEffect(() => {
     const id = setInterval(() => {
       setTick((n) => n + 1)

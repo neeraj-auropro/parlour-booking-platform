@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, Dialog, EmptyState, ErrorState, Skeleton, TextField } from '../../ui'
 import { CategoryStoreContext, type Category } from './categoryStore'
 import { firebaseCategoryStore } from './firebaseCategoryStore'
@@ -36,13 +37,27 @@ export function OwnerCategories() {
   const [focusLabel, setFocusLabel] = useState<string | null>(null)
   const page = useRef<HTMLElement>(null)
 
-  useEffect(
-    () =>
-      store.watch(setCategories, () => {
+  // An empty answer from the phone's cache is not an answer: never the empty state before the server says so;
+  // offline (or "online" with no internet, after a while) the error state instead (CX-013).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setLoadFailed(true)
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (!gate.shows(next.length === 0, meta)) return
+        setLoadFailed(false)
+        setCategories(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
   // Put focus back on a named control once the list has re-rendered (after a move, rename or cancel).
   useEffect(() => {
