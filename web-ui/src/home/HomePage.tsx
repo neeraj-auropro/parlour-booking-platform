@@ -6,6 +6,7 @@ import { DAYS } from '../booking/slots'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
 import { defaultHomeStore, mapsHref, telHref, whatsappHref } from './homeData'
+import { InstallBanner } from '../install/InstallBanner'
 import { HomeStoreContext, type ParlourHome } from './homeStore'
 import { openStatus, statusLabel, type OpenStatus } from './openNow'
 
@@ -267,6 +268,9 @@ export function HomePage() {
           )}
         </>
       )}
+
+      {/* CX-013: prototype #home ends with the "Add to home screen" banner. */}
+      <InstallBanner />
     </>
   )
 }

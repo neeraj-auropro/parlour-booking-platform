@@ -35,5 +35,7 @@ export default defineConfig([
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
   },
+  // CX-013: the service worker runs in the browser's worker scope (self, caches, clients), not in Node.
+  { files: ['public/sw.js'], languageOptions: { globals: globals.serviceworker } },
   prettier,
 ])

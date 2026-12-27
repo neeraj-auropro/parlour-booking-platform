@@ -1,0 +1,100 @@
+// CX-013 on the production build (the service worker is registered in production only), Android project only
+// (playwright.config.ts): Chrome DevTools reports installability, which WebKit (the iPhone project) cannot.
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { expect, test } from '@playwright/test'
+
+const PORT = 5176
+const URL_ = `http://127.0.0.1:${String(PORT)}/`
+let preview: ChildProcess | undefined
+let outDir = ''
+
+test.beforeAll(async () => {
+  test.setTimeout(180_000)
+  outDir = mkdtempSync(path.join(tmpdir(), 'cx013-pwa-'))
+  const vite = path.join('node_modules', 'vite', 'bin', 'vite.js')
+  const env = {
+    ...process.env,
+    VITE_USE_EMULATORS: 'false',
+    VITE_FIREBASE_API_KEY: 'pwa-key',
+    VITE_FIREBASE_PROJECT_ID: 'cx013-pwa',
+    VITE_FIREBASE_AUTH_DOMAIN: 'cx013-pwa.firebaseapp.com',
+    VITE_FIREBASE_APP_ID: 'pwa-app',
+    NODE_ENV: 'production',
+  }
+  const built = spawnSync(
+    process.execPath,
+    [vite, 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error'],
+    { env, encoding: 'utf8' },
+  )
+  expect(built.status, `${built.stdout}\n${built.stderr}`).toBe(0)
+  preview = spawn(
+    process.execPath,
+    [vite, 'preview', '--outDir', outDir, '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
+    { env, stdio: 'ignore' },
+  )
+  await expect
+    .poll(
+      async () => {
+        try {
+          return (await fetch(URL_)).ok
+        } catch {
+          return false
+        }
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true)
+})
+
+test.afterAll(() => {
+  preview?.kill()
+  if (outDir) rmSync(outDir, { recursive: true, force: true })
+})
+
+test.beforeEach(async ({ page }) => {
+  // The build points at a made-up project: its Firestore reads are refused here, never sent to Google.
+  await page.route('https://firestore.googleapis.com/**', (route) => route.abort())
+})
+
+/** Waits until the service worker is active and controls the page (it does from the second load on). */
+async function controlled(page: import('@playwright/test').Page) {
+  await page.goto(URL_)
+  await page.evaluate('navigator.serviceWorker.ready.then(() => true)')
+  await page.reload()
+  await expect.poll(() => page.evaluate('navigator.serviceWorker.controller !== null')).toBe(true)
+}
+
+test('AC-1: the production build is installable on Android Chrome (no installability errors)', async ({
+  page,
+}) => {
+  await controlled(page)
+  const cdp = await page.context().newCDPSession(page)
+  const manifest = (await cdp.send('Page.getAppManifest')) as { url: string; errors: unknown[] }
+  expect(manifest.url).toBe(`${URL_}manifest.webmanifest`)
+  expect(manifest.errors).toEqual([])
+  const { installabilityErrors } = (await cdp.send('Page.getInstallabilityErrors')) as {
+    installabilityErrors: unknown[]
+  }
+  // Chrome's own check: manifest, icons, start URL, full-screen display and secure origin all pass.
+  expect(installabilityErrors).toEqual([])
+})
+
+test('V-1: offline, the app shell opens and says booking needs internet', async ({ page, context }) => {
+  await controlled(page)
+  await expect(page.getByRole('status', { name: 'Offline' })).toHaveCount(0)
+  await context.setOffline(true)
+  try {
+    await page.reload()
+    // The shell comes from the service worker: the hero and Book now draw, and the app says what needs internet.
+    await expect(page.getByRole('link', { name: 'Book now' })).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Offline' })).toHaveText(
+      "You're offline. Booking needs internet — you can still look around.",
+    )
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+  } finally {
+    await context.setOffline(false)
+  }
+})
