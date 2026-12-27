@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { firestoreRest } from '../../src/shared/expireRequests'
 import { restSummaryStore, sendMorningSummary } from '../../src/shared/morningSummary'
 import type { PushMessage, PushSender } from '../../src/shared/pushEvents'
-import { rulesHarness, UID, type Harness } from './harness'
+import { FIRESTORE_HOST, rulesHarness, UID, type Harness } from './harness'
 
 const NAME = 'ntf006-summary'
 /** Wed 30 Dec 2026 and Thu 31 Dec 2026, parlour time. */
@@ -14,7 +14,7 @@ let h: Harness
 const store = () =>
   restSummaryStore(
     firestoreRest({
-      base: `http://127.0.0.1:8080/v1/projects/demo-${NAME}/databases/(default)/documents`,
+      base: `http://${FIRESTORE_HOST}/v1/projects/demo-${NAME}/databases/(default)/documents`,
       token: () => Promise.resolve('owner'),
     }),
   )

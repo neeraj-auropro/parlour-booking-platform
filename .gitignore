@@ -8,6 +8,8 @@ npm-debug.log*
 !.env.example
 *.local
 .firebase/
+# per-worktree emulator ports (web-ui/scripts/emulators.mjs)
+firebase.*.local.json
 firebase-debug.log*
 firestore-debug.log*
 coverage/

@@ -20,9 +20,14 @@ export function getFirebase(): FirebaseServices {
   const db = getFirestore(app)
   // `import.meta.env.DEV` is replaced with `false` in production builds, so this whole block —
   // and the emulator addresses — is removed from what users download (AC-2).
+  // The addresses can be moved per worktree (scripts/ports.mjs sets VITE_*_EMULATOR_HOST).
   if (import.meta.env.DEV && settings.emulators) {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-    connectFirestoreEmulator(db, '127.0.0.1', 8080)
+    const authHost = import.meta.env.VITE_AUTH_EMULATOR_HOST || '127.0.0.1:9099'
+    const [storeHost = '', storePort = ''] = (
+      import.meta.env.VITE_FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080'
+    ).split(':')
+    connectAuthEmulator(auth, `http://${authHost}`, { disableWarnings: true })
+    connectFirestoreEmulator(db, storeHost, Number(storePort))
   }
   services = { app, auth, db }
   return services

@@ -1,10 +1,27 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { portsFor } from './scripts/ports.mjs'
 import { serviceWorkerPlugin } from './sw/build.ts'
+
+// A worktree that moved its ports (PARLOUR_PORT_BASE=<n>, scripts/ports.mjs) gets its own dev and preview
+// ports, and its dev app talks to its own emulators. Unset (or `auto`, which only the emulator script
+// resolves), nothing changes: Vite's own ports and the default emulator addresses.
+const base = /^\s*\d+\s*$/.test(process.env.PARLOUR_PORT_BASE ?? '')
+  ? Number(process.env.PARLOUR_PORT_BASE)
+  : undefined
+const moved = base === undefined ? undefined : portsFor(base)
+if (moved) {
+  process.env.VITE_FIRESTORE_EMULATOR_HOST ??= `127.0.0.1:${String(moved.firestore)}`
+  process.env.VITE_AUTH_EMULATOR_HOST ??= `127.0.0.1:${String(moved.auth)}`
+}
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), serviceWorkerPlugin()],
+  ...(moved && {
+    server: { port: moved.dev, strictPort: true },
+    preview: { port: moved.preview, strictPort: true },
+  }),
   build: {
     rolldownOptions: {
       output: {

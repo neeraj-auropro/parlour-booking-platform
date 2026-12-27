@@ -5,8 +5,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
+import { ports } from '../scripts/ports.mjs'
 
-const PORT = 5176
+const PORT = ports().install // 5176 unless PARLOUR_PORT_BASE moves it
 const URL_ = `http://127.0.0.1:${String(PORT)}/`
 let preview: ChildProcess | undefined
 let outDir = ''
