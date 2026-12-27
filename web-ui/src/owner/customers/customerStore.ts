@@ -1,0 +1,15 @@
+import { createContext } from 'react'
+import type { Customer, Visit } from './customers'
+
+export interface CustomerData {
+  customers: Customer[]
+  visits: Visit[]
+}
+
+/** Firebase implements it; tests use an in-memory store. */
+export interface CustomerStore {
+  /** Every customer and every Done booking, read once; rejects if they cannot be read. */
+  load: () => Promise<CustomerData>
+}
+
+export const CustomerStoreContext = createContext<CustomerStore | null>(null)

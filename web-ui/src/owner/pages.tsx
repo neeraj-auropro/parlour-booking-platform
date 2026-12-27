@@ -4,8 +4,16 @@ import { OwnerAccount } from './OwnerAccount'
 
 // data-area marks owner-only code so the FND-005 V-1 build test can find it in every owner chunk.
 export const OwnerToday = () => (
-  <div data-area="owner-area">
+  <div data-area="owner-area" className="flex flex-col gap-4">
     <Placeholder title="Today" story="ADM-001" />
+    {/* Prototype #owner-today: Customers under the day's list (ADM-003). */}
+    <Link
+      to="/owner/customers"
+      className="flex min-h-tap items-center justify-between rounded-card border border-line bg-surface px-4 py-3 font-semibold"
+    >
+      Customers
+      <span aria-hidden="true">›</span>
+    </Link>
   </div>
 )
 export const OwnerCalendar = () => (
@@ -22,6 +30,7 @@ export { OwnerHours } from './hours/OwnerHours'
 export { OwnerBlocks } from './blocks/OwnerBlocks'
 export { OwnerPackages } from './packages/OwnerPackages'
 export { OwnerRules } from './rules/OwnerRules'
+export { OwnerCustomers } from './customers/OwnerCustomers'
 
 /** Settings hub: one row per area (SET stories add theirs), then the account (ACC-002). */
 export const OwnerSettings = () => (
