@@ -71,7 +71,7 @@ describe('leave a review (CX-012)', () => {
       otherCustomer: 'denied',
       owner: 'allowed',
     })
-    // Waiting reviews are never listed for customers (public showing of approved ones is CX-008).
+    // Waiting reviews are never listed for customers (only approved ones are, CX-007's approve-reviews.test.ts).
     await h.denied('customer', (db) => db.collection('reviews').where('customerId', '==', UID.customer).get())
     // Before writing, she can check whether she has reviewed this visit (the review does not exist yet).
     await h.allowed('customer', (db) => db.doc('reviews/done1').get())
