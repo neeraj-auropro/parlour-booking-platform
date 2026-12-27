@@ -103,3 +103,21 @@ standing approval D-007; record it and carry on"). Open points are decided by ma
   payment system.
 - The Earnings link on Today: ADM-001.
 - A wider owner shell for tablets and laptops: C-013.
+
+## Where I stopped (2026-12-27, 23:10, end of the work window)
+
+Done, committed on this branch only (not pushed; no PR yet):
+- Plan approved under D-007; open points decided by market practice as C-077 in `knowledge/clarification-index.md`.
+- Earnings maths (`web-ui/src/owner/earnings/earnings.ts`) and the screen (`OwnerEarnings.tsx`), with the Firestore
+  store, the `/owner/earnings` route and a Settings row.
+- Unit and screen tests (14) seen failing first (7/7 against a stub, 7/7 before the screen existed), now 14/14 pass.
+  eslint, prettier and `tsc -b` clean.
+- Rules tests (`tests/rules/earnings-summary.test.ts`) and e2e (`e2e/earnings-summary.spec.ts`) written; not yet run.
+
+Next, in order:
+1. Merge origin/dev (this branch is cut from 8b758ca).
+2. Seen-failing run on the emulators, in a slot with `PARLOUR_PORT_BASE=auto`: three rules mutations must each fail
+   their pinned test, and the e2e spec must fail against dev's routes/pages; then all must pass on the real code.
+   (Scratchpad script `seen-adm005.sh` did this; take the "without the screen" routes/pages from dev, not from HEAD.)
+3. Full local suite in a slot on auto ports, push, `/verify-story` (fill Built / Proved / Verified, screenshots),
+   `/raise-pr` with `Closes #65`, independent review, fix, 5/5 green and CLEAN, then message the parent. Do not merge.
