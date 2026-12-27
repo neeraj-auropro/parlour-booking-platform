@@ -4,6 +4,12 @@ import type { SelectedItem } from '../../booking/selection'
 /** Statuses that make up the owner's day: still to come, done, or a no-show (C-076). */
 export const TODAY_STATUSES = ['confirmed', 'done', 'no-show'] as const
 
+/** Whether a booking with this status belongs on Today's list: requests, suggestions, declined, expired and
+ * cancelled bookings do not (requests have their own section). */
+export function onToday(status: unknown): boolean {
+  return (TODAY_STATUSES as readonly unknown[]).includes(status)
+}
+
 /** One of today's appointments as the Today screen shows it (ADM-001, prototype `#owner-today`). */
 export interface TodayAppointment {
   id: string

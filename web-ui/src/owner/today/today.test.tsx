@@ -13,7 +13,8 @@ import {
   type RequestData,
   type RequestStore,
 } from '../requests/requestStore'
-import { TodayStoreContext, todayTotals, type TodayAppointment, type TodayStore } from './todayStore'
+import { TOAST_MS } from '../requests/OwnerRequests'
+import { onToday, TodayStoreContext, todayTotals, type TodayAppointment, type TodayStore } from './todayStore'
 
 const MENU: MenuData = {
   categories: [{ id: 'face', name: 'Facial', order: 1 }],
@@ -126,7 +127,7 @@ describe("today's appointments", () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Today · Sun 27 Dec' })).toBeInTheDocument()
 
     const waiting = await screen.findByRole('region', { name: 'Waiting for your answer' })
-    const card = within(waiting).getByRole('article')
+    const card = await within(waiting).findByRole('article')
     expect(within(card).getByText('Sneha')).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: /^Confirm/ })).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: /^Decline/ })).toBeInTheDocument()
@@ -153,6 +154,41 @@ describe("today's appointments", () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
     await user.click(await screen.findByRole('button', { name: /^Confirm/ }))
     expect(requests.confirm).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Confirmed: Sneha, Sun 27 Dec · 3:30 PM')
+    // On Today the note fades, so the section can leave once nothing waits.
+    act(() => {
+      vi.advanceTimersByTime(TOAST_MS)
+    })
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('AC-1: the requests section is left out while requests load and when none wait', async () => {
+    const loading: RequestStore = { ...requestStore([]), watch: () => () => undefined }
+    setup(todayStore([appointment('a')]), loading)
+    expect(await screen.findByText('Priya')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Waiting for your answer' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Loading requests')).not.toBeInTheDocument()
+  })
+
+  it('AC-1: with no requests waiting, Today shows no requests heading', async () => {
+    setup(todayStore([appointment('a')]), requestStore([]))
+    expect(await screen.findByText('Priya')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Waiting for your answer' })).not.toBeInTheDocument()
+    expect(screen.queryByText('All caught up')).not.toBeInTheDocument()
+  })
+
+  it('AC-1: a reschedule request waiting for her answer points to the Requests screen', async () => {
+    const moving = request('m1', {
+      status: 'confirmed',
+      date: '2026-12-29',
+      start: '11:00',
+      reschedule: { date: '2026-12-30', start: '12:00' },
+    })
+    setup(todayStore([]), requestStore([moving]))
+    const waiting = await screen.findByRole('region', { name: 'Waiting for your answer' })
+    expect(
+      within(waiting).getByRole('link', { name: '1 reschedule request waiting: tap to answer' }),
+    ).toHaveAttribute('href', '/owner/requests')
   })
 
   it('AC-1: the list follows live changes (a confirmed request joins it in time order)', async () => {
@@ -179,6 +215,35 @@ describe("today's appointments", () => {
     })
   })
 
+  it('turns over at midnight in India: the new day is watched and the old watch stops', async () => {
+    vi.setSystemTime(new Date('2026-12-27T18:29:30Z')) // 23:59:30 on 27 Dec in India
+    const stopped: string[] = []
+    const watch = vi.fn((date: string, cb: (d: TodayAppointment[]) => void, onError: () => void) => {
+      // The old day's watch failed; the new day must start clean.
+      if (date === '2026-12-27') onError()
+      else cb([appointment('a', { customerName: 'Meena' })])
+      return () => {
+        stopped.push(date)
+      }
+    })
+    setup({ now: () => new Date(), watch })
+    expect(await screen.findByText("Couldn't load today. Check your connection.")).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today · Mon 28 Dec' })).toBeInTheDocument()
+    expect(watch).toHaveBeenLastCalledWith('2026-12-28', expect.any(Function), expect.any(Function))
+    expect(stopped).toContain('2026-12-27')
+    expect(await screen.findByText('Meena')).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load today. Check your connection.")).not.toBeInTheDocument()
+  })
+
+  it('only confirmed, done and no-show bookings belong on the list', () => {
+    expect(['confirmed', 'done', 'no-show'].every(onToday)).toBe(true)
+    for (const s of ['requested', 'suggested', 'declined', 'expired', 'cancelled', undefined, ''])
+      expect(onToday(s)).toBe(false)
+  })
+
   it('no-shows stay in the list but do not count toward Expected', () => {
     expect(
       todayTotals([
@@ -189,7 +254,7 @@ describe("today's appointments", () => {
     ).toEqual({ booked: 3, expected: 1400 })
   })
 
-  it('states: loading, empty and error with Try again', async () => {
+  it('states: loading', async () => {
     setup(todayStore('loading'))
     expect(await screen.findByLabelText('Loading today')).toBeInTheDocument()
   })
@@ -198,6 +263,28 @@ describe("today's appointments", () => {
     setup(todayStore([]))
     expect(await screen.findByText('No bookings today')).toBeInTheDocument()
     expect(screen.getByText('Enjoy a quiet day. New requests will appear here.')).toBeInTheDocument()
+    // Prototype: the two stat cards stay, at zero.
+    expect(screen.getByText('Booked today').nextSibling).toHaveTextContent('0')
+    expect(screen.getByText('Expected').nextSibling).toHaveTextContent('₹0')
+  })
+
+  it('states: an error after the list loaded keeps the last list', async () => {
+    let fail: () => void = () => undefined
+    const store: TodayStore = {
+      now: () => NOW,
+      watch: (_date, cb, onError) => {
+        cb([appointment('a')])
+        fail = onError
+        return () => undefined
+      },
+    }
+    setup(store)
+    expect(await screen.findByText('Priya')).toBeInTheDocument()
+    act(() => {
+      fail()
+    })
+    expect(await screen.findByText("Couldn't refresh. Showing the last saved list.")).toBeInTheDocument()
+    expect(screen.getByText('Priya')).toBeInTheDocument()
   })
 
   it('states: error with Try again', async () => {

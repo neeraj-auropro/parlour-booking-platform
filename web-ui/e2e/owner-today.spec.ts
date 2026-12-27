@@ -62,6 +62,10 @@ test("AC-1: pending requests show at the top with Confirm and Decline, followed 
     ['late', 'Lakshmi'],
     ['early', 'Priya'],
     ['off', 'Ritu'],
+    ['gone', 'Kavya'],
+    ['late2', 'Divya'],
+    ['sug', 'Asha'],
+    ['ask', 'Nisha'],
   ] as const)
     await seed(`customers/e2e-today-${id}-${tag}`, {
       name: { stringValue: name },
@@ -82,6 +86,15 @@ test("AC-1: pending requests show at the top with Confirm and Decline, followed 
     booking(`e2e-today-early-${tag}`, 'confirmed', today, '10:30', 900),
   )
   await seed(`bookings/today-off-${tag}`, booking(`e2e-today-off-${tag}`, 'declined', today, '12:00', 500))
+  // None of these belong on the day's list: cancelled, expired, a suggestion, and a request for today (it shows
+  // only in the requests section).
+  for (const [id, status, start] of [
+    ['gone', 'cancelled', '13:00'],
+    ['late2', 'expired', '14:00'],
+    ['sug', 'suggested', '15:00'],
+    ['ask', 'requested', '17:00'],
+  ] as const)
+    await seed(`bookings/today-${id}-${tag}`, booking(`e2e-today-${id}-${tag}`, status, today, start, 500))
 
   await ownerToday(page)
   const waiting = page.getByRole('region', { name: 'Waiting for your answer' })
@@ -91,12 +104,13 @@ test("AC-1: pending requests show at the top with Confirm and Decline, followed 
 
   const list = page.getByRole('list', { name: "Today's appointments" })
   const rows = list.getByRole('link')
-  await expect(rows.filter({ hasText: /Priya|Lakshmi|Ritu/ })).toHaveCount(2)
+  await expect(rows.filter({ hasText: /Priya|Lakshmi|Ritu|Kavya|Divya|Asha|Nisha/ })).toHaveCount(2)
   const names = await rows.allTextContents()
   expect(names.findIndex((t) => t.includes('Priya'))).toBeLessThan(
     names.findIndex((t) => t.includes('Lakshmi')),
   )
-  expect(names.some((t) => t.includes('Ritu'))).toBe(false)
+  for (const absent of ['Ritu', 'Kavya', 'Divya', 'Asha', 'Nisha'])
+    expect(names.some((t) => t.includes(absent))).toBe(false)
   // The requests come before the appointments on the page.
   const [w, l] = await Promise.all([waiting.boundingBox(), list.boundingBox()])
   expect((w?.y ?? 0) < (l?.y ?? 0)).toBe(true)

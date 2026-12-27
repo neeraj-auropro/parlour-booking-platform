@@ -17,19 +17,24 @@ import { todayTotals, TodayStoreContext, type TodayAppointment } from './todaySt
 export function OwnerToday() {
   const injected = useContext(TodayStoreContext)
   const store = useMemo(() => injected ?? firebaseTodayStore(), [injected])
-  // The parlour's date, checked every minute so the screen turns over at midnight in India.
+  // The parlour's date, checked every minute and whenever the app comes back to the front (a phone in the
+  // background slows timers), so the screen turns over at midnight in India.
   const [date, setDate] = useState(() => parlourDate(store.now()))
   useEffect(() => {
-    const id = setInterval(() => {
+    const check = () => {
       setDate(parlourDate(store.now()))
-    }, 60_000)
+    }
+    const id = setInterval(check, 60_000)
+    document.addEventListener('visibilitychange', check)
     return () => {
       clearInterval(id)
+      document.removeEventListener('visibilitychange', check)
     }
   }, [store])
 
   const [list, setList] = useState<{ date: string; rows: TodayAppointment[] } | null>(null)
-  const [failed, setFailed] = useState(false)
+  // The day whose watch failed: a new day starts clean.
+  const [failedOn, setFailedOn] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(
     () =>
@@ -39,59 +44,71 @@ export function OwnerToday() {
           setList({ date, rows: [...rows].sort((a, b) => a.start.localeCompare(b.start)) })
         },
         () => {
-          setFailed(true)
+          setFailedOn(date)
         },
       ),
     [store, date, attempt],
   )
 
+  const rows = list?.date === date ? list.rows : null
+  const failed = failedOn === date
+  const error = failed && (
+    <ErrorState
+      message={
+        rows
+          ? "Couldn't refresh. Showing the last saved list."
+          : "Couldn't load today. Check your connection."
+      }
+      onRetry={() => {
+        setFailedOn(null)
+        setAttempt((n) => n + 1)
+      }}
+    />
+  )
+
   let body
-  if (failed)
-    body = (
-      <ErrorState
-        message="Couldn't load today. Check your connection."
-        onRetry={() => {
-          setFailed(false)
-          setAttempt((n) => n + 1)
-        }}
-      />
-    )
-  else if (list?.date !== date) body = <Skeleton lines={3} label="Loading today" />
-  else if (!list.rows.length)
-    body = <EmptyState title="No bookings today" text="Enjoy a quiet day. New requests will appear here." />
+  if (!rows) body = error || <Skeleton lines={3} label="Loading today" />
   else {
-    const { booked, expected } = todayTotals(list.rows)
+    const { booked, expected } = todayTotals(rows)
     body = (
       <>
-        <div className="grid grid-cols-2 gap-3">
+        {error}
+        <dl className="grid grid-cols-2 gap-3">
           <div className="rounded-card border border-line bg-surface p-3">
-            <p className="text-small text-muted">Booked today</p>
-            <p className="font-heading text-title">{booked}</p>
+            <dt className="text-small text-muted">Booked today</dt>
+            <dd className="font-heading text-title">{booked}</dd>
           </div>
           <div className="rounded-card border border-line bg-surface p-3">
-            <p className="text-small text-muted">Expected</p>
-            <p className="font-heading text-title">{rupees(expected)}</p>
+            <dt className="text-small text-muted">Expected</dt>
+            <dd className="font-heading text-title">{rupees(expected)}</dd>
           </div>
-        </div>
-        <ul aria-label="Today's appointments" className="flex flex-col gap-3">
-          {list.rows.map((a) => (
-            <li key={a.id}>
-              <Link
-                to={`/owner/booking/${a.id}`}
-                className="flex min-h-tap items-center gap-3 rounded-card border border-line bg-surface p-3 text-ink no-underline"
-              >
-                <span className="min-w-16 font-semibold">{timeLabel(a.start)}</span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-semibold">{a.customerName}</span>
-                  <span className="text-small text-muted">{a.items.map((i) => i.name).join(', ')}</span>
-                </span>
-                <span className="rounded-round bg-surface-2 px-3 py-1 text-small font-semibold">
-                  {statusChip(a.status).label}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        </dl>
+        <h2 id="appointments" className="sr-only">
+          Today's appointments
+        </h2>
+        {rows.length ? (
+          <ul aria-labelledby="appointments" className="flex flex-col gap-3">
+            {rows.map((a) => (
+              <li key={a.id}>
+                <Link
+                  to={`/owner/booking/${a.id}`}
+                  className="flex min-h-tap items-center gap-3 rounded-card border border-line bg-surface p-3 text-ink no-underline"
+                >
+                  <span className="min-w-16 font-semibold">{timeLabel(a.start)}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-semibold">{a.customerName}</span>
+                    <span className="text-small text-muted">{a.items.map((i) => i.name).join(', ')}</span>
+                  </span>
+                  <span className="rounded-round bg-surface-2 px-3 py-1 text-small font-semibold">
+                    {statusChip(a.status).label}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="No bookings today" text="Enjoy a quiet day. New requests will appear here." />
+        )}
       </>
     )
   }

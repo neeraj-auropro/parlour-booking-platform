@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { timeLabel } from '../../booking/availability'
 import { shortDate } from '../../booking/blocks'
 import { formatMinutes } from '../../booking/packages'
@@ -22,6 +23,9 @@ import {
 function left(at: Date, now: Date): string {
   return formatMinutes(Math.max(1, Math.ceil((at.getTime() - now.getTime()) / 60_000)))
 }
+
+/** ADM-001: how long the note after an answer stays on Today. */
+export const TOAST_MS = 5_000
 
 /**
  * Prototype `#owner-requests` (BKG-006): booking requests waiting for her, oldest first, live (AC-2). A request
@@ -148,6 +152,16 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
       clearInterval(id)
     }
   }, [])
+  // ADM-001: on Today the answer's note fades after a few seconds, so the section leaves once nothing waits.
+  useEffect(() => {
+    if (!embedded || !toast) return
+    const id = setTimeout(() => {
+      setToast('')
+    }, TOAST_MS)
+    return () => {
+      clearTimeout(id)
+    }
+  }, [embedded, toast])
 
   // ADM-001: on Today the same cards sit under a smaller heading, and the section is left out when nothing waits.
   const heading = embedded ? (
@@ -172,6 +186,8 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
         />
       </Frame>
     )
+  // On Today nothing shows until the requests are known: no heading that appears and then leaves.
+  if (!data && embedded) return null
   if (!data)
     return (
       <Frame {...frame} data-area="owner-area" className="flex flex-col gap-4">
@@ -198,7 +214,35 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
     )
     .sort((a, b) => (a.createdAt ?? now).getTime() - (b.createdAt ?? now).getTime())
 
-  if (embedded && waiting.length === 0 && !toast) return null
+  // The dialogs stay open even if the request leaves the list meanwhile (on Today the cards may all go).
+  const dialogs = (
+    <>
+      {suggesting && (
+        <SuggestDialog
+          request={suggesting}
+          load={loadTimes(suggesting)}
+          busy={busy.has(suggesting.id)}
+          error={suggestError}
+          onSuggest={(date, start) => void suggest(suggesting, date, start)}
+          onClose={() => {
+            if (!busy.has(suggesting.id)) setSuggesting(null)
+          }}
+        />
+      )}
+      {declining && (
+        <DeclineDialog
+          customerName={declining.customerName}
+          busy={busy.has(declining.id)}
+          onDecline={(reason) => void answer(declining, reason)}
+          onClose={() => {
+            // While the decline is being sent it can't be called off: the dialog stays until it is done.
+            if (!busy.has(declining.id)) setDeclining(null)
+          }}
+        />
+      )}
+    </>
+  )
+  if (embedded && waiting.length === 0 && moving.length === 0 && !toast) return dialogs
 
   return (
     <Frame {...frame} data-area="owner-area" className="flex flex-col gap-4">
@@ -286,6 +330,15 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
           })}
         </ul>
       )}
+      {embedded && moving.length > 0 && (
+        // BKG-013's answers live on the Requests screen; Today points there (prototype banner).
+        <Link
+          to="/owner/requests"
+          className="flex min-h-tap items-center rounded-control bg-warning-soft p-3 font-semibold text-ink no-underline"
+        >
+          {`${String(moving.length)} reschedule request${moving.length > 1 ? 's' : ''} waiting: tap to answer`}
+        </Link>
+      )}
       {!embedded && moving.length > 0 && (
         <section aria-labelledby="moving" className="flex flex-col gap-3">
           <h2 id="moving" className="font-heading text-title">
@@ -327,18 +380,6 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
           </ul>
         </section>
       )}
-      {suggesting && (
-        <SuggestDialog
-          request={suggesting}
-          load={loadTimes(suggesting)}
-          busy={busy.has(suggesting.id)}
-          error={suggestError}
-          onSuggest={(date, start) => void suggest(suggesting, date, start)}
-          onClose={() => {
-            if (!busy.has(suggesting.id)) setSuggesting(null)
-          }}
-        />
-      )}
       {!embedded && awaiting.length > 0 && (
         <section aria-labelledby="awaiting" className="flex flex-col gap-3">
           <h2 id="awaiting" className="font-heading text-title">
@@ -357,17 +398,7 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
           </ul>
         </section>
       )}
-      {declining && (
-        <DeclineDialog
-          customerName={declining.customerName}
-          busy={busy.has(declining.id)}
-          onDecline={(reason) => void answer(declining, reason)}
-          onClose={() => {
-            // While the decline is being sent it can't be called off: the dialog stays until it is done.
-            if (!busy.has(declining.id)) setDeclining(null)
-          }}
-        />
-      )}
+      {dialogs}
     </Frame>
   )
 }

@@ -1,7 +1,7 @@
 import { collection, doc, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore'
 import type { SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
-import { TODAY_STATUSES, type TodayAppointment, type TodayStore } from './todayStore'
+import { onToday, type TodayAppointment, type TodayStore } from './todayStore'
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0)
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -31,16 +31,19 @@ export function firebaseTodayStore(): TodayStore {
       let rows: (Omit<TodayAppointment, 'customerName'> & { customerId: string })[] | undefined
       const names = new Map<string, string>()
       const nameWatches = new Map<string, Unsubscribe>()
+      // Shown once every name is known, so rows never appear nameless and then shift.
       const emit = () => {
-        if (rows)
-          cb(rows.map(({ customerId, ...r }) => ({ ...r, customerName: names.get(customerId) ?? '' })))
+        if (rows?.every((r) => !r.customerId || names.has(r.customerId)))
+          cb(
+            rows.map(({ customerId, ...r }) => ({ ...r, customerName: names.get(customerId) ?? 'Customer' })),
+          )
       }
       const stop = onSnapshot(
         // One equality filter, statuses checked on the phone: no composite index needed.
         query(collection(db, 'bookings'), where('date', '==', date)),
         (snap) => {
           rows = snap.docs
-            .filter((d) => (TODAY_STATUSES as readonly string[]).includes(str(d.get('status'))))
+            .filter((d) => onToday(d.get('status')))
             .map((d) => ({
               id: d.id,
               customerId: str(d.get('customerId')),
@@ -67,6 +70,14 @@ export function firebaseTodayStore(): TodayStore {
                   },
                 ),
               )
+          // A booking that left the day (cancelled, moved) no longer needs its customer's name.
+          const shown = new Set(rows.map((r) => r.customerId))
+          for (const [id, unsubscribe] of nameWatches)
+            if (!shown.has(id)) {
+              unsubscribe()
+              nameWatches.delete(id)
+              names.delete(id)
+            }
           emit()
         },
         onError,

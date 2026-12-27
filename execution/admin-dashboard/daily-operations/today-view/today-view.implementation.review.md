@@ -89,6 +89,32 @@ Approved under standing approval D-007 (parent session, 2026-12-27).
   - `today.test.tsx` failed (module missing) before the code; its 8 tests pass now.
   - The whole web-ui unit suite passed 466/466 twice; lint and typecheck are clean.
 
+## Independent review (2026-12-27, evening) and fixes
+
+A review subagent read the story, prototype and diff. Fixed:
+- **Flaky AC-1 unit test:** it now waits for the request card, not just the section.
+- **Requests section on Today:** it no longer shows a heading and skeleton that then vanish. Nothing shows while
+  requests load, or when none wait. The note after an answer fades after 5 s, and the dialogs stay open if their
+  request leaves the list.
+- **Reschedule requests:** they wait for her answer too. Today shows a banner linking to Requests (prototype
+  banner, C-076).
+- **Customer names:** rows appear only once the names are known (no blank name, then a shift). Name watches for
+  bookings that left the day are released. A booking without a customer reads "Customer".
+- **Midnight:** a failed day's error doesn't carry over to the next day. The date is also re-checked when the app
+  comes back to the front. There is a midnight test (old watch stopped, new day watched).
+- **Status filter:** it is now a pure `onToday`, with a unit test. The e2e test also seeds cancelled, expired,
+  suggested and requested-today bookings and checks they stay off the list.
+- **Prototype:** the stat cards stay at 0 / ₹0 on an empty day. A refresh error keeps the last list ("Couldn't
+  refresh. Showing the last saved list.").
+- **Accessibility:** a visually hidden h2 "Today's appointments" labels the list. The stats are a `dl`.
+- **Tests:** the test helper's stores are built once. The loading-state test is renamed. The confirm test asserts
+  the note.
+- **Evidence:** a loading screenshot (best effort, by holding Firestore's listen channel). The error state is shown
+  by unit tests: Firestore keeps retrying a dropped connection, so a browser run can't produce it.
+
+Seen failing first: against the previous screen code, 6 of the new unit tests fail (confirm note fades, no section
+while loading, reschedule banner, midnight, empty-day stats, last list on error).
+
 ## Where I stopped (2026-12-27, work window ended at 17:30)
 
 Committed locally on `story/ADM-001-today-view` only. **Not pushed**: the full suite has not run yet.
