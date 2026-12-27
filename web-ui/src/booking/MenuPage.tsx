@@ -42,6 +42,9 @@ function offered(data: MenuData) {
   }
 }
 
+/** How long an "online" phone waits for the server before being told the menu couldn't load. */
+const SERVER_WAIT_MS = 10_000
+
 function menuIsEmpty(data: MenuData) {
   const { services, packages } = offered(data)
   return !services.length && !packages.length
@@ -66,36 +69,46 @@ export default function MenuPage() {
   const selectionRef = useRef(selection)
   const lastDropped = useRef('')
 
-  useEffect(
-    () =>
-      store.watch(
-        (next, meta) => {
-          // An empty menu from the phone's cache is not an answer: keep loading until the server answers, or say
-          // the menu couldn't load when offline. Never "No services yet" before the server says so (CX-013).
-          if (meta?.fromCache && menuIsEmpty(next)) {
-            if (!navigator.onLine) setOffline(true)
-            return
-          }
-          setOffline(false)
-          // Anything picked that is not offered now stops counting — and she is told (V-1). The ids stay in the
-          // selection, so an item that comes back moments later (an owner mid-edit) counts again.
-          const { dropped } = selectionTotals(selectionRef.current, next)
-          const key = dropped.join('|')
-          if (key && key !== lastDropped.current)
-            setNotice(
-              `${dropped.join(', ')} ${dropped.length > 1 ? 'are' : 'is'} no longer offered, so ${
-                dropped.length > 1 ? "they aren't" : "it isn't"
-              } counted.`,
-            )
-          lastDropped.current = key
-          setData(next)
-        },
-        () => {
-          setLoadFailed(true)
-        },
-      ),
-    [store, attempt],
-  )
+  useEffect(() => {
+    let wait: ReturnType<typeof setTimeout> | undefined
+    const stop = store.watch(
+      (next, meta) => {
+        // An empty menu from the phone's cache is not an answer: keep loading until the server answers, or say the
+        // menu couldn't load when offline. Never "No services yet" before the server says so (CX-013). A phone that
+        // says "online" with no internet (data pack over, a Wi-Fi sign-in page) is told the same after a while.
+        if (meta?.fromCache && menuIsEmpty(next)) {
+          if (!navigator.onLine) setOffline(true)
+          else
+            wait ??= setTimeout(() => {
+              setOffline(true)
+            }, SERVER_WAIT_MS)
+          return
+        }
+        clearTimeout(wait)
+        wait = undefined
+        setOffline(false)
+        // Anything picked that is not offered now stops counting — and she is told (V-1). The ids stay in the
+        // selection, so an item that comes back moments later (an owner mid-edit) counts again.
+        const { dropped } = selectionTotals(selectionRef.current, next)
+        const key = dropped.join('|')
+        if (key && key !== lastDropped.current)
+          setNotice(
+            `${dropped.join(', ')} ${dropped.length > 1 ? 'are' : 'is'} no longer offered, so ${
+              dropped.length > 1 ? "they aren't" : "it isn't"
+            } counted.`,
+          )
+        lastDropped.current = key
+        setData(next)
+      },
+      () => {
+        setLoadFailed(true)
+      },
+    )
+    return () => {
+      clearTimeout(wait)
+      stop()
+    }
+  }, [store, attempt])
 
   if (loadFailed || offline)
     return (
