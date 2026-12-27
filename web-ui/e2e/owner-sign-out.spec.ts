@@ -22,7 +22,27 @@ async function makeOwner(tag: string) {
     { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields: { role: { stringValue: 'owner' } } }) },
   )
   expect(role.ok).toBe(true)
-  return { email, password }
+  return { email, password, uid: localId }
+}
+
+/**
+ * Waits until a new sign-in is clearly after her "sign out everywhere" cut-off. The rules compare `auth_time`, which is
+ * in whole seconds, so a sign-in within the same second as the cut-off is (correctly) still refused. Reads the cut-off
+ * from Firestore and waits for the next whole second, instead of racing it.
+ */
+async function waitPastCutOff(uid: string) {
+  const res = await fetch(
+    `http://${STORE}/v1/projects/${PROJECT}/databases/(default)/documents/users/${uid}`,
+    {
+      headers: ADMIN,
+    },
+  )
+  expect(res.ok).toBe(true)
+  const doc = (await res.json()) as { fields?: { sessionsValidAfter?: { timestampValue?: string } } }
+  const cutOff = Date.parse(doc.fields?.sessionsValidAfter?.timestampValue ?? '')
+  expect(Number.isNaN(cutOff)).toBe(false)
+  const firstGoodSecond = (Math.floor(cutOff / 1000) + 1) * 1000
+  await expect.poll(() => Date.now(), { intervals: [100] }).toBeGreaterThan(firstGoodSecond + 50)
 }
 
 async function signIn(page: Page, email: string, password: string) {
@@ -61,6 +81,7 @@ test('AC-2: sign out everywhere ends every other session within one minute', asy
   await expect(laptop.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   await expect(phone.getByRole('heading', { name: 'Welcome back' })).toBeVisible({ timeout: 60_000 })
   // Signing in again afterwards works (the new session is after the cut-off).
+  await waitPastCutOff(owner.uid)
   await laptop.getByLabel('Email').fill(owner.email)
   await laptop.getByLabel('Password').fill(owner.password)
   await laptop.getByRole('button', { name: 'Sign in' }).click()
