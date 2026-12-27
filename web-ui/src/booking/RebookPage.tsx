@@ -1,0 +1,145 @@
+import { useContext, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { useSessionUid } from '../notifications/useSessionUid'
+import { ErrorState, Skeleton } from '../ui'
+import { BookingStoreContext } from './bookingStore'
+import { firebaseBookingStore } from './firebaseBookingStore'
+import { firebaseMenuStore } from './firebaseMenuStore'
+import { MenuStoreContext } from './menuStore'
+import { rebookSelection, type RebookState } from './rebook'
+import type { MenuData } from './selection'
+import { writeSelection } from './selection'
+import { writeSlot } from './slotStore'
+
+const PRIMARY =
+  'inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink'
+
+/**
+ * Today's menu, once. `stop` ends the listener early (she left, or her booking failed to load); after the first
+ * answer it stops by itself (later, so the store may answer at once).
+ */
+function menuOnce(store: { watch: (cb: (d: MenuData) => void, onError: () => void) => () => void }) {
+  let stop: () => void = () => undefined
+  const promise = new Promise<MenuData>((resolve, reject) => {
+    let stopped = false
+    const end = () => {
+      queueMicrotask(() => {
+        if (!stopped) {
+          stopped = true
+          unsubscribe()
+        }
+      })
+    }
+    const unsubscribe = store.watch(
+      (d) => {
+        resolve(d)
+        end()
+      },
+      () => {
+        reject(new Error('menu'))
+        end()
+      },
+    )
+    stop = () => {
+      if (!stopped) {
+        stopped = true
+        unsubscribe()
+      }
+    }
+  })
+  return {
+    promise,
+    stop: () => {
+      stop()
+    },
+  }
+}
+
+type Outcome = { kind: 'missing' } | { kind: 'none'; left: string[] } | { kind: 'failed' }
+
+/**
+ * CX-011 `/booking/:id/again`: Book again. Her past booking's services that she can still book are preselected
+ * (ids only, so today's prices) and she goes straight to Pick a time; what is no longer offered is named there.
+ */
+export default function RebookPage() {
+  const { id = '' } = useParams()
+  const navigate = useNavigate()
+  const uid = useSessionUid()
+  const injectedBookings = useContext(BookingStoreContext)
+  const injectedMenu = useContext(MenuStoreContext)
+  const bookings = useMemo(() => injectedBookings ?? firebaseBookingStore(), [injectedBookings])
+  const menu = useMemo(() => injectedMenu ?? firebaseMenuStore(), [injectedMenu])
+  const [outcome, setOutcome] = useState<{ attempt: number; o: Outcome } | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (uid === undefined) return
+    let live = true
+    const settle = (o: Outcome) => {
+      if (live) setOutcome({ attempt, o })
+    }
+    if (uid === null) {
+      settle({ kind: 'missing' })
+      return
+    }
+    const today = menuOnce(menu)
+    Promise.all([bookings.find(id), today.promise])
+      .then(([booking, menuNow]) => {
+        if (!live) return
+        if (!booking) {
+          settle({ kind: 'missing' })
+          return
+        }
+        const { selection, left } = rebookSelection(booking.items, menuNow)
+        if (selection.services.length + selection.packages.length === 0) {
+          settle({ kind: 'none', left })
+          return
+        }
+        writeSelection(selection)
+        writeSlot(null)
+        void navigate('/book/slots', { replace: true, state: { left } satisfies RebookState })
+      })
+      .catch(() => {
+        today.stop()
+        settle({ kind: 'failed' })
+      })
+    return () => {
+      live = false
+      today.stop()
+    }
+  }, [uid, id, bookings, menu, navigate, attempt])
+
+  const o = outcome?.attempt === attempt ? outcome.o : null
+  if (!o) return <Skeleton lines={3} label="Getting your services ready" />
+  if (o.kind === 'failed')
+    return (
+      <ErrorState
+        message="Couldn't load your booking. Check your connection."
+        onRetry={() => {
+          setAttempt((n) => n + 1)
+        }}
+      />
+    )
+  if (o.kind === 'missing')
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="font-heading text-heading">Booking not found</h1>
+        <Link to="/bookings" className="text-primary underline">
+          My bookings
+        </Link>
+      </div>
+    )
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="font-heading text-heading">None of these are offered now</h1>
+      <p className="text-muted">
+        {o.left.length
+          ? `${o.left.join(', ')} — the parlour doesn't offer these any more.`
+          : "The parlour doesn't offer these any more."}
+      </p>
+      <Link to="/menu" className={`${PRIMARY} self-start`}>
+        See services
+      </Link>
+    </div>
+  )
+}

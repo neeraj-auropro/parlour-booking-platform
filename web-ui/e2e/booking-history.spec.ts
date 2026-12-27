@@ -101,7 +101,11 @@ test('AC-1: My bookings lists her upcoming bookings first, then past ones', asyn
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Bookings' }).click()
   await expect(page.getByRole('heading', { name: 'My bookings', level: 1 })).toBeVisible()
   const upcoming = page.getByRole('region', { name: 'Upcoming' }).getByRole('link')
-  const past = page.getByRole('region', { name: 'Past' }).getByRole('link')
+  // The booking rows (CX-011 adds a Book again link beside each past one).
+  const past = page
+    .getByRole('region', { name: 'Past' })
+    .getByRole('link')
+    .filter({ hasNotText: 'Book again' })
   await expect(upcoming).toHaveText([
     `${shortDate(DAY)} · ${timeLabel('15:00')}Fruit facialRequested`,
     `${shortDate(later)} · ${timeLabel('11:00')}Hair spaConfirmed`,
