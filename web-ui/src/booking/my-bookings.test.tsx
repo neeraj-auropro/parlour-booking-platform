@@ -109,9 +109,11 @@ const watching = (store: HistoryStore, n = 1) =>
     expect(store.watch).toHaveBeenCalledTimes(n)
   })
 
+// The booking rows (CX-011 adds a Book again link beside each past one).
 const rowsIn = (section: string) =>
   within(screen.getByRole('region', { name: section }))
     .getAllByRole('link')
+    .filter((a) => !a.textContent.startsWith('Book again'))
     .map((a) => a.textContent)
 
 describe('My bookings (CX-010)', () => {
