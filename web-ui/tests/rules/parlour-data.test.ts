@@ -1,6 +1,7 @@
 // ACC-006: services, prices, timings and settings can be changed only by the owner; everyone can
 // read them (the public menu). Writes go straight to Firestore — no app code, no hidden buttons.
 // Runs inside the emulators: npm run test:rules
+import { Timestamp } from 'firebase/firestore'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as sample from '../../scripts/sample-data.mjs'
 import { rulesHarness, type Harness, type Identity, type Outcome } from './harness'
@@ -41,7 +42,7 @@ const EVERYONE: Record<Identity, Outcome> = {
 
 let h: Harness
 
-// Well-formed documents per collection (categories SET-001, services SET-002, blocks SET-008 are validated).
+// Well-formed documents per collection (categories SET-001, services SET-002, blocks SET-008, offers CX-004).
 const VALID: Record<string, object> = {
   settings: {
     name: 'seeded',
@@ -52,6 +53,8 @@ const VALID: Record<string, object> = {
   services: { name: 'Seeded', categoryId: 'threading', minutes: 15, price: 60, order: 1, visible: true },
   packages: { name: 'Seeded', price: 100, serviceIds: ['s1', 's2'], order: 1, visible: true },
   blocks: { from: '2026-12-25', to: '2026-12-25', start: null, end: null, reason: 'Christmas' },
+  // CX-004: an offer is a title and an end still to come.
+  offers: { title: 'Seeded', endsAt: Timestamp.fromMillis(Date.now() + 7 * 86_400_000) },
 }
 const validFor = (path: string) => VALID[path.split('/')[0]] ?? { name: 'seeded', order: 1 }
 
@@ -73,7 +76,7 @@ describe('parlour data rules', () => {
       const fresh = p.startsWith('settings/') ? p : `${p.split('/')[0]}/brand-new`
       await h.expect((db) => db.doc(fresh).set(validFor(p)), ONLY_OWNER)
       await h.expect(
-        (db) => db.doc(p).update({ name: 'changed' }),
+        (db) => db.doc(p).update(p.startsWith('offers/') ? { title: 'changed' } : { name: 'changed' }),
         p.startsWith('blocks/') ? NOBODY : ONLY_OWNER,
       )
       await h.expect((db) => db.doc(p).delete(), ONLY_OWNER)
@@ -85,7 +88,12 @@ describe('parlour data rules', () => {
     await h.allowed('owner', (db) =>
       db.doc('settings/parlour').set({ hours: { tue: null }, capacity: 1 }, { merge: true }),
     )
-    await h.allowed('owner', (db) => db.collection('offers').doc('o2').set({ title: 'New offer' }))
+    await h.allowed('owner', (db) =>
+      db
+        .collection('offers')
+        .doc('o2')
+        .set({ ...VALID.offers, title: 'New offer' }),
+    )
   })
 
   it('V-1: rules are proved in the emulator for signed-out, guest, customer and owner — and everyone can read', async () => {

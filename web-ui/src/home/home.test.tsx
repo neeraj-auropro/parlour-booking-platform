@@ -6,6 +6,7 @@ import { routes } from '../app/routes'
 import { axeViolations } from '../test/axe'
 import { fromRest, mapsHref, readHome, restHomeStore, takeEarlyRead, telHref, whatsappHref } from './homeData'
 import { HomeStoreContext, type HomeStore, type ParlourHome } from './homeStore'
+import { offersQuery } from './offers'
 
 const HOME: ParlourHome = {
   name: 'Rose Parlour',
@@ -23,6 +24,7 @@ const HOME: ParlourHome = {
   },
   breaks: [{ start: '13:30', end: '14:30' }],
   blocks: [],
+  offers: [],
 }
 // Monday 21 Dec 2026, 11:00 in the parlour (+05:30).
 const MON_11 = new Date('2026-12-21T11:00:00+05:30')
@@ -208,11 +210,12 @@ describe('home data', () => {
     const store = restHomeStore('https://s', 'k', get, () => ({
       settings: Promise.resolve(body('Early')),
       blocks: Promise.resolve(new Response('{}')),
+      offers: Promise.resolve(new Response('[]')),
     }))
     expect((await store.load())?.name).toBe('Early')
     expect(get).not.toHaveBeenCalled()
     expect((await store.load())?.name).toBe('Fresh')
-    expect(get).toHaveBeenCalledTimes(2) // settings and blocks, afresh
+    expect(get).toHaveBeenCalledTimes(3) // settings, blocks and offers (CX-004), afresh
   })
 
   it('AC-1: an early read is used only on a fresh page load, never one left over from minutes ago', () => {
@@ -332,5 +335,180 @@ describe('open now badge on the home page', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('offers on the home page (CX-004)', () => {
+  const offer = (id: string, title: string, endsAt: string) => ({ id, title, endsAt: new Date(endsAt) })
+
+  it('AC-1: an active offer shows with its countdown and a link to the menu, soonest-ending first', async () => {
+    const offers = [
+      offer('o2', 'New year glow: 10% off pedicure', '2027-01-05T00:00:00+05:30'),
+      offer('o1', 'Festive offer: 15% off facials', '2026-12-23T15:00:00+05:30'),
+    ]
+    setup({ load: () => Promise.resolve({ ...HOME, offers }), now: () => MON_11 })
+    const region = await screen.findByRole('region', { name: 'Offers' })
+    const cards = within(region).getAllByRole('article')
+    expect(cards.map((c) => c.textContent)).toEqual([
+      expect.stringContaining('Festive offer: 15% off facialsEnds in 2 days 4 hrs'),
+      expect.stringContaining('New year glow: 10% off pedicureEnds in 14 days 13 hrs'),
+    ])
+    expect(
+      within(cards[0]).getByRole('link', { name: 'See: Festive offer: 15% off facials' }),
+    ).toHaveAttribute('href', '/menu')
+    expect(await axeViolations(document.body, { page: true })).toEqual([])
+  })
+
+  it('AC-1: the countdown runs while the page is open, and the offer disappears on its own when it ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let now = new Date('2026-12-21T11:00:00+05:30')
+      const offers = [
+        offer('soon', 'Last-hour deal', '2026-12-21T11:02:10+05:30'),
+        offer('later', 'Festive offer', '2026-12-25T00:00:00+05:30'),
+      ]
+      setup({ load: () => Promise.resolve({ ...HOME, offers }), now: () => now })
+      const region = await screen.findByRole('region', { name: 'Offers' })
+      expect(within(region).getByText('Ends in 2 min')).toBeInTheDocument()
+      now = new Date('2026-12-21T11:01:30+05:30')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000)
+      })
+      expect(within(region).getByText('Ends in less than a minute')).toBeInTheDocument()
+      // Not at the next 30-second tick but at the very end: 40 seconds later.
+      now = new Date('2026-12-21T11:02:10+05:30')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40_000)
+      })
+      expect(screen.queryByText('Last-hour deal')).toBeNull()
+      expect(screen.getByText('Festive offer')).toBeInTheDocument()
+      // When the last one ends, the whole offers section goes.
+      now = new Date('2026-12-25T00:00:00+05:30')
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(screen.queryByRole('region', { name: 'Offers' })).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('AC-1: an offer that already ended, or an offers read that failed, shows no offer card', async () => {
+    setup({
+      load: () =>
+        Promise.resolve({ ...HOME, offers: [offer('old', 'Diwali glow', '2026-12-20T00:00:00+05:30')] }),
+      now: () => MON_11,
+    })
+    expect(await screen.findByRole('region', { name: 'Hours' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Offers' })).toBeNull()
+    cleanup()
+    setup({ load: () => Promise.resolve({ ...HOME, offers: null }), now: () => MON_11 })
+    expect(await screen.findByRole('region', { name: 'Hours' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Offers' })).toBeNull()
+  })
+
+  it('AC-1: reads only offers still to come (one query); a failed read hides just the offers', async () => {
+    const BASE = 'https://s/v1/projects/p/databases/(default)/documents'
+    const QUERY = `${BASE}:runQuery?key=k`
+    const isOffers = (init?: RequestInit) => typeof init?.body === 'string' && init.body.includes('"offers"')
+    const rose = () => new Response(JSON.stringify({ fields: { name: { stringValue: 'Rose' } } }))
+    const get = vi.fn((...[url, init]: [string, RequestInit?]) =>
+      Promise.resolve(
+        url !== QUERY
+          ? rose()
+          : isOffers(init)
+            ? new Response(
+                JSON.stringify([
+                  {
+                    document: {
+                      name: 'projects/p/databases/(default)/documents/offers/o1',
+                      fields: {
+                        title: { stringValue: 'Festive offer: 15% off facials' },
+                        endsAt: { timestampValue: '2026-12-23T09:30:00Z' },
+                      },
+                    },
+                  },
+                  // a broken document is skipped, never shown half-empty
+                  { document: { name: 'x/offers/o2', fields: { title: { stringValue: 'No end' } } } },
+                  { readTime: '2026-12-21T05:30:00Z' },
+                ]),
+              )
+            : new Response('[]'),
+      ),
+    )
+    const now = () => MON_11
+    const fetchLike = get as unknown as typeof fetch
+    const home = await restHomeStore(BASE, 'k', fetchLike, undefined, undefined, now).load()
+    expect(home?.offers).toEqual([
+      { id: 'o1', title: 'Festive offer: 15% off facials', endsAt: new Date('2026-12-23T09:30:00Z') },
+    ])
+    const call = get.mock.calls.find(([url, init]) => url === QUERY && isOffers(init))
+    expect(call?.[1]?.method).toBe('POST')
+    expect(JSON.parse(call?.[1]?.body as string)).toEqual(offersQuery(MON_11.toISOString()))
+
+    const noOffers = vi.fn((...[url, init]: [string, RequestInit?]) =>
+      Promise.resolve(
+        url !== QUERY ? rose() : isOffers(init) ? new Response('{}', { status: 500 }) : new Response('[]'),
+      ),
+    )
+    const partial = await restHomeStore(
+      BASE,
+      'k',
+      noOffers as unknown as typeof fetch,
+      undefined,
+      undefined,
+      now,
+    ).load()
+    expect(partial?.name).toBe('Rose')
+    expect(partial?.blocks).toEqual([])
+    expect(partial?.offers).toBeNull()
+
+    // Headers arrive (200) but the body drops on flaky 4G: still only the offers are hidden.
+    const dropped = () => {
+      const r = new Response('[]')
+      vi.spyOn(r, 'json').mockRejectedValue(new TypeError('network error'))
+      return r
+    }
+    const bodyDrops = vi.fn((...[url, init]: [string, RequestInit?]) =>
+      Promise.resolve(url !== QUERY ? rose() : isOffers(init) ? dropped() : new Response('[]')),
+    )
+    const cut = await restHomeStore(
+      BASE,
+      'k',
+      bodyDrops as unknown as typeof fetch,
+      undefined,
+      undefined,
+      now,
+    ).load()
+    expect(cut?.name).toBe('Rose')
+    expect(cut?.blocks).toEqual([])
+    expect(cut?.offers).toBeNull()
+  })
+
+  it('AC-1: uses the offers read index.html started early, once', async () => {
+    const early = {
+      settings: Promise.resolve(new Response(JSON.stringify({ fields: { name: { stringValue: 'Early' } } }))),
+      blocks: Promise.resolve(new Response('[]')),
+      offers: Promise.resolve(
+        new Response(
+          JSON.stringify([
+            {
+              document: {
+                name: 'x/offers/o9',
+                fields: {
+                  title: { stringValue: 'Early offer' },
+                  endsAt: { timestampValue: '2026-12-23T09:30:00Z' },
+                },
+              },
+            },
+          ]),
+        ),
+      ),
+    }
+    const get = vi.fn(() => Promise.resolve(new Response('[]')))
+    const home = await restHomeStore('https://s', 'k', get, () => early).load()
+    expect(home?.offers?.map((o) => o.title)).toEqual(['Early offer'])
+    expect(get).not.toHaveBeenCalled()
   })
 })
