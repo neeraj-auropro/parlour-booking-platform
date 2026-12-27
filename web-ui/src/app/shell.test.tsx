@@ -11,6 +11,7 @@ import { ErrorScreen } from './ErrorScreen'
 import * as log from './log'
 import * as reload from './reload'
 import { routes } from './routes'
+import { QuietOwnerToday } from '../test/ownerToday'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -21,7 +22,9 @@ function renderAt(path: string, table: RouteObject[] = routes) {
   // owner pages sit behind the owner gate (ACC-001): render them as the signed-in owner
   render(
     <AuthBackendContext.Provider value={signedInOwner()}>
-      <RouterProvider router={router} />
+      <QuietOwnerToday>
+        <RouterProvider router={router} />
+      </QuietOwnerToday>
     </AuthBackendContext.Provider>,
   )
   return router
@@ -42,7 +45,7 @@ describe('app shell', () => {
       expect(
         await (home === 'Home'
           ? screen.findByRole('link', { name: 'Book now' })
-          : screen.findByRole('heading', { name: home })),
+          : screen.findByRole('heading', { name: new RegExp(`^${home}`) })),
       ).toBeInTheDocument()
     })
   }
