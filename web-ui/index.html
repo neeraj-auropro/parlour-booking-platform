@@ -12,9 +12,10 @@
     <meta name="apple-mobile-web-app-title" content="Parlour" />
     <script>
       // CX-001 AC-1: on the home page, start reading the parlour's public details while the app downloads, instead
-      // of after: settings/parlour, and (CX-003) the blocks ending today or later, for the open-now badge.
+      // of after: settings/parlour, (CX-003) the blocks ending today or later, for the open-now badge, and (CX-004)
+      // the offers still to come.
       // Production only: development reads the emulator from the app itself. src/home/homeData.ts builds the same
-      // requests (blocksQuery) and takes these reads once.
+      // requests (blocksQuery, offersQuery) and takes these reads once.
       if ('%DEV%' !== 'true' && location.pathname === '/')
         (function () {
           var base =
@@ -26,23 +27,35 @@
             })
           }
           var today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
-          window.parlourHome = {
-            settings: read(base + '/settings/parlour' + key),
-            blocks: read(base + ':runQuery' + key, {
+          var query = function (structuredQuery) {
+            return read(base + ':runQuery' + key, {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({
-                structuredQuery: {
-                  from: [{ collectionId: 'blocks' }],
-                  where: {
-                    fieldFilter: {
-                      field: { fieldPath: 'to' },
-                      op: 'GREATER_THAN_OR_EQUAL',
-                      value: { stringValue: today },
-                    },
-                  },
+              body: JSON.stringify({ structuredQuery: structuredQuery }),
+            })
+          }
+          window.parlourHome = {
+            settings: read(base + '/settings/parlour' + key),
+            blocks: query({
+              from: [{ collectionId: 'blocks' }],
+              where: {
+                fieldFilter: {
+                  field: { fieldPath: 'to' },
+                  op: 'GREATER_THAN_OR_EQUAL',
+                  value: { stringValue: today },
                 },
-              }),
+              },
+            }),
+            offers: query({
+              from: [{ collectionId: 'offers' }],
+              where: {
+                fieldFilter: {
+                  field: { fieldPath: 'endsAt' },
+                  op: 'GREATER_THAN',
+                  value: { timestampValue: new Date().toISOString() },
+                },
+              },
+              orderBy: [{ field: { fieldPath: 'endsAt' }, direction: 'ASCENDING' }],
             }),
           }
         })()
