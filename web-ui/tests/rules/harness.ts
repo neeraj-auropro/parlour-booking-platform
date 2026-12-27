@@ -39,6 +39,10 @@ export const UID = {
   owner: 'owner',
 } as const
 
+/** host:port of the emulators, as `firebase emulators:exec` sets them (moved per worktree: scripts/ports.mjs). */
+export const FIRESTORE_HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'
+export const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
 export interface Harness {
