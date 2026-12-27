@@ -298,4 +298,18 @@ describe('offline: an empty package list from the phone cache is not an answer (
     })
     expect(await screen.findByText("Couldn't load packages.")).toBeInTheDocument()
   })
+
+  it('a store error stays until Try again, even if another of its listeners keeps answering', async () => {
+    const store = memoryStore()
+    const real = store.watch
+    store.watch = vi.fn((cb: (d: PackageData, meta?: { fromCache: boolean }) => void, onError: () => void) =>
+      real((d) => {
+        cb(d, { fromCache: false })
+        onError() // one listener failed (permission, quota)…
+        cb(d, { fromCache: false }) // …while another one still sends
+      }, onError),
+    )
+    setup(store)
+    expect(await screen.findByText("Couldn't load packages.")).toBeInTheDocument()
+  })
 })

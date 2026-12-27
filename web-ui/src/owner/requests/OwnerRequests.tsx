@@ -34,6 +34,8 @@ export function OwnerRequests() {
   const store = useMemo(() => injected ?? firebaseRequestStore(), [injected])
   const [data, setData] = useState<RequestData | null>(null)
   const [failed, setFailed] = useState(false)
+  // Offline (or no server answer in time) with nothing kept on the phone; a later answer clears it (CX-013).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [, setTick] = useState(0)
   // Per request: sending, or why it could not be confirmed.
@@ -138,7 +140,7 @@ export function OwnerRequests() {
   // offline (or "online" with no internet, after a while) the error state instead (CX-013).
   useEffect(() => {
     const gate = serverGate(() => {
-      setFailed(true)
+      setOffline(true)
     })
     const stop = store.watch(
       (next, meta) => {
@@ -149,7 +151,7 @@ export function OwnerRequests() {
           )
         )
           return
-        setFailed(false)
+        setOffline(false)
         setData(next)
       },
       () => {
@@ -171,7 +173,7 @@ export function OwnerRequests() {
   }, [])
 
   const heading = <h1 className="font-heading text-display">Requests</h1>
-  if (failed)
+  if (failed || offline)
     return (
       <div data-area="owner-area" className="flex flex-col gap-4">
         {heading}
@@ -179,6 +181,7 @@ export function OwnerRequests() {
           message="Couldn't load the requests. Check your connection."
           onRetry={() => {
             setFailed(false)
+            setOffline(false)
             setAttempt((n) => n + 1)
           }}
         />

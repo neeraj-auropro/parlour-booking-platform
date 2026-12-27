@@ -22,7 +22,7 @@ export function firebaseServiceStore(): ServiceStore {
           query(collection(db, 'categories'), orderBy('order')),
           WITH_METADATA,
           (snap) => {
-            parts.note('p1', snap.metadata.fromCache)
+            parts.note('categories', snap.metadata.fromCache)
             categories = snap.docs.map((d) => ({
               id: d.id,
               name: String(d.get('name') ?? ''),
@@ -36,7 +36,7 @@ export function firebaseServiceStore(): ServiceStore {
           query(collection(db, 'services'), orderBy('order')),
           WITH_METADATA,
           (snap) => {
-            parts.note('p2', snap.metadata.fromCache)
+            parts.note('services', snap.metadata.fromCache)
             services = snap.docs.map((d) => ({
               id: d.id,
               categoryId: String(d.get('categoryId') ?? ''),
@@ -54,7 +54,7 @@ export function firebaseServiceStore(): ServiceStore {
           doc(db, 'settings', 'parlour'),
           WITH_METADATA,
           (snap) => {
-            parts.note('p3', snap.metadata.fromCache)
+            parts.note('settings', snap.metadata.fromCache)
             const step: unknown = snap.get('rules.slotStepMinutes')
             // Same default as the rules (C-021): a whole number above 0, else 15 minutes.
             slotStep = SLOT_STEPS.some((s) => s === step) ? (step as number) : 15

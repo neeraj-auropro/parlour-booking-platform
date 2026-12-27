@@ -19,18 +19,21 @@ export const SERVER_WAIT_MS = 10_000
 /**
  * For a screen: `shows(empty, meta)` says whether to show an answer. An empty answer from the cache is held back:
  * offline, `onUnreachable` is called at once; "online" with no internet (data pack over, a Wi-Fi sign-in page), after
- * SERVER_WAIT_MS. Any answer it shows cancels the wait, so a later server answer replaces the error by itself.
- * `stop` cancels the wait when the screen stops listening.
+ * SERVER_WAIT_MS. Any answer it shows cancels the wait, so a later server answer replaces the error by itself. Once the
+ * server has answered, every answer shows: going offline re-sends the same data marked fromCache, and a list the server
+ * said is empty stays a real empty list. `stop` cancels the wait when the screen stops listening.
  */
 export function serverGate(onUnreachable: () => void, waitMs = SERVER_WAIT_MS) {
   let wait: ReturnType<typeof setTimeout> | undefined
+  let answered = false
   const cancel = () => {
     clearTimeout(wait)
     wait = undefined
   }
   return {
     shows(empty: boolean, meta?: AnswerMeta): boolean {
-      if (empty && meta?.fromCache) {
+      if (!meta?.fromCache) answered = true
+      if (empty && meta?.fromCache && !answered) {
         if (!isOnline()) {
           cancel()
           onUnreachable()

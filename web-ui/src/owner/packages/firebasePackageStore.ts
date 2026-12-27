@@ -23,7 +23,7 @@ export function firebasePackageStore(): PackageStore {
           query(collection(db, 'packages'), orderBy('order')),
           WITH_METADATA,
           (snap) => {
-            parts.note('p1', snap.metadata.fromCache)
+            parts.note('packages', snap.metadata.fromCache)
             packages = snap.docs.map((d) => {
               const ids: unknown = d.get('serviceIds')
               return {
@@ -43,7 +43,7 @@ export function firebasePackageStore(): PackageStore {
           query(collection(db, 'services'), orderBy('order')),
           WITH_METADATA,
           (snap) => {
-            parts.note('p2', snap.metadata.fromCache)
+            parts.note('services', snap.metadata.fromCache)
             services = snap.docs.map((d) => ({
               id: d.id,
               categoryId: String(d.get('categoryId') ?? ''),
@@ -61,7 +61,7 @@ export function firebasePackageStore(): PackageStore {
           query(collection(db, 'categories'), orderBy('order')),
           WITH_METADATA,
           (snap) => {
-            parts.note('p3', snap.metadata.fromCache)
+            parts.note('categories', snap.metadata.fromCache)
             categories = snap.docs.map((d) => ({
               id: d.id,
               name: String(d.get('name') ?? ''),

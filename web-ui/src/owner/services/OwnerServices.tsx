@@ -16,6 +16,8 @@ export function OwnerServices() {
   const store = useMemo(() => injected ?? firebaseServiceStore(), [injected])
   const [menu, setMenu] = useState<Menu | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // Offline (or no server answer in time) with nothing kept on the phone; a later answer clears it (CX-013).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Service | null>(null)
@@ -34,12 +36,12 @@ export function OwnerServices() {
   // offline (or "online" with no internet, after a while) the error state instead (CX-013).
   useEffect(() => {
     const gate = serverGate(() => {
-      setLoadFailed(true)
+      setOffline(true)
     })
     const stop = store.watch(
       (next, meta) => {
         if (!gate.shows(!next.categories.length || !next.services.length, meta)) return
-        setLoadFailed(false)
+        setOffline(false)
         setMenu(next)
       },
       () => {
@@ -71,13 +73,14 @@ export function OwnerServices() {
     if (focusError) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [focusError])
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load services."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setOffline(false)
           setAttempt((n) => n + 1)
         }}
       />

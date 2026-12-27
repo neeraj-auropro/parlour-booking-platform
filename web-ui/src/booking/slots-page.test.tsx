@@ -294,6 +294,18 @@ describe('pick a time', () => {
       expect(await screen.findByText("We couldn't load free times.")).toBeInTheDocument()
     })
 
+    it('losing the signal after the server answered keeps the free times (no blocks is then a real answer)', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const store = cachedStore(DATA)
+      store.watch = (cb) => {
+        cb({ ...DATA, blocks: [] }, { fromCache: false })
+        cb({ ...DATA, blocks: [] }, { fromCache: true }) // what Firestore re-sends when the phone goes offline
+        return () => undefined
+      }
+      setup(store)
+      expect(await screen.findByRole('group', { name: 'Free times' })).toBeInTheDocument()
+    })
+
     it('online: keeps loading until the server answers; after 10 s without one it says so', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)

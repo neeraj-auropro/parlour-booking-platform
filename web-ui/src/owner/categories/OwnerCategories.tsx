@@ -25,6 +25,8 @@ export function OwnerCategories() {
   const store = useMemo(() => injected ?? firebaseCategoryStore(), [injected])
   const [categories, setCategories] = useState<Category[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // Offline (or no server answer in time) with nothing kept on the phone; a later answer clears it (CX-013).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [newName, setNewName] = useState('')
   const [newError, setNewError] = useState<string>()
@@ -41,12 +43,12 @@ export function OwnerCategories() {
   // offline (or "online" with no internet, after a while) the error state instead (CX-013).
   useEffect(() => {
     const gate = serverGate(() => {
-      setLoadFailed(true)
+      setOffline(true)
     })
     const stop = store.watch(
       (next, meta) => {
         if (!gate.shows(next.length === 0, meta)) return
-        setLoadFailed(false)
+        setOffline(false)
         setCategories(next)
       },
       () => {
@@ -143,13 +145,14 @@ export function OwnerCategories() {
     }
   }
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load categories."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setOffline(false)
           setAttempt((n) => n + 1)
         }}
       />

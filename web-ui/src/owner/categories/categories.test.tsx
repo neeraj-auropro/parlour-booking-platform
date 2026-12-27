@@ -276,4 +276,18 @@ describe('offline: an empty category list from the phone cache is not an answer 
     })
     expect(await screen.findByText("Couldn't load categories.")).toBeInTheDocument()
   })
+
+  it('a store error stays until Try again, even if another of its listeners keeps answering', async () => {
+    const store = memoryStore([{ id: 'c1', name: 'Facial', order: 1 }])
+    const real = store.watch
+    store.watch = vi.fn((cb: (d: Category[], meta?: { fromCache: boolean }) => void, onError: () => void) =>
+      real((d) => {
+        cb(d, { fromCache: false })
+        onError() // one listener failed (permission, quota)…
+        cb(d, { fromCache: false }) // …while another one still sends
+      }, onError),
+    )
+    setup(store)
+    expect(await screen.findByText("Couldn't load categories.")).toBeInTheDocument()
+  })
 })

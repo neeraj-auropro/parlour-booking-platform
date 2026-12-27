@@ -19,6 +19,8 @@ export function OwnerPackages() {
   const store = useMemo(() => injected ?? firebasePackageStore(), [injected])
   const [data, setData] = useState<PackageData | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // Offline (or no server answer in time) with nothing kept on the phone; a later answer clears it (CX-013).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState(EMPTY_PACKAGE)
@@ -35,13 +37,13 @@ export function OwnerPackages() {
   // offline (or "online" with no internet, after a while) the error state instead (CX-013).
   useEffect(() => {
     const gate = serverGate(() => {
-      setLoadFailed(true)
+      setOffline(true)
     })
     const stop = store.watch(
       (next, meta) => {
         if (!gate.shows(!next.packages.length || !next.services.length || !next.categories.length, meta))
           return
-        setLoadFailed(false)
+        setOffline(false)
         setData(next)
       },
       () => {
@@ -65,13 +67,14 @@ export function OwnerPackages() {
       formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]')?.focus()
   }, [focusError])
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load packages."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setOffline(false)
           setAttempt((n) => n + 1)
         }}
       />

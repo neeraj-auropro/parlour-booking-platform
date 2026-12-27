@@ -49,6 +49,17 @@ describe('serverGate', () => {
     expect(answered).not.toHaveBeenCalled()
   })
 
+  it('once the server has answered, losing the connection never turns a real empty answer into an error', () => {
+    // With metadata changes Firestore re-sends the same data marked fromCache when the phone goes offline.
+    online.mockReturnValue(false)
+    const unreachable = vi.fn()
+    const gate = serverGate(unreachable)
+    expect(gate.shows(true, { fromCache: false })).toBe(true)
+    expect(gate.shows(true, { fromCache: true })).toBe(true)
+    vi.advanceTimersByTime(SERVER_WAIT_MS * 2)
+    expect(unreachable).not.toHaveBeenCalled()
+  })
+
   it('stop cancels the wait (the screen went away)', () => {
     online.mockReturnValue(true)
     const unreachable = vi.fn()
