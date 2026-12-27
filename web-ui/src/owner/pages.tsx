@@ -3,24 +3,12 @@ import { Placeholder } from '../app/Placeholder'
 import { OwnerAccount } from './OwnerAccount'
 
 // data-area marks owner-only code so the FND-005 V-1 build test can find it in every owner chunk.
-export const OwnerToday = () => (
-  <div data-area="owner-area" className="flex flex-col gap-4">
-    <Placeholder title="Today" story="ADM-001" />
-    {/* Prototype #owner-today: Customers under the day's list (ADM-003). */}
-    <Link
-      to="/owner/customers"
-      className="flex min-h-tap items-center justify-between rounded-card border border-line bg-surface px-4 py-3 font-semibold"
-    >
-      Customers
-      <span aria-hidden="true">›</span>
-    </Link>
-  </div>
-)
 export const OwnerCalendar = () => (
   <div data-area="owner-area">
     <Placeholder title="Calendar" story="ADM-002" />
   </div>
 )
+export { OwnerToday } from './today/OwnerToday'
 export { OwnerRequests } from './requests/OwnerRequests'
 export { OwnerNotifications } from './OwnerNotifications'
 export { OwnerBooking } from './booking/OwnerBooking'

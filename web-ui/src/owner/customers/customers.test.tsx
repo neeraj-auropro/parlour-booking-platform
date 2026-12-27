@@ -6,6 +6,8 @@ import { routes } from '../../app/routes'
 import { AuthBackendContext } from '../../auth/backend'
 import { axeViolations } from '../../test/axe'
 import { signedInOwner } from '../../test/fakeAuth'
+import { RequestStoreContext, type RequestStore } from '../requests/requestStore'
+import { TodayStoreContext, type TodayStore } from '../today/todayStore'
 import { CustomerStoreContext, type CustomerData, type CustomerStore } from './customerStore'
 import { customerRows, matches, visitLine } from './customers'
 
@@ -68,13 +70,40 @@ function storeWith(load: CustomerStore['load']): CustomerStore {
   return { now: () => new Date('2026-12-27T06:30:00Z'), load: vi.fn(load) }
 }
 
-function renderList(store: CustomerStore) {
-  const router = createMemoryRouter(routes, { initialEntries: ['/owner/customers'] })
+// Today (ADM-001) is reached by Back to Today: an empty day with no requests.
+const NOW = new Date('2026-12-27T06:30:00Z')
+const emptyToday: TodayStore = {
+  now: () => NOW,
+  watch: (_date, cb) => {
+    cb([])
+    return () => undefined
+  },
+}
+const noRequests: RequestStore = {
+  now: () => NOW,
+  watch: (cb) => {
+    cb({ requests: [], menu: { categories: [], services: [], packages: [] } })
+    return () => undefined
+  },
+  confirm: vi.fn(() => Promise.resolve(null)),
+  decline: vi.fn(() => Promise.resolve(null)),
+  approveReschedule: vi.fn(() => Promise.resolve()),
+  declineReschedule: vi.fn(() => Promise.resolve()),
+  suggestTimes: vi.fn(() => Promise.resolve({ days: [], times: [] })),
+  suggest: vi.fn(() => Promise.resolve(null)),
+}
+
+function renderList(store: CustomerStore, initial = '/owner/customers') {
+  const router = createMemoryRouter(routes, { initialEntries: [initial] })
   return render(
     <AuthBackendContext.Provider value={signedInOwner()}>
-      <CustomerStoreContext.Provider value={store}>
-        <RouterProvider router={router} />
-      </CustomerStoreContext.Provider>
+      <RequestStoreContext.Provider value={noRequests}>
+        <TodayStoreContext.Provider value={emptyToday}>
+          <CustomerStoreContext.Provider value={store}>
+            <RouterProvider router={router} />
+          </CustomerStoreContext.Provider>
+        </TodayStoreContext.Provider>
+      </RequestStoreContext.Provider>
     </AuthBackendContext.Provider>,
   )
 }
@@ -143,13 +172,9 @@ describe('customer list screen', () => {
   })
 
   it("AC-1: the owner's Today screen links to Customers", async () => {
-    const router = createMemoryRouter(routes, { initialEntries: ['/owner'] })
-    render(
-      <AuthBackendContext.Provider value={signedInOwner()}>
-        <CustomerStoreContext.Provider value={storeWith(() => Promise.resolve(DATA))}>
-          <RouterProvider router={router} />
-        </CustomerStoreContext.Provider>
-      </AuthBackendContext.Provider>,
+    renderList(
+      storeWith(() => Promise.resolve(DATA)),
+      '/owner',
     )
     await userEvent.click(await screen.findByRole('link', { name: 'Customers' }))
     expect(await screen.findByRole('heading', { name: 'Customers' })).toBeVisible()

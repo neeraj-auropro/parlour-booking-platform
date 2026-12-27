@@ -164,7 +164,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await shot('2-error')
     await page.getByLabel('Password').fill(OWNER.password)
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
     await shot('3-dashboard')
   })
   test(`ACC-002 owner sign-out screens (${scheme})`, async ({ page }, info) => {
@@ -658,6 +658,109 @@ for (const scheme of ['light', 'dark'] as const) {
     ] as const) {
       await page.setViewportSize({ width, height })
       await page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}-full-screen.png` })
+    }
+  })
+  test(`ADM-001 today screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ADM-001', 'EVIDENCE_STORY=ADM-001')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const tag = `ev-${info.project.name}-${scheme}`
+    const made: string[] = []
+    const put = async (path: string, fields: Record<string, unknown>) => {
+      made.push(path)
+      await fetch(`${DOCS}/${path}`, { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields }) })
+    }
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const booking = (
+      who: string,
+      status: string,
+      date: string,
+      start: string,
+      name: string,
+      price: number,
+    ) => ({
+      customerId: { stringValue: who },
+      status: { stringValue: status },
+      date: { stringValue: date },
+      start: { stringValue: start },
+      minutes: { integerValue: '60' },
+      items: {
+        arrayValue: {
+          values: [
+            {
+              mapValue: {
+                fields: {
+                  kind: { stringValue: 'service' },
+                  id: { stringValue: 's1' },
+                  name: { stringValue: name },
+                  minutes: { integerValue: '60' },
+                  price: { integerValue: String(price) },
+                },
+              },
+            },
+          ],
+        },
+      },
+      totalPrice: { integerValue: String(price) },
+      note: { stringValue: '' },
+      expiryHours: { integerValue: '4' },
+      createdAt: { timestampValue: new Date().toISOString() },
+    })
+    try {
+      await page.goto('/owner')
+      await page.getByLabel('Email').fill(OWNER.email)
+      await page.getByLabel('Password').fill(OWNER.password)
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
+      // Loading: once signed in, hold the live channel open and reload, so the day never arrives (best effort:
+      // skipped if the screen can't be caught in that state).
+      await page.route('**/google.firestore.v1.Firestore/Listen/**', () => undefined)
+      await page.reload()
+      const loading = page.getByLabel('Loading today')
+      if (
+        await loading.waitFor({ timeout: 5_000 }).then(
+          () => true,
+          () => false,
+        )
+      )
+        await shot('0-loading')
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await page.reload()
+      await expect(page.getByText('No bookings today')).toBeVisible()
+      await shot('1-empty')
+      for (const [id, name] of [
+        ['a', 'Sneha'],
+        ['b', 'Priya'],
+        ['c', 'Lakshmi'],
+      ] as const)
+        await put(`customers/${tag}-${id}`, {
+          name: { stringValue: name },
+          phone: { stringValue: '9876543210' },
+        })
+      await put(
+        `bookings/${tag}-a`,
+        booking(`${tag}-a`, 'requested', testDay(), '16:00', 'Fruit facial', 900),
+      )
+      await put(
+        `bookings/${tag}-b`,
+        booking(`${tag}-b`, 'confirmed', today, '10:30', 'Eyebrow threading', 100),
+      )
+      await put(`bookings/${tag}-c`, booking(`${tag}-c`, 'confirmed', today, '17:00', 'Hair spa', 1200))
+      await expect(
+        page.getByRole('list', { name: "Today's appointments" }).getByText('Lakshmi'),
+      ).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Waiting for your answer' })).toBeVisible()
+      await shot('2-today')
+      if (info.project.name === 'android' && scheme === 'light') {
+        // C-013: the owner also uses tablets and laptops.
+        await page.setViewportSize({ width: 820, height: 1180 })
+        await shot('3-tablet')
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await shot('4-laptop')
+      }
+    } finally {
+      for (const path of made) await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
     }
   })
 
