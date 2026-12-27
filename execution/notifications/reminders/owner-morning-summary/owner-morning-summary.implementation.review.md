@@ -1,5 +1,5 @@
 # Implementation review: NTF-006 Morning summary
-**Status**: In progress
+**Status**: Done
 **Branch**: story/NTF-006-owner-morning-summary  ·  **Issue**: #46  ·  **PR**: —
 
 ## Plan
@@ -67,3 +67,15 @@ Approved under the standing approval of 2026-12-04 (D-007). Plan written 2026-12
   `shared/blocksRest.ts`.
 - Fixed (nit): pinned two edge cases with tests and in C-073: no phone registered (nothing sent, not retried, M15);
   no `settings/parlour` yet (every day closed).
+
+## Proved
+- Seen failing first: `worker/test/morning-summary.test.ts` failed before the code existed (module missing); the
+  emulator test was written before the store. Review-fix tests are proved by mutations below.
+- Full local suite on a57bf2d (dev 79a64b7 + NTF-006), 2026-12-27 11:21–11:42 IST, lock held throughout: web-ui check
+  441/441 (lint, typecheck, unit), Worker 60/60 (morning summary 11/11), rules 133/133 on the emulator (morning
+  summary 2/2), build and plan checks pass. e2e 163 passed; hide-service, packages and whatsapp-buttons [iphone]
+  failed under load and passed alone (load flakes); owner-sign-in AC-1 [iphone] is the known local WebKit failure.
+- Mutations, all caught (18): M1 server clock zone, M2 no noon end, M3 day off ignored, M4 whole-day block ignored,
+  M5 claim ignored, M6 no retry, M7 not released when every send failed, M8 not released on an error, M9 gone counted
+  as failed, M10 always plural, M11 customer phones, M12 error not logged, M13/M14 jobs sign in on their own, M15 no
+  phones retried (Worker); M16 requests limited to today, M17 any status counted, M18 blocks ignored (emulator).
