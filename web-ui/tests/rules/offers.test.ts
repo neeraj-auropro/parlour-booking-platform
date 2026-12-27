@@ -1,5 +1,5 @@
 // CX-004: offers are { title, endsAt }. Everyone reads them; only the owner adds, edits and ends one, and the
-// server's clock decides what counts as "still to come" (C-069).
+// server's clock decides what counts as "still to come" (C-074).
 import { serverTimestamp, Timestamp } from 'firebase/firestore'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { rulesHarness, type Harness, type Identity, type Outcome } from './harness'

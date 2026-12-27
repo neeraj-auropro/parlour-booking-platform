@@ -6,13 +6,13 @@
 
 Approved under the standing approval D-007 (the person, 2026-12-04: run stories back-to-back; stop only for
 money, accounts, contradictions or scope changes). Assigned to this session by the coordinating session on
-2026-12-27. Open points decided by common salon-app practice and recorded as C-069 and C-070.
+2026-12-27. Open points decided by common salon-app practice and recorded as C-074 and C-075.
 
 ### Approach
 - **An offer is a short title and an end time**: `offers/{id}` = `{ title, endsAt }`. The prototype's home card shows
   exactly this ("Festive offer: 15% off facials", "Ends in 2 days 4 hrs", **See**). An offer is a notice, not a price
   rule: prices still come only from the menu. To change a price for an offer, she edits the service or makes a
-  package. This keeps BKG-003's price rules untouched (C-069).
+  package. This keeps BKG-003's price rules untouched (C-074).
 - **Customers (AC-1)**: Home shows every offer that hasn't ended, soonest-ending first, as the prototype's card:
   - warning-soft background, the title in bold, "Ends in …", and **See** to the menu.
   - The countdown re-reads every 30 seconds, when she returns to the tab, and at the exact moment the offer ends.
@@ -43,7 +43,7 @@ money, accounts, contradictions or scope changes). Assigned to this session by t
 | `web-ui/src/owner/pages.tsx`, `src/app/routes.tsx` | The Settings row "Offers" and the route `settings/offers`. |
 | `web-ui/scripts/sample-data.mjs` | Removes the sample offer's unused `visible` field, so the seed matches the new rules shape. |
 | `web-ui/tests/rules/parlour-data.test.ts` | The owner's offer write uses a valid offer. |
-| `knowledge/clarification-index.md` | C-069 (offer model, owner screen), C-070 (countdown wording and timing). |
+| `knowledge/clarification-index.md` | C-074 (offer model, owner screen), C-075 (countdown wording and timing). |
 
 ### Data & rules
 - **Reads**: `offers` (public, `endsAt > now`) on Home; all offers, owner side.
@@ -81,7 +81,7 @@ money, accounts, contradictions or scope changes). Assigned to this session by t
 - **`index.html` and `homeData` drift apart**: both build the same query, with a comment in each, like `blocksQuery`.
 
 ### Out of scope
-- Discounts applied to prices automatically: not asked for. Offers are notices (C-069).
+- Discounts applied to prices automatically: not asked for. Offers are notices (C-074).
 - Offer pictures: there is no Storage on Spark (D-002).
 - Push or WhatsApp messages about offers: the NTF stories don't include offers.
 - Deleting offers from the screen: an ended offer stays listed under Ended; the rules still allow the owner to

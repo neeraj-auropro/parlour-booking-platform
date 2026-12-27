@@ -6,7 +6,7 @@ const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 
 describe('offers (CX-004)', () => {
-  it('AC-1: the countdown reads in days and hours, then hours and minutes, then minutes (C-070)', () => {
+  it('AC-1: the countdown reads in days and hours, then hours and minutes, then minutes (C-075)', () => {
     expect(endsInLabel(2 * DAY + 4 * HOUR + 59 * MIN)).toBe('Ends in 2 days 4 hrs')
     expect(endsInLabel(DAY + 30 * MIN)).toBe('Ends in 1 day')
     expect(endsInLabel(DAY + HOUR)).toBe('Ends in 1 day 1 hr')

@@ -6,6 +6,7 @@ import { DAYS } from '../booking/slots'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
 import { defaultHomeStore, mapsHref, telHref, whatsappHref } from './homeData'
+import { InstallBanner } from '../install/InstallBanner'
 import { HomeStoreContext, type ParlourHome } from './homeStore'
 import { activeOffers, endsInLabel, type Offer } from './offers'
 import { openStatus, statusLabel, type OpenStatus } from './openNow'
@@ -129,7 +130,7 @@ function OpenBadge({ home, blocks, now }: { home: ParlourHome; blocks: Block[]; 
 
 /**
  * CX-004: the offers still running, soonest-ending first, as the prototype's card — what the offer is, "Ends in …"
- * and See (the menu). The countdown follows the clock and each card leaves on its own when its offer ends (C-070).
+ * and See (the menu). The countdown follows the clock and each card leaves on its own when its offer ends (C-075).
  */
 function OfferCards({ offers, now }: { offers: Offer[]; now: () => Date }) {
   const at = useOfferClock(now, offers)
@@ -306,6 +307,9 @@ export function HomePage() {
           )}
         </>
       )}
+
+      {/* CX-013: prototype #home ends with the "Add to home screen" banner. */}
+      <InstallBanner />
     </>
   )
 }

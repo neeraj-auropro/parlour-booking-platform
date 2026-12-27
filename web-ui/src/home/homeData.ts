@@ -62,10 +62,8 @@ export function whatsappHref(phone: string): string | null {
   return n ? `https://wa.me/${n}` : null
 }
 
-/** Google Maps search for the parlour (no coordinates are stored; C-049). */
-export function mapsHref(name: string, area: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${area}`)}`
-}
+/** Google Maps search for the parlour (C-049); shared with the Worker's reminders (NTF-005). */
+export { mapsHref } from '../shared/maps'
 
 /** A blocks/{id} document from the REST list (SET-008 shape); anything unreadable becomes an empty string. */
 function readBlock(doc: { name?: unknown; fields?: Record<string, unknown> }): Block {

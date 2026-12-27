@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Outlet } from 'react-router'
+import { OfflineNotice } from '../install/InstallBanner'
 import { TabBar } from './TabBar'
 
 // NTF-001: its own chunk, so the customer screens paint before Firebase loads.
@@ -23,6 +24,8 @@ export function CustomerLayout() {
         </Suspense>
       </header>
       <main className="flex flex-col gap-4 px-4 pb-above-tabbar">
+        {/* CX-013 V-1: offline, the app still opens (service worker) and says booking needs internet. */}
+        <OfflineNotice />
         <Outlet />
       </main>
       <TabBar label="Main" tabs={TABS} />

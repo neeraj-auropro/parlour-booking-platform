@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router'
+import { OfflineNotice } from '../install/InstallBanner'
 import { TabBar } from '../app/TabBar'
 import { Bell } from '../notifications/Bell'
 import { OWNER_BELL } from '../notifications/notices'
@@ -19,6 +20,8 @@ export function OwnerLayout() {
         <Bell bell={OWNER_BELL} to="/owner/notifications" />
       </header>
       <main className="flex flex-col gap-4 px-4 pb-above-tabbar">
+        {/* CX-013 V-1: offline, the owner's screens say booking changes need internet too. */}
+        <OfflineNotice />
         <Outlet />
       </main>
       <TabBar label="Owner" tabs={TABS} />

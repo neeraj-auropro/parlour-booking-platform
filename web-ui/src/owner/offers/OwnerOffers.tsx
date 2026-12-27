@@ -18,11 +18,11 @@ import { firebaseOfferStore } from './firebaseOfferStore'
 import { OfferStoreContext } from './offerStore'
 
 const systemNow = () => new Date()
-/** How many ended offers stay listed, most recent first (C-069). */
+/** How many ended offers stay listed, most recent first (C-074). */
 const ENDED_SHOWN = 5
 
 /**
- * Owner → Settings → Offers (CX-004 V-1; C-069). Offers running now, with Edit and End now, and the most recently
+ * Owner → Settings → Offers (CX-004 V-1; C-074). Offers running now, with Edit and End now, and the most recently
  * ended ones. "Add an offer" opens a form below the list: what the offer is and its last day. Home shows each
  * running offer with a countdown (AC-1).
  */

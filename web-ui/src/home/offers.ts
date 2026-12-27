@@ -1,7 +1,7 @@
-// CX-004: offers are notices with an end time (C-069). Pure helpers shared by the home page and the owner screen.
+// CX-004: offers are notices with an end time (C-074). Pure helpers shared by the home page and the owner screen.
 import { parlourDate, slotInstant } from '../booking/slots'
 
-/** offers/{id}: a short title and the instant it ends (C-069). */
+/** offers/{id}: a short title and the instant it ends (C-074). */
 export interface Offer {
   id: string
   title: string
@@ -15,7 +15,7 @@ const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1
 
 /**
  * "Ends in 2 days 4 hrs" (the prototype), "Ends in 5 hrs 20 min", "Ends in 35 min", "Ends in less than a minute"
- * (C-070). Counts down: parts are rounded down, and a zero part is left out.
+ * (C-075). Counts down: parts are rounded down, and a zero part is left out.
  */
 export function endsInLabel(msLeft: number): string {
   if (msLeft < MIN) return 'Ends in less than a minute'
@@ -38,7 +38,7 @@ export function activeOffers<T extends Pick<Offer, 'endsAt'>>(offers: readonly T
     .sort((a, b) => a.endsAt.getTime() - b.endsAt.getTime())
 }
 
-/** An offer runs to the end of its last day in parlour time: midnight Asia/Kolkata after `date` (C-069). */
+/** An offer runs to the end of its last day in parlour time: midnight Asia/Kolkata after `date` (C-074). */
 export function lastDayEnd(date: string): Date {
   return new Date(slotInstant(date, '00:00').getTime() + DAY)
 }

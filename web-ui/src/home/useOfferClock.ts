@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Offer } from './offers'
 
 /**
- * CX-004: the current instant for drawing offer countdowns (C-070). Re-read every 30 seconds, when she comes back
+ * CX-004: the current instant for drawing offer countdowns (C-075). Re-read every 30 seconds, when she comes back
  * to the app (background tabs and a resumed home-screen app throttle timers), and at the exact moment the next
  * offer ends, so an ended offer leaves the screen on its own.
  */

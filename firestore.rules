@@ -505,7 +505,7 @@ service cloud.firestore {
       allow create, update: if isOwner() && validPackage(request.resource.data);
       allow delete: if isOwner();
     }
-    // CX-004: an offer is a short title and the instant it ends (C-069) — nothing else, so nothing personal.
+    // CX-004: an offer is a short title and the instant it ends (C-074) — nothing else, so nothing personal.
     // A new or edited offer must end after the server's now; End now sets the end to exactly the server's now.
     function validOffer(d) {
       return d.keys().hasOnly(['title', 'endsAt']) && d.keys().hasAll(['title', 'endsAt'])
