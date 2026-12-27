@@ -1,4 +1,4 @@
-// ADM-003: the owner's customer list reads every customer and every Done booking (C-074). Both lists are
+// ADM-003: the owner's customer list reads every customer and every Done booking (C-085). Both lists are
 // owner-only: no customer, guest or signed-out visitor can list other people's names, numbers or visits.
 // Runs inside the emulators: npm run test:rules
 import { afterAll, beforeAll, describe, it } from 'vitest'
