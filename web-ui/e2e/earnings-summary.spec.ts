@@ -68,8 +68,12 @@ test("AC-1: from Done bookings the owner sees today's, this week's and this mont
   const name = `Bridal glow ${info.project.name}`
   await booking(`earn-${info.project.name}`, 'done', name, 90_000)
   const problems: string[] = []
+  // WebKit on Windows (local runs only, not CI's Linux) sometimes logs this transport message for a request it
+  // then retries; it comes from the browser, not from the app, and is the one message not counted here.
+  const windowsWebKitRetry = 'Send failed since rewinding of the data stream failed'
   page.on('console', (m) => {
-    if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text())
+    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes(windowsWebKitRetry))
+      problems.push(m.text())
   })
   await open(page)
   for (const period of ['Today', 'This week', 'This month']) {
