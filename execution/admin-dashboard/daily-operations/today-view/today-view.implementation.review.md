@@ -93,12 +93,21 @@ Approved under standing approval D-007 (parent session, 2026-12-27).
 
 Committed locally on `story/ADM-001-today-view` only. **Not pushed**: the full suite has not run yet.
 
+Written but **not run yet** (they need the emulators; the lock was held by another session, with one more waiting,
+so a run would not start before 17:30):
+- `web-ui/tests/rules/today.test.ts`: AC-1. The owner may listen to `bookings where date == X`; customer, another
+  customer, guest, another guest and signed out are refused. The owner gets exactly that day's bookings.
+- `web-ui/e2e/owner-today.spec.ts`: AC-1 on both phones and at a tablet width (C-013), seeded over REST:
+  - a waiting request (on `testDay()`) shows in "Waiting for your answer" with Confirm and Decline;
+  - today's two confirmed bookings, seeded out of order, show in time order below it;
+  - a declined one is absent;
+  - screenshot `test-results/evidence/ADM-001-today-<phone>.png`.
+
+Lint and typecheck pass for both files.
+
 Still to do, in order:
-1. `web-ui/tests/rules/today.test.ts`: the owner may list `bookings where date == X`; customer, another customer,
-   guest and signed out may not (the rules already allow this; the test proves it).
-2. `web-ui/e2e/owner-today.spec.ts`: seed a request and confirmed bookings on `testDay()`, then sign in as the owner.
-   AC-1: requests first with Confirm and Decline, then appointments in time order, on both phones. Also a tablet
-   width (C-013).
-3. Evidence screenshots (360 px, light and dark; loading, empty, error, success) via `e2e/evidence.spec.ts`.
-4. `/verify-story`, the independent review, generate, the full suite under the emulator queue, push, PR
-   (`Closes #61`), then 5/5 green and message the parent session.
+1. Run both under the emulator queue. Each AC-1 test must be seen passing, and seen failing when the feature is
+   mutated (e.g. drop the sort, or include declined).
+2. Evidence screenshots (360 px, light and dark; loading, empty, error, success) via `e2e/evidence.spec.ts`.
+3. `/verify-story`, the independent review subagent, `python tools/run.py generate`, the full suite under the
+   emulator queue, push, PR into dev (`Closes #61`), then 5/5 green and CLEAN, and message the parent session.
