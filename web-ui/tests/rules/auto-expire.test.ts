@@ -2,14 +2,14 @@
 // Runs inside the emulators: npm run test:rules
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { expireRequests, firestoreRest } from '../../src/shared/expireRequests'
-import { rulesHarness, UID, type Harness } from './harness'
+import { FIRESTORE_HOST, rulesHarness, UID, type Harness } from './harness'
 
 const NAME = 'bkg011-expire'
 const HOUR = 3_600_000
 let h: Harness
 const fs = () =>
   firestoreRest({
-    base: `http://127.0.0.1:8080/v1/projects/demo-${NAME}/databases/(default)/documents`,
+    base: `http://${FIRESTORE_HOST}/v1/projects/demo-${NAME}/databases/(default)/documents`,
     token: () => Promise.resolve('owner'),
   })
 const booking = (createdAt: Date, status = 'requested') => ({

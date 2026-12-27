@@ -71,6 +71,7 @@ Defects that pass casual review. Each needs its own test.
 | Key | Story | Tier |
 |---|---|:--:|
 | [ADM-004](../../../admin-dashboard/customer-records/customer-history/customer-history.story.md) | Customer visit history | S5 |
+| [LNG-001](../../../languages/language-framework/language-switch/language-switch.story.md) | Language framework and switch | S6 |
 
 Check readiness: `make check-deps TIER=S5` — must show `READY` for `ADM-003`.
 

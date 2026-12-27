@@ -49,7 +49,7 @@ with the story that needs it, and CI runs a step only once what it needs exists:
 | `npm run build` | Production build | FND-001 |
 | `npm run test:scaffold` | FND-001's scaffold checks (fresh clone, broken files, strictness, pinning, hooks). Slow (~1.5 min, runs `npm ci`); not part of `check`. CI runs it from FND-002 — in full only when the setup changes (`tools/scaffold-changed.py`) and for releases (PRs into and pushes to `main`); otherwise the check runs just the repo-wide pre-commit hooks (secrets, large files, whitespace) and passes, to save CI minutes | FND-001 |
 | `npm run test:rules` | Firestore security-rules tests in the emulator (`firebase emulators:exec` + `vitest.rules.config.ts`); CI runs it because `firebase.json` exists | FND-006/007 |
-| `npm run emulators` / `npm run seed` | Local Auth + Firestore emulators (`demo-parlour`, no account) and sample data from the prototype (C-008); copy `web-ui/.env.example` to `.env` first; needs Java 21 | FND-006 |
+| `npm run emulators` / `npm run seed` | Local Auth + Firestore emulators (ports: §2b) (`demo-parlour`, no account) and sample data from the prototype (C-008); copy `web-ui/.env.example` to `.env` first; needs Java 21 | FND-006 |
 
 `firebase-tools` is run pinned through `npm exec --engine-strict=false --package=firebase-tools@15.38.1`
 rather than installed: its dependency `superstatic` does not yet declare Node 26, and our
@@ -81,6 +81,38 @@ and ESLint on `web-ui/`. On push: `tsc` and Vitest on `web-ui/`. Run any of them
 `python tools/run.py fe-lint | fe-format | fe-format-check | fe-typecheck | fe-test | fe-coverage`
 (or `make fe-…`). Every fe- task skips until `web-ui/package.json` exists, and fails if
 `web-ui/` exists but `fe-install` has not been run. Never bypass a hook with `--no-verify`.
+
+## 2b. Parallel worktrees (per-worktree ports)
+
+Every local port — Firestore and Auth emulators, the emulator hub and logging servers, Firestore's
+websocket, the e2e app (5174), the speed and install previews (5175, 5176), `npm run dev` and
+`npm run preview` — comes from one variable, `PARLOUR_PORT_BASE` (`web-ui/scripts/ports.mjs`):
+
+| `PARLOUR_PORT_BASE` | Ports |
+|---|---|
+| unset (CI, default) | the fixed ports as before: 8080, 9099, 4400, 4500, 9150, 5174–5176; Vite's own 5173/4173 |
+| a number `n` (1024–65526) | `n` Firestore, `n+1` Auth, `n+2` hub, `n+3` logging, `n+4` websocket, `n+5` e2e app, `n+6` speed, `n+7` install, `n+8` dev, `n+9` preview |
+| `auto` | a block of ten from 20000–29999 picked from this worktree's path: the same each run, moved on to the next block only if a port in it is taken |
+
+`npm run emulators`, `test:rules` and `test:e2e` go through `scripts/emulators.mjs`: with a base it
+checks every port is free, writes a git-ignored `firebase.<base>.local.json` with the moved ports
+(UI off) and hands the number on to the seed, Playwright and the rules tests. So two worktrees, each
+with `auto`, run the full suite at the same time without sharing anything:
+
+```powershell
+python tools/run.py fe-rules --port-base auto
+python tools/run.py fe-e2e --port-base auto
+python tools/run.py ports --port-base auto
+```
+
+(or `$env:PARLOUR_PORT_BASE='auto'; npm run test:e2e` in `web-ui/`). For `npm run dev` against
+`npm run emulators` on moved ports, set in both shells the **number** from the emulators' first line
+(`Emulators on PARLOUR_PORT_BASE=…`): `auto` is resolved only by the emulator script, and while this
+worktree's emulators run, `npm run ports` with `auto` shows the next free block, not theirs. Only the
+dev server reads the moved emulator addresses; `npm run build` and the unit tests never do.
+Runs on the default ports still share 8080/9099, so only one of them can run at a time. Two worktrees
+whose paths land on the same block and start in the same second can still clash; the second then
+stops with "port … already in use" (or the emulator's own error) — run it again and it moves on.
 
 ## 3. Tests
 
