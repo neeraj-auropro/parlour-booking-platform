@@ -3,8 +3,9 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthBackendContext } from '../auth/backend'
+import type { AnswerMeta } from '../firebase/serverAnswer'
 import { axeViolations } from '../test/axe'
 import { fakeAuth } from '../test/fakeAuth'
 import { Bell } from './Bell'
@@ -13,9 +14,9 @@ import CustomerBell from './CustomerBell'
 import { NotificationsList } from './NotificationsList'
 
 function fakeBells() {
-  const watchers = new Map<string, { cb: (d: BellData) => void; onError: () => void }>()
+  const watchers = new Map<string, { cb: (d: BellData, meta?: AnswerMeta) => void; onError: () => void }>()
   const store: BellStore & {
-    emit: (bell: string, d: BellData) => void
+    emit: (bell: string, d: BellData, meta?: AnswerMeta) => void
     fail: (bell: string) => void
     watching: () => string[]
   } = {
@@ -25,9 +26,9 @@ function fakeBells() {
         watchers.delete(bell)
       }
     },
-    emit: (bell, d) => {
+    emit: (bell, d, meta) => {
       act(() => {
-        watchers.get(bell)?.cb(d)
+        watchers.get(bell)?.cb(d, meta)
       })
     },
     fail: (bell) => {
@@ -192,5 +193,44 @@ describe('NTF-001 bell', () => {
     expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument()
     store.emit('owner', { items: [item('b1', 'requested', 0)], unread: 1 })
     expect(screen.getByRole('listitem')).toHaveTextContent('New booking request')
+  })
+
+  describe('offline: an empty bell from the phone cache is not an answer (CX-013)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    })
+
+    it('offline: says notifications could not load, never "No notifications yet", until the server answers', () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const store = fakeBells()
+      show(<NotificationsList bell="owner" audience="owner" />, store)
+      store.emit('owner', { items: [], unread: 0 }, { fromCache: true })
+      expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load notifications.")
+      expect(screen.queryByText('No notifications yet')).not.toBeInTheDocument()
+      store.emit('owner', { items: [], unread: 0 }, { fromCache: false })
+      expect(screen.getByText('No notifications yet')).toBeInTheDocument()
+    })
+
+    it('online: keeps loading, and after 10 s without the server says it could not load', () => {
+      vi.useFakeTimers()
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+      const store = fakeBells()
+      show(<NotificationsList bell="owner" audience="owner" />, store)
+      store.emit('owner', { items: [], unread: 0 }, { fromCache: true })
+      expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(10_000)
+      })
+      expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load notifications.")
+    })
+
+    it('notifications kept in the cache are shown offline', () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const store = fakeBells()
+      show(<NotificationsList bell="owner" audience="owner" />, store)
+      store.emit('owner', { items: [item('b1', 'requested', 0)], unread: 1 }, { fromCache: true })
+      expect(screen.getByRole('listitem')).toHaveTextContent('New booking request')
+    })
   })
 })

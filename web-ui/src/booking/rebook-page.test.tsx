@@ -1,10 +1,11 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
 import { AuthBackendContext, type AuthBackend } from '../auth/backend'
 import { BellStoreContext, type BellStore } from '../notifications/bellStore'
+import type { AnswerMeta } from '../firebase/serverAnswer'
 import { axeViolations } from '../test/axe'
 import { fakeAuth } from '../test/fakeAuth'
 import type { ParlourSettings } from './availability'
@@ -81,6 +82,7 @@ function setup({
   path = '/bookings',
   find,
   menuAnswers = true,
+  menuMeta,
 }: {
   menu?: MenuData
   booking?: SavedBooking | null
@@ -88,6 +90,8 @@ function setup({
   find?: BookingStore['find']
   /** false: the menu never answers (still loading). */
   menuAnswers?: boolean
+  /** How the menu's first answer is marked (CX-013: `fromCache`). */
+  menuMeta?: AnswerMeta
 } = {}) {
   const history: HistoryStore = {
     now: () => NOW,
@@ -101,11 +105,19 @@ function setup({
     find: find ?? vi.fn(() => Promise.resolve(booking)),
   } as unknown as BookingStore
   const stopMenu = vi.fn()
+  let menuListener: ((d: MenuData, meta?: AnswerMeta) => void) | undefined
   const menus: MenuStore = {
-    watch: vi.fn((cb: (d: MenuData) => void) => {
-      if (menuAnswers) cb(menu)
+    watch: vi.fn((cb: (d: MenuData, meta?: AnswerMeta) => void) => {
+      menuListener = cb
+      if (menuAnswers) cb(menu, menuMeta)
       return stopMenu
     }),
+  }
+  /** The server's answer to the menu, after the first one. */
+  const serverMenu = (d: MenuData) => {
+    act(() => {
+      menuListener?.(d, { fromCache: false })
+    })
   }
   const slots: SlotStore = {
     now: () => NOW,
@@ -134,7 +146,7 @@ function setup({
       </BellStoreContext.Provider>
     </AuthBackendContext.Provider>,
   )
-  return { router, bookings, menus, stopMenu }
+  return { router, bookings, menus, stopMenu, serverMenu }
 }
 
 beforeEach(() => {
@@ -192,6 +204,50 @@ describe('book again (CX-011)', () => {
     expect(screen.getByRole('link', { name: 'See services' })).toHaveAttribute('href', '/menu')
     expect(router.state.location.pathname).toBe('/booking/b1/again')
     expect(readSelection()).toEqual({ services: [], packages: [] })
+  })
+
+  describe('offline: an empty menu from the phone cache is not an answer (CX-013)', () => {
+    const EMPTY: MenuData = { categories: [], services: [], packages: [] }
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    })
+
+    it('offline: says it could not load (with Try again), never "None of these are offered now"', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      setup({ menu: EMPTY, menuMeta: { fromCache: true }, path: '/booking/b1/again' })
+      expect(await screen.findByText(/Couldn't load your booking/)).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'None of these are offered now' })).not.toBeInTheDocument()
+      expect(readSelection()).toEqual({ services: [], packages: [] })
+    })
+
+    it('online: waits for the server menu instead of deciding from the empty cache', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+      const { serverMenu, menus } = setup({
+        menu: EMPTY,
+        menuMeta: { fromCache: true },
+        path: '/booking/b1/again',
+      })
+      await waitFor(() => {
+        expect(menus.watch).toHaveBeenCalled()
+      })
+      expect(screen.getByLabelText('Getting your services ready')).toBeInTheDocument()
+      serverMenu(MENU)
+      expect(await screen.findByRole('heading', { name: 'Pick a time' })).toBeInTheDocument()
+    })
+
+    it('"online" with no internet: after 10 s it says it could not load', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+      const { menus } = setup({ menu: EMPTY, menuMeta: { fromCache: true }, path: '/booking/b1/again' })
+      await waitFor(() => {
+        expect(menus.watch).toHaveBeenCalled()
+      })
+      act(() => {
+        vi.advanceTimersByTime(10_000)
+      })
+      expect(await screen.findByText(/Couldn't load your booking/)).toBeInTheDocument()
+    })
   })
 
   it("a booking that isn't hers (or is gone) says so", async () => {

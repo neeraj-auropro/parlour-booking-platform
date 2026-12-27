@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import { DAYS, type Break, type Day, type WeekHours } from '../../booking/slots'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, ErrorState, Skeleton, Switch, TextField } from '../../ui'
 import { firebaseHoursStore } from './firebaseHoursStore'
 import { HoursStoreContext } from './hoursStore'
@@ -17,6 +18,9 @@ export function OwnerHours() {
   const store = useMemo(() => injected ?? firebaseHoursStore(), [injected])
   const [hours, setHours] = useState<WeekHours | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // Offline (or no server answer in time) with nothing kept on the phone; a later answer clears it (CX-013).
+  const [unreachable, setUnreachable] = useState({ hours: false, breaks: false })
+  const offline = unreachable.hours || unreachable.breaks
   const [attempt, setAttempt] = useState(0)
   const [editing, setEditing] = useState<{ day: Day; isOpen: boolean; open: string; close: string } | null>(
     null,
@@ -33,21 +37,53 @@ export function OwnerHours() {
   // The break has its own alert, so saving one editor never wipes the other's unread refusal.
   const [breakFailed, setBreakFailed] = useState('')
 
-  useEffect(
-    () =>
-      store.watch(setHours, () => {
+  // A settings document missing from the phone's cache reads as closed every day, with no breaks: not an answer.
+  // She would otherwise edit from (and save over) a week that isn't hers (CX-013).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setUnreachable((u) => ({ ...u, hours: true }))
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (
+          !gate.shows(
+            Object.values(next).every((day) => !day),
+            meta,
+          )
+        )
+          return
+        setUnreachable((u) => ({ ...u, hours: false }))
+        setHours(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
-  useEffect(
-    () =>
-      store.watchBreaks(setBreaks, () => {
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setUnreachable((u) => ({ ...u, breaks: true }))
+    })
+    const stop = store.watchBreaks(
+      (next, meta) => {
+        if (!gate.shows(next.length === 0, meta)) return
+        setUnreachable((u) => ({ ...u, breaks: false }))
+        setBreaks(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
   useEffect(() => {
     if (!breakFocus.current || editingBreak) return
@@ -66,13 +102,14 @@ export function OwnerHours() {
     pendingFocus.current = null
   }, [editing, hours])
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load the hours."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setUnreachable({ hours: false, breaks: false })
           setAttempt((n) => n + 1)
         }}
       />

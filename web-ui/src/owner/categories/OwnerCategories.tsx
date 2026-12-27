@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, Dialog, EmptyState, ErrorState, Skeleton, TextField } from '../../ui'
 import { CategoryStoreContext, type Category } from './categoryStore'
 import { firebaseCategoryStore } from './firebaseCategoryStore'
@@ -24,6 +25,8 @@ export function OwnerCategories() {
   const store = useMemo(() => injected ?? firebaseCategoryStore(), [injected])
   const [categories, setCategories] = useState<Category[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // Offline (or no server answer in time) with nothing kept on the phone; a later answer clears it (CX-013).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [newName, setNewName] = useState('')
   const [newError, setNewError] = useState<string>()
@@ -36,13 +39,27 @@ export function OwnerCategories() {
   const [focusLabel, setFocusLabel] = useState<string | null>(null)
   const page = useRef<HTMLElement>(null)
 
-  useEffect(
-    () =>
-      store.watch(setCategories, () => {
+  // An empty answer from the phone's cache is not an answer: never the empty state before the server says so;
+  // offline (or "online" with no internet, after a while) the error state instead (CX-013).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setOffline(true)
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (!gate.shows(next.length === 0, meta)) return
+        setOffline(false)
+        setCategories(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
   // Put focus back on a named control once the list has re-rendered (after a move, rename or cancel).
   useEffect(() => {
@@ -128,13 +145,14 @@ export function OwnerCategories() {
     }
   }
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load categories."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setOffline(false)
           setAttempt((n) => n + 1)
         }}
       />

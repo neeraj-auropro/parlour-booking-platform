@@ -1,5 +1,6 @@
 import { doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
+import { WITH_METADATA } from '../../firebase/serverAnswer'
 import { DAYS, type Break, type DayHours, type WeekHours } from '../../booking/slots'
 import type { HoursStore } from './hoursStore'
 
@@ -39,9 +40,12 @@ export function firebaseHoursStore(): HoursStore {
     watch: (cb, onError) =>
       onSnapshot(
         parlour,
+        WITH_METADATA,
         (snap) => {
           const raw = (snap.get('hours') ?? {}) as Record<string, unknown>
-          cb(Object.fromEntries(DAYS.map(({ key }) => [key, readDay(raw[key])])) as WeekHours)
+          cb(Object.fromEntries(DAYS.map(({ key }) => [key, readDay(raw[key])])) as WeekHours, {
+            fromCache: snap.metadata.fromCache,
+          })
         },
         onError,
       ),
@@ -52,8 +56,9 @@ export function firebaseHoursStore(): HoursStore {
     watchBreaks: (cb, onError) =>
       onSnapshot(
         parlour,
+        WITH_METADATA,
         (snap) => {
-          cb(readBreaks(snap.get('breaks')))
+          cb(readBreaks(snap.get('breaks')), { fromCache: snap.metadata.fromCache })
         },
         onError,
       ),

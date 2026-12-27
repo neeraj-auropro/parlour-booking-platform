@@ -1,5 +1,6 @@
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
+import { cacheParts, WITH_METADATA } from '../firebase/serverAnswer'
 import type { Category } from '../owner/categories/categoryStore'
 import type { Service } from '../owner/services/serviceStore'
 import type { MenuStore } from './menuStore'
@@ -15,20 +16,17 @@ export function firebaseMenuStore(): MenuStore {
       let categories: Category[] | undefined
       let services: Service[] | undefined
       let packages: Package[] | undefined
-      // Which of the three lists last came from the cache: the menu is "from cache" while any of them is.
-      const cached = new Set<string>()
+      // The menu is "from cache" while any of its three lists is.
+      const parts = cacheParts()
       const emit = () => {
-        if (categories && services && packages)
-          cb({ categories, services, packages }, { fromCache: cached.size > 0 })
+        if (categories && services && packages) cb({ categories, services, packages }, parts.meta())
       }
       const live = (name: string, read: (docs: { id: string; get: (f: string) => unknown }[]) => void) =>
         onSnapshot(
           query(collection(db, name), orderBy('order')),
-          // With metadata changes: the server confirming the same (empty) list as the cache still arrives.
-          { includeMetadataChanges: true },
+          WITH_METADATA,
           (snap) => {
-            if (snap.metadata.fromCache) cached.add(name)
-            else cached.delete(name)
+            parts.note(name, snap.metadata.fromCache)
             read(snap.docs.map((d) => ({ id: d.id, get: (f: string) => d.get(f) as unknown })))
             emit()
           },

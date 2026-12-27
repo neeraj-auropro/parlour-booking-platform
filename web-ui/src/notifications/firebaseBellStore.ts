@@ -11,6 +11,7 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
+import { cacheParts, WITH_METADATA } from '../firebase/serverAnswer'
 import type { BellData, BellItem, BellStore } from './bellStore'
 import { isNoticeKind } from './notices'
 
@@ -50,12 +51,15 @@ export function firebaseBellStore(): BellStore {
       const items = collection(db, 'notifications', bell, 'items')
       let latest: BellItem[] | undefined
       let unread: number | undefined
+      const parts = cacheParts()
       const emit = () => {
-        if (latest && unread !== undefined) cb({ items: latest, unread } satisfies BellData)
+        if (latest && unread !== undefined) cb({ items: latest, unread } satisfies BellData, parts.meta())
       }
       const stopLatest = onSnapshot(
         query(items, orderBy('at', 'desc'), limit(SHOWN)),
+        WITH_METADATA,
         (snap) => {
+          parts.note('latest', snap.metadata.fromCache)
           latest = snap.docs.flatMap(read)
           emit()
         },
@@ -63,7 +67,9 @@ export function firebaseBellStore(): BellStore {
       )
       const stopUnread = onSnapshot(
         query(items, where('read', '==', false)),
+        WITH_METADATA,
         (snap) => {
+          parts.note('unread', snap.metadata.fromCache)
           unread = snap.size
           emit()
         },
