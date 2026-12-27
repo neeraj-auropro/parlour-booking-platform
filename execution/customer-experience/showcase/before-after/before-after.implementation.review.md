@@ -114,17 +114,19 @@ Mutation checks (each reverted):
 Image tool: 3 pairs (3000×3750 before, 3000×4000 after → cropped to 3000×3750), 1–15 KB per file; the 12 CX-005 photo files
 are byte-for-byte unchanged; a rebuild reproduces everything (no git diff).
 
-## Full suite (merged with origin/dev incl. #140; parallel slot, `PARLOUR_PORT_BASE=auto` → 20760, 27 Dec)
+## Full suite (merged with origin/dev 02e5f14; parallel slot, 27 Dec)
 ```
-npm run check      Test Files 56 passed (56) · Tests 489 passed (489)
+npm run check      first run, with three suites sharing the machine: 7 unit tests timed out (500 of 507 passed);
+                   re-run on its own: Test Files 58 passed (58) · Tests 507 passed (507)
 npm run build      ✓ built
-npm run test:rules Test Files 45 passed (45) · Tests 133 passed (133)
-npm run test:e2e   180 passed · 95 skipped (evidence, opt-in) · 4 failed, all [iphone], none touched by this story:
-                   double-booking AC-1, guest-details AC-1, owner-sign-in AC-1 (the known Windows-WebKit "rewinding of the
-                   data stream" failure), pending-requests AC-1 — every CX-006 and CX-005 spec passed on both phones
-                   re-run of those four alone: 7 passed, 2 failed: guest-details and pending-requests pass (load flakes); owner-sign-in AC-1 (known Windows-WebKit "rewinding of the data stream", passes on CI Linux) and double-booking AC-1 (recorded by the CX-010 and port sessions as the same Windows-WebKit class) fail on this machine only; this branch touches neither. CI Linux runs both phones
+npm run test:rules Test Files 46 passed (46) · Tests 136 passed (136)
+npm run test:e2e   186 passed · 95 skipped (evidence, opt-in) · 4 failed, none touched by this story; re-run alone:
+                   home-speed [android], hide-service [iphone], pending-requests [iphone] pass (load flakes);
+                   owner-sign-in [iphone] fails again: the known Windows-WebKit "rewinding of the data stream"
+                   failure, which passes on CI Linux. Every CX-006 and CX-005 spec passed on both phones
+                   (parallel slot, PARLOUR_PORT_BASE=auto → 20760, per CONTRIBUTING 2b; merged with origin/dev 02e5f14)
 scaffold           Tests 9 passed (9)
-generate           no diff (only the screenshots) · lint-plan passed · test-tools OK
+generate           no diff · lint-plan passed · test-tools OK
 ```
 
 ## Verified
