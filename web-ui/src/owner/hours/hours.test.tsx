@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/routes'
 import { AuthBackendContext } from '../../auth/backend'
 import type { Break, WeekHours } from '../../booking/slots'
@@ -241,5 +241,40 @@ describe('weekly hours', () => {
     expect(
       await screen.findByRole('link', { name: 'Block dates (holiday, wedding season)' }),
     ).toHaveAttribute('href', '/owner/settings/days-off')
+  })
+})
+
+describe('offline: hours from the phone cache are not an answer (CX-013)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+  const CLOSED = Object.fromEntries(
+    ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, null]),
+  ) as WeekHours
+
+  it('offline: a settings document missing from the cache does not show every day closed', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const store = memoryStore()
+    let hoursCb: ((h: WeekHours, meta?: { fromCache: boolean }) => void) | undefined
+    let breaksCb: ((b: Break[], meta?: { fromCache: boolean }) => void) | undefined
+    store.watch = vi.fn((cb: (h: WeekHours, meta?: { fromCache: boolean }) => void) => {
+      hoursCb = cb
+      cb(CLOSED, { fromCache: true })
+      return () => undefined
+    })
+    store.watchBreaks = vi.fn((cb: (b: Break[], meta?: { fromCache: boolean }) => void) => {
+      breaksCb = cb
+      cb([], { fromCache: true })
+      return () => undefined
+    })
+    setup(store)
+    expect(await screen.findByText("Couldn't load the hours.")).toBeInTheDocument()
+    act(() => {
+      hoursCb?.({ ...CLOSED, mon: { open: '10:00', close: '20:00' } }, { fromCache: false })
+      breaksCb?.([], { fromCache: false })
+    })
+    expect(await screen.findByText(/10:00/)).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load the hours.")).not.toBeInTheDocument()
   })
 })

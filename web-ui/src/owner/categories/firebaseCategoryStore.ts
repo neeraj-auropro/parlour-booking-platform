@@ -12,6 +12,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
+import { WITH_METADATA } from '../../firebase/serverAnswer'
 import type { CategoryStore } from './categoryStore'
 
 export function firebaseCategoryStore(): CategoryStore {
@@ -21,6 +22,7 @@ export function firebaseCategoryStore(): CategoryStore {
     watch: (cb, onError) =>
       onSnapshot(
         query(categories, orderBy('order')),
+        WITH_METADATA,
         (snap) => {
           cb(
             snap.docs.map((d) => ({
@@ -28,6 +30,7 @@ export function firebaseCategoryStore(): CategoryStore {
               name: String(d.get('name') ?? ''),
               order: Number(d.get('order') ?? 0),
             })),
+            { fromCache: snap.metadata.fromCache },
           )
         },
         onError,

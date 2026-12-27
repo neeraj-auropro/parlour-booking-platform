@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import { describeBlock, endOf, shortDate, type Block } from '../../booking/blocks'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, ErrorState, Skeleton, Switch, TextField } from '../../ui'
 import { BlockStoreContext, type BookingInBlock } from './blockStore'
 import { firebaseBlockStore } from './firebaseBlockStore'
@@ -37,6 +38,8 @@ export function OwnerBlocks() {
   const store = useMemo(() => injected ?? firebaseBlockStore(), [injected])
   const [blocks, setBlocks] = useState<Block[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // Offline (or no server answer in time) with nothing kept on the phone; a later answer clears it (CX-013).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [errors, setErrors] = useState<Errors>({})
@@ -52,13 +55,26 @@ export function OwnerBlocks() {
   const run = useRef(0)
   const today = store.today()
 
-  useEffect(
-    () =>
-      store.watch(setBlocks, () => {
+  // No days off from the phone's cache is not an answer: never "No days off planned." before the server says so.
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setOffline(true)
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (!gate.shows(next.length === 0, meta)) return
+        setOffline(false)
+        setBlocks(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
   useEffect(
     () => () => {
@@ -76,13 +92,14 @@ export function OwnerBlocks() {
     pendingFocus.current = null
   }, [draft, blocks, warning, checking])
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load the days off."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setOffline(false)
           setAttempt((n) => n + 1)
         }}
       />
