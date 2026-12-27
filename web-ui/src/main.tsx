@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { AppErrorBoundary } from './app/AppErrorBoundary'
 import { routes } from './app/routes'
+import { captureInstallPrompt } from './install/install'
 import './styles/index.css'
 
 const root = document.getElementById('root')
@@ -15,6 +16,16 @@ window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault()
   window.location.reload()
 })
+
+// CX-013: keep Chrome's install offer for the home page's Install button (it can fire before React renders).
+captureInstallPrompt(window)
+
+// CX-013: the service worker keeps the app shell for offline use. Production only: the dev server stays uncached.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js')
+  })
+}
 
 const router = createBrowserRouter(routes)
 
