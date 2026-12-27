@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
 import { axeViolations } from '../test/axe'
 import { MenuStoreContext, type MenuStore } from './menuStore'
@@ -232,6 +232,62 @@ describe('choose services', () => {
     const empty = memoryStore({ categories: [], services: [], packages: [] })
     setup(empty)
     expect(await screen.findByText('No services yet')).toBeInTheDocument()
+  })
+
+  describe('offline: an empty menu from the phone cache is not an answer (CX-013)', () => {
+    const EMPTY: MenuData = { categories: [], services: [], packages: [] }
+    /** A store whose first answer comes from the cache; `server` pushes the later answer from the server. */
+    function cachedFirst(cached: MenuData) {
+      let listener: ((d: MenuData, meta?: { fromCache: boolean }) => void) | undefined
+      const store: MenuStore = {
+        watch: (cb) => {
+          listener = cb
+          cb(cached, { fromCache: true })
+          return () => {
+            listener = undefined
+          }
+        },
+      }
+      return {
+        store,
+        server: (d: MenuData) => {
+          act(() => {
+            listener?.(d, { fromCache: false })
+          })
+        },
+      }
+    }
+    const online = vi.spyOn(navigator, 'onLine', 'get')
+    afterEach(() => {
+      online.mockReset()
+    })
+
+    it('online: keeps loading until the server answers, never "No services yet" from the empty cache', async () => {
+      online.mockReturnValue(true)
+      const { store, server } = cachedFirst(EMPTY)
+      setup(store)
+      expect(await screen.findByLabelText('Loading the menu')).toBeInTheDocument()
+      expect(screen.queryByText('No services yet')).not.toBeInTheDocument()
+      server(EMPTY)
+      expect(await screen.findByText('No services yet')).toBeInTheDocument()
+    })
+
+    it('offline: says the menu could not load (with Try again), then shows it when the server answers', async () => {
+      online.mockReturnValue(false)
+      const { store, server } = cachedFirst(EMPTY)
+      setup(store)
+      expect(await screen.findByText("Couldn't load the menu.")).toBeInTheDocument()
+      expect(screen.getByText('Check your connection and try again.')).toBeInTheDocument()
+      expect(screen.queryByText('No services yet')).not.toBeInTheDocument()
+      server(DATA)
+      expect(await screen.findByRole('button', { name: /^Fruit facial/ })).toBeInTheDocument()
+    })
+
+    it('a menu kept in the cache is shown offline', async () => {
+      online.mockReturnValue(false)
+      setup(cachedFirst(DATA).store)
+      expect(await screen.findByRole('button', { name: /^Fruit facial/ })).toBeInTheDocument()
+    })
   })
 
   it('a load failure can be retried', async () => {

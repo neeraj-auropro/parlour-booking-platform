@@ -32,6 +32,21 @@ function Tick({ on }: { on: boolean }) {
   )
 }
 
+/** What customers may book now: visible services in visible categories, and the packages shown. */
+function offered(data: MenuData) {
+  return {
+    services: bookableServices(data.services, data.categories),
+    packages: data.packages
+      .map((p) => ({ p, view: packageView(p, data.services, data.categories) }))
+      .filter(({ view }) => view.shown),
+  }
+}
+
+function menuIsEmpty(data: MenuData) {
+  const { services, packages } = offered(data)
+  return !services.length && !packages.length
+}
+
 /**
  * Prototype `#menu` (BKG-001): services by category and the packages customers may see; tap to add or
  * remove. Totals always come from the live menu (V-1). The selection is kept for the booking steps.
@@ -41,6 +56,8 @@ export default function MenuPage() {
   const store = useMemo(() => injected ?? firebaseMenuStore(), [injected])
   const [data, setData] = useState<MenuData | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // Offline with nothing kept on the phone: the menu cannot be known yet (CX-013).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [selection, setSelection] = useState<Selection>(readSelection)
   const [category, setCategory] = useState<string | null>(null)
@@ -52,7 +69,14 @@ export default function MenuPage() {
   useEffect(
     () =>
       store.watch(
-        (next) => {
+        (next, meta) => {
+          // An empty menu from the phone's cache is not an answer: keep loading until the server answers, or say
+          // the menu couldn't load when offline. Never "No services yet" before the server says so (CX-013).
+          if (meta?.fromCache && menuIsEmpty(next)) {
+            if (!navigator.onLine) setOffline(true)
+            return
+          }
+          setOffline(false)
           // Anything picked that is not offered now stops counting — and she is told (V-1). The ids stay in the
           // selection, so an item that comes back moments later (an owner mid-edit) counts again.
           const { dropped } = selectionTotals(selectionRef.current, next)
@@ -73,23 +97,21 @@ export default function MenuPage() {
     [store, attempt],
   )
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load the menu."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setOffline(false)
           setAttempt((n) => n + 1)
         }}
       />
     )
   if (!data) return <Skeleton lines={5} label="Loading the menu" />
 
-  const services = bookableServices(data.services, data.categories)
-  const packages = data.packages
-    .map((p) => ({ p, view: packageView(p, data.services, data.categories) }))
-    .filter(({ view }) => view.shown)
+  const { services, packages } = offered(data)
   const categories = data.categories.filter((c) => services.some((s) => s.categoryId === c.id))
   const totals = selectionTotals(selection, data)
   const count = totals.items.length
@@ -146,7 +168,7 @@ export default function MenuPage() {
     )
   }
 
-  if (!services.length && !packages.length)
+  if (menuIsEmpty(data))
     return (
       <section className="flex flex-col gap-4">
         <h1 className="font-heading text-heading">Services &amp; prices</h1>
