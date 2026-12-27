@@ -312,5 +312,154 @@
         }
       ]
     }
+  ],
+  "pairs": [
+    {
+      "id": "pair-01",
+      "alt": "Placeholder bridal look 1",
+      "category": "Bridal",
+      "width": 3000,
+      "height": 3750,
+      "before": {
+        "preview": "data:image/webp;base64,UklGRlwAAABXRUJQVlA4IFAAAADQAwCdASoQABQAPu1kqU2ppaQiMAgBMB2JZwAAWpQsb8rlbX7lxAAA/ouWr9eIWdANhj8EwN137U6QIAGoq2kN+onb29x54sypHOBiwD4AAA==",
+        "files": [
+          {
+            "width": 360,
+            "src": "/gallery/pair-01-before-360-4de68361.webp"
+          },
+          {
+            "width": 720,
+            "src": "/gallery/pair-01-before-720-d7a068c5.webp"
+          },
+          {
+            "width": 1080,
+            "src": "/gallery/pair-01-before-1080-cc75a115.webp"
+          },
+          {
+            "width": 1600,
+            "src": "/gallery/pair-01-before-1600-697cfc81.webp"
+          }
+        ]
+      },
+      "after": {
+        "preview": "data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAADQAwCdASoQABQAPu1iqU2ppaOiMAgBMB2JZgAAWpQsuMJ87Hs0/kAA/t9AboZUFTXStkllUYQo7Ir3EuP0a88GTsas8Y/H+Jpg5yBo6xn5RGv1RXb90lGddUuT2rWv1rXHEsqP888AAA==",
+        "files": [
+          {
+            "width": 360,
+            "src": "/gallery/pair-01-after-360-0e4857e2.webp"
+          },
+          {
+            "width": 720,
+            "src": "/gallery/pair-01-after-720-29227c34.webp"
+          },
+          {
+            "width": 1080,
+            "src": "/gallery/pair-01-after-1080-0f1f82d6.webp"
+          },
+          {
+            "width": 1600,
+            "src": "/gallery/pair-01-after-1600-70100ae8.webp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pair-02",
+      "alt": "Placeholder makeup look 2",
+      "category": "Makeup",
+      "width": 3000,
+      "height": 3750,
+      "before": {
+        "preview": "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAABwAwCdASoQABQAPu1oqk6ppiQiMAgBMB2JZwDG9CHe02+eugAA/tLqBTK+A53T9wxusiEVAaFyUondDdlOkdz4rAAAAA==",
+        "files": [
+          {
+            "width": 360,
+            "src": "/gallery/pair-02-before-360-22e86b6f.webp"
+          },
+          {
+            "width": 720,
+            "src": "/gallery/pair-02-before-720-c9320a89.webp"
+          },
+          {
+            "width": 1080,
+            "src": "/gallery/pair-02-before-1080-40c3a0bb.webp"
+          },
+          {
+            "width": 1600,
+            "src": "/gallery/pair-02-before-1600-9a794006.webp"
+          }
+        ]
+      },
+      "after": {
+        "preview": "data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAAAQBACdASoQABQAPu1iqk2ppaQiMAgBMB2JYgCw7CHf45nZEOh+UAxMAAD+783JfNbfl2wfZscc9j/Hja3hftcrTBESPI7oyA/2Sv2HDnXlcJkcN44AAA==",
+        "files": [
+          {
+            "width": 360,
+            "src": "/gallery/pair-02-after-360-fa2076f5.webp"
+          },
+          {
+            "width": 720,
+            "src": "/gallery/pair-02-after-720-cec9a2f3.webp"
+          },
+          {
+            "width": 1080,
+            "src": "/gallery/pair-02-after-1080-09987d76.webp"
+          },
+          {
+            "width": 1600,
+            "src": "/gallery/pair-02-after-1600-55c178cb.webp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pair-03",
+      "alt": "Placeholder hair look 3",
+      "category": "Hair",
+      "width": 3000,
+      "height": 3750,
+      "before": {
+        "preview": "data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAADQAwCdASoQABQAPu1kqU2ppaQiMAgBMB2JZwDImCFeqtAHDmYE9TAA+wHmcCs9tH3bVgKRVerHXNMeuzv90EuD5xiYMq+BqkdyqgAA",
+        "files": [
+          {
+            "width": 360,
+            "src": "/gallery/pair-03-before-360-06cb98ea.webp"
+          },
+          {
+            "width": 720,
+            "src": "/gallery/pair-03-before-720-d7e0c74b.webp"
+          },
+          {
+            "width": 1080,
+            "src": "/gallery/pair-03-before-1080-e984f597.webp"
+          },
+          {
+            "width": 1600,
+            "src": "/gallery/pair-03-before-1600-62d25f0d.webp"
+          }
+        ]
+      },
+      "after": {
+        "preview": "data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAADwAwCdASoQABQAPu1iqU2ppaQiMAgBMB2JZACdAB9u5QEssFzjUxgAAM4MqGnESv61hdXs7S+v2Zj9icJeBDApPWe9mer9wrPS4EEkfWKj1rxD4TqbIqtE0Ry049+Y0o6JAAAA",
+        "files": [
+          {
+            "width": 360,
+            "src": "/gallery/pair-03-after-360-6f86a3a7.webp"
+          },
+          {
+            "width": 720,
+            "src": "/gallery/pair-03-after-720-55f74d16.webp"
+          },
+          {
+            "width": 1080,
+            "src": "/gallery/pair-03-after-1080-73101b2c.webp"
+          },
+          {
+            "width": 1600,
+            "src": "/gallery/pair-03-after-1600-1742ee58.webp"
+          }
+        ]
+      }
+    }
   ]
 }

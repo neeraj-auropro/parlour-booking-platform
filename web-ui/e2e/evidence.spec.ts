@@ -608,4 +608,31 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}-full-screen.png` })
     }
   })
+
+  test(`CX-006 before and after (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'CX-006', 'EVIDENCE_STORY=CX-006')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const path = (name: string) => `${DIR}/${info.project.name}-${scheme}-${name}.png`
+    await page.goto('/gallery')
+    await page
+      .getByRole('group', { name: 'Categories' })
+      .getByRole('button', { name: 'Before / after' })
+      .click()
+    const card = page.getByTestId('compare-area').first()
+    await expect(page.getByRole('slider').first()).toHaveAttribute('aria-valuenow', '50')
+    await page.waitForFunction('[...document.images].slice(0, 2).every((i) => i.complete)')
+    await page.screenshot({ path: path('1-middle') })
+    const box = await card.boundingBox()
+    if (!box) throw new Error('no card')
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, { steps: 5 })
+    await page.screenshot({ path: path('2-dragged') })
+    await page.mouse.up()
+    await page.getByRole('slider').first().focus()
+    await page.keyboard.press('End')
+    await page.screenshot({ path: path('3-keyboard-end') })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.screenshot({ path: path('4-laptop'), fullPage: true })
+  })
 }
