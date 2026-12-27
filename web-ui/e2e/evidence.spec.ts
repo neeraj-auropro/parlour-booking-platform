@@ -656,14 +656,23 @@ for (const scheme of ['light', 'dark'] as const) {
       createdAt: { timestampValue: new Date().toISOString() },
     })
     try {
-      // Loading: the live channel is held open, so the day never arrives (best effort: skipped if it can't be held).
-      await page.route('**/google.firestore.v1.Firestore/Listen/**', () => undefined)
       await page.goto('/owner')
       await page.getByLabel('Email').fill(OWNER.email)
       await page.getByLabel('Password').fill(OWNER.password)
       await page.getByRole('button', { name: 'Sign in' }).click()
       await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
-      if (await page.getByLabel('Loading today').isVisible()) await shot('0-loading')
+      // Loading: once signed in, hold the live channel open and reload, so the day never arrives (best effort:
+      // skipped if the screen can't be caught in that state).
+      await page.route('**/google.firestore.v1.Firestore/Listen/**', () => undefined)
+      await page.reload()
+      const loading = page.getByLabel('Loading today')
+      if (
+        await loading.waitFor({ timeout: 5_000 }).then(
+          () => true,
+          () => false,
+        )
+      )
+        await shot('0-loading')
       await page.unrouteAll({ behavior: 'ignoreErrors' })
       await page.reload()
       await expect(page.getByText('No bookings today')).toBeVisible()

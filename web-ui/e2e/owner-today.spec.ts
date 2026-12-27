@@ -55,6 +55,7 @@ test.afterEach(async () => {
 test("AC-1: pending requests show at the top with Confirm and Decline, followed by today's confirmed appointments in time order", async ({
   page,
 }, info) => {
+  test.slow() // seeds 16 documents over REST, then signs in; WebKit is slow when three suites share the machine
   const tag = info.project.name
   const today = parlourDate(new Date())
   for (const [id, name] of [
