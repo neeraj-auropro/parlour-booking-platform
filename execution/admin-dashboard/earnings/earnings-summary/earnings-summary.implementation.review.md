@@ -159,3 +159,17 @@ The review found nothing that breaks AC-1, V-1 or V-2. To fix before merge:
 5. Kept as is: a package and a service with the same name share one line (C-077 counts a package under its own
    name; the menu does not use the same name for both). The dummy phone number in the tests is the one dev's
    specs already use.
+
+### Fixed locally (28 Dec, 05:00), tests first, not yet pushed
+- 1: screen test "counts days in India's time: at 00:30 on 1 January (IST) it is already January, in the week
+  from Monday 28 Dec" (failed before the fix, as every screen test did once `watch` took the upper bound).
+- 2: screen test "left open past midnight, Today moves on to the new day when the app is shown again"; the screen
+  re-reads the parlour date on `visibilitychange` and once a minute, and the query follows it.
+- 3: `watch(from, to, …)` with `where('date', '<=', to)`; the rules test's query has the same bound.
+- 4: `break-words` on amounts.
+Unit and screen tests 17/17; eslint, prettier and `tsc -b` clean.
+
+## Where I stopped (28 Dec, 05:05, end of the work window)
+Next: full local suite in a slot on auto ports (merge origin/dev first if it moved), push, update PR #149's
+evidence, set `**Status**: Done` (and `generate`), tick the review boxes, wait for CI 5/5 green and CLEAN,
+then message the parent. Do not merge.

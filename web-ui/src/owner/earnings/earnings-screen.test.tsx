@@ -28,22 +28,26 @@ const BOOKINGS: EarningBooking[] = [
   { ...done('2026-12-23', 3000, [['Hair spa', 3000]]), status: 'cancelled' },
 ]
 
-function memoryStore(list: EarningBooking[] | 'never' | 'fail' = BOOKINGS) {
+function memoryStore(list: EarningBooking[] | 'never' | 'fail' = BOOKINGS, at: Date = NOW) {
   let push: (l: EarningBooking[]) => void = () => undefined
+  let clock = at
   const store = {
-    now: () => NOW,
+    now: () => clock,
+    setNow: (d: Date) => {
+      clock = d
+    },
     push: (l: EarningBooking[]) => {
       act(() => {
         push(l)
       })
     },
-    watch: vi.fn((_from: string, cb: (l: EarningBooking[]) => void, onError: () => void) => {
+    watch: vi.fn((_from: string, _to: string, cb: (l: EarningBooking[]) => void, onError: () => void) => {
       push = cb
       if (list === 'fail') onError()
       else if (list !== 'never') cb(list)
       return () => undefined
     }),
-  } satisfies EarningsStore & { push: (l: EarningBooking[]) => void }
+  } satisfies EarningsStore & { push: (l: EarningBooking[]) => void; setNow: (d: Date) => void }
   return store
 }
 
@@ -66,8 +70,13 @@ describe('earnings screen', () => {
     const store = memoryStore()
     setup(store)
     expect(await screen.findByRole('heading', { name: 'Earnings', level: 1 })).toBeInTheDocument()
-    // From the earlier of Monday 21 Dec and 1 Dec.
-    expect(store.watch).toHaveBeenCalledWith('2026-12-01', expect.any(Function), expect.any(Function))
+    // From the earlier of Monday 21 Dec and 1 Dec, up to today: future bookings are not read.
+    expect(store.watch).toHaveBeenCalledWith(
+      '2026-12-01',
+      '2026-12-23',
+      expect.any(Function),
+      expect.any(Function),
+    )
     expect(await screen.findByRole('button', { name: /^Today/ })).toHaveAccessibleName('Today ₹900')
     expect(period(/^This week/)).toHaveAccessibleName('This week ₹1,550')
     expect(period(/^This month/)).toHaveAccessibleName('This month ₹3,050')
@@ -127,7 +136,7 @@ describe('earnings screen', () => {
     const store = memoryStore('fail')
     setup(store)
     expect(await screen.findByText("Couldn't load earnings.")).toBeInTheDocument()
-    store.watch.mockImplementation((_from: string, cb: (l: EarningBooking[]) => void) => {
+    store.watch.mockImplementation((_from: string, _to: string, cb: (l: EarningBooking[]) => void) => {
       cb(BOOKINGS)
       return () => undefined
     })
@@ -160,5 +169,39 @@ describe('earnings screen', () => {
     expect(today).toHaveAttribute('aria-pressed', 'false')
     await userEvent.tab()
     expect(period(/^This month/)).toHaveFocus()
+  })
+
+  it("counts days in India's time: at 00:30 on 1 January (IST) it is already January, in the week from Monday 28 Dec", async () => {
+    // 19:00 UTC on 31 Dec is 00:30 on 1 Jan in India.
+    const store = memoryStore([done('2026-12-31', 700, [['Facial', 700]])], new Date('2026-12-31T19:00:00Z'))
+    setup(store)
+    expect(await screen.findByRole('region', { name: /^January/ })).toBeInTheDocument()
+    expect(store.watch).toHaveBeenCalledWith(
+      '2026-12-28',
+      '2027-01-01',
+      expect.any(Function),
+      expect.any(Function),
+    )
+    expect(period(/^Today/)).toHaveAccessibleName('Today ₹0')
+    expect(period(/^This week/)).toHaveAccessibleName('This week ₹700')
+    expect(period(/^This month/)).toHaveAccessibleName('This month ₹0')
+  })
+
+  it('left open past midnight, Today moves on to the new day when the app is shown again', async () => {
+    // 23:30 on 23 Dec in India.
+    const store = memoryStore(BOOKINGS, new Date('2026-12-23T18:00:00Z'))
+    setup(store)
+    expect(await screen.findByRole('button', { name: 'Today ₹900' })).toBeInTheDocument()
+    store.setNow(new Date('2026-12-23T19:00:00Z')) // 00:30 on 24 Dec
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(await screen.findByRole('button', { name: 'Today ₹0' })).toBeInTheDocument()
+    expect(store.watch).toHaveBeenLastCalledWith(
+      '2026-12-01',
+      '2026-12-24',
+      expect.any(Function),
+      expect.any(Function),
+    )
   })
 })

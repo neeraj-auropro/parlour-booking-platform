@@ -17,16 +17,16 @@ function items(v: unknown): EarningBooking['items'] {
 }
 
 /**
- * ADM-005: every booking from `from` on. A single-field range query needs no composite index; the status is
+ * ADM-005: every booking from `from` to `to` (today). A range on one field needs no composite index; the status is
  * filtered in `summarise`, so only Done bookings bring money (V-1).
  */
 export function firebaseEarningsStore(): EarningsStore {
   const { db } = getFirebase()
   return {
     now: () => new Date(),
-    watch(from, cb, onError) {
+    watch(from, to, cb, onError) {
       return onSnapshot(
-        query(collection(db, 'bookings'), where('date', '>=', from)),
+        query(collection(db, 'bookings'), where('date', '>=', from), where('date', '<=', to)),
         (snap) => {
           cb(
             snap.docs.map((d) => ({

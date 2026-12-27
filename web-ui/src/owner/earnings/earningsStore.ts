@@ -5,8 +5,13 @@ import type { EarningBooking } from './earnings'
 export interface EarningsStore {
   /** The parlour clock (tests fix it). */
   now: () => Date
-  /** Live bookings dated `from` (a parlour date) or later, any status; calls onError if they cannot be read. */
-  watch: (from: string, cb: (bookings: EarningBooking[]) => void, onError: () => void) => () => void
+  /** Live bookings dated `from` to `to` (parlour dates), any status; calls onError if they cannot be read. */
+  watch: (
+    from: string,
+    to: string,
+    cb: (bookings: EarningBooking[]) => void,
+    onError: () => void,
+  ) => () => void
 }
 
 export const EarningsStoreContext = createContext<EarningsStore | null>(null)

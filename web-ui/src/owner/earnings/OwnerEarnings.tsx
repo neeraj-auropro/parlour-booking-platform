@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { rupees } from '../../booking/selection'
 import { parlourDate } from '../../booking/slots'
@@ -41,7 +41,21 @@ export function OwnerEarnings() {
       return null
     }
   }, [injected])
-  const today = useMemo(() => parlourDate(store ? store.now() : new Date()), [store])
+  const clock = useCallback(() => parlourDate(store ? store.now() : new Date()), [store])
+  const [today, setToday] = useState(clock)
+  // The installed app may stay open past midnight: look at the date again when it is shown and once a minute.
+  useEffect(() => {
+    const check = () => {
+      setToday(clock())
+    }
+    check()
+    document.addEventListener('visibilitychange', check)
+    const timer = window.setInterval(check, 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+      window.clearInterval(timer)
+    }
+  }, [clock])
   const [bookings, setBookings] = useState<EarningBooking[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -54,7 +68,7 @@ export function OwnerEarnings() {
       })
       return
     }
-    return store.watch(periodsFor(today).earliest, setBookings, () => {
+    return store.watch(periodsFor(today).earliest, today, setBookings, () => {
       setFailed(true)
     })
   }, [store, today, attempt])
@@ -97,7 +111,7 @@ export function OwnerEarnings() {
               }`}
             >
               <span className="text-small">{p.label}</span>{' '}
-              <span className="font-semibold break-all">{rupees(summary[p.key].total)}</span>
+              <span className="font-semibold break-words">{rupees(summary[p.key].total)}</span>
             </button>
           ))}
         </div>

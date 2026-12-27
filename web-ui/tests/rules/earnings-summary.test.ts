@@ -34,8 +34,9 @@ const ONLY_OWNER = {
   otherCustomer: 'denied',
   owner: 'allowed',
 } as const
-/** The earnings query: every booking from the earlier of Monday and the 1st (firebaseEarningsStore). */
+/** The earnings query: bookings from the earlier of Monday and the 1st up to today (firebaseEarningsStore). */
 const monthStart = `${past.date.slice(0, 8)}01`
+const today = past.date
 
 beforeAll(async () => {
   h = await rulesHarness('adm005-earnings')
@@ -53,7 +54,10 @@ afterAll(async () => {
 
 describe('earnings summary rules', () => {
   it("AC-1: only the owner can read every booking for the earnings totals; nobody else can see the parlour's takings", async () => {
-    await h.expect((db) => db.collection('bookings').where('date', '>=', monthStart).get(), ONLY_OWNER)
+    await h.expect(
+      (db) => db.collection('bookings').where('date', '>=', monthStart).where('date', '<=', today).get(),
+      ONLY_OWNER,
+    )
   })
 
   it('V-1: only the owner closes a booking as Done; a customer cannot mark her own visit Done to count it', async () => {
