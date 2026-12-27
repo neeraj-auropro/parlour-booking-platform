@@ -67,6 +67,10 @@ test("AC-1: from Done bookings the owner sees today's, this week's and this mont
 }, info) => {
   const name = `Bridal glow ${info.project.name}`
   await booking(`earn-${info.project.name}`, 'done', name, 90_000)
+  const problems: string[] = []
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text())
+  })
   await open(page)
   for (const period of ['Today', 'This week', 'This month']) {
     const button = page.getByRole('button', { name: new RegExp(`^${period} ₹`) })
@@ -75,6 +79,8 @@ test("AC-1: from Done bookings the owner sees today's, this week's and this mont
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(row(page, name)).toContainText('₹90,000 ·')
   }
+  // Nothing on this screen logs an error or a warning (sign-in and the screen itself).
+  expect(problems).toEqual([])
   await page.screenshot({ path: `${SHOTS}/ADM-005-earnings-${info.project.name}.png`, fullPage: true })
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.screenshot({ path: `${SHOTS}/ADM-005-earnings-dark-${info.project.name}.png`, fullPage: true })
