@@ -1,3 +1,4 @@
+import type { AnswerMeta } from '../../firebase/serverAnswer'
 import { createContext } from 'react'
 import type { Category } from '../categories/categoryStore'
 
@@ -24,7 +25,8 @@ export interface Menu {
 /** The owner's services (SET-002). Firebase implements it; tests use an in-memory store. */
 export interface ServiceStore {
   /** Live menu; calls onError if it cannot be read. Returns an unsubscribe. */
-  watch: (cb: (menu: Menu) => void, onError: () => void) => () => void
+  /** `fromCache`: (part of) the answer came from the phone's cache (an empty one is not an answer yet: CX-013). */
+  watch: (cb: (menu: Menu, meta?: AnswerMeta) => void, onError: () => void) => () => void
   add: (service: NewService) => Promise<void>
   /** SET-003: replace a service's details (writes only services/{id}; bookings keep their own price). */
   update: (id: string, changes: Partial<NewService>) => Promise<void>

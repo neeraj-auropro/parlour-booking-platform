@@ -1,11 +1,12 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { serverGate } from '../firebase/serverAnswer'
 import { useSessionUid } from '../notifications/useSessionUid'
 import { ErrorState, Skeleton } from '../ui'
 import { BookingStoreContext } from './bookingStore'
 import { firebaseBookingStore } from './firebaseBookingStore'
 import { firebaseMenuStore } from './firebaseMenuStore'
-import { MenuStoreContext } from './menuStore'
+import { MenuStoreContext, type MenuStore } from './menuStore'
 import { rebookSelection, type RebookState } from './rebook'
 import type { MenuData } from './selection'
 import { writeSelection } from './selection'
@@ -16,13 +17,19 @@ const PRIMARY =
 
 /**
  * Today's menu, once. `stop` ends the listener early (she left, or her booking failed to load); after the first
- * answer it stops by itself (later, so the store may answer at once).
+ * answer it stops by itself (later, so the store may answer at once). An empty menu from the phone's cache is not an
+ * answer: it waits for the server, and fails offline or after a while with no server answer (CX-013).
  */
-function menuOnce(store: { watch: (cb: (d: MenuData) => void, onError: () => void) => () => void }) {
+function menuOnce(store: MenuStore) {
   let stop: () => void = () => undefined
   const promise = new Promise<MenuData>((resolve, reject) => {
     let stopped = false
+    const gate = serverGate(() => {
+      reject(new Error('menu'))
+      end()
+    })
     const end = () => {
+      gate.stop()
       queueMicrotask(() => {
         if (!stopped) {
           stopped = true
@@ -31,7 +38,8 @@ function menuOnce(store: { watch: (cb: (d: MenuData) => void, onError: () => voi
       })
     }
     const unsubscribe = store.watch(
-      (d) => {
+      (d, meta) => {
+        if (!gate.shows(!d.services.length && !d.packages.length, meta)) return
         resolve(d)
         end()
       },
@@ -41,6 +49,7 @@ function menuOnce(store: { watch: (cb: (d: MenuData) => void, onError: () => voi
       },
     )
     stop = () => {
+      gate.stop()
       if (!stopped) {
         stopped = true
         unsubscribe()
