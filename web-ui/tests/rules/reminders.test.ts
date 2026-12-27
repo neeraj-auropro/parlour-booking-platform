@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { firestoreRest } from '../../src/shared/expireRequests'
 import type { PushMessage, PushSender } from '../../src/shared/pushEvents'
 import { restReminderStore, sendReminders } from '../../src/shared/reminders'
-import { rulesHarness, UID, type Harness } from './harness'
+import { FIRESTORE_HOST, rulesHarness, UID, type Harness } from './harness'
 
 const NAME = 'ntf005-reminders'
 const HOUR = 3_600_000
@@ -14,7 +14,7 @@ let h: Harness
 const store = () =>
   restReminderStore(
     firestoreRest({
-      base: `http://127.0.0.1:8080/v1/projects/demo-${NAME}/databases/(default)/documents`,
+      base: `http://${FIRESTORE_HOST}/v1/projects/demo-${NAME}/databases/(default)/documents`,
       token: () => Promise.resolve('owner'),
     }),
   )
