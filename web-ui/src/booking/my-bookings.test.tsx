@@ -1,10 +1,11 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
 import { AuthBackendContext, type AuthBackend } from '../auth/backend'
 import { BellStoreContext, type BellStore } from '../notifications/bellStore'
+import type { AnswerMeta } from '../firebase/serverAnswer'
 import { axeViolations } from '../test/axe'
 import { fakeAuth } from '../test/fakeAuth'
 import type { SavedBooking } from './bookingStore'
@@ -37,25 +38,25 @@ const NOW = new Date('2026-12-12T04:30:00Z')
 
 /** Her bookings, live; `push` replaces them as the server would. */
 function historyStore() {
-  let listener: { cb: (rows: HistoryRow[]) => void; onError: () => void } | undefined
+  let listener: { cb: (rows: HistoryRow[], meta?: AnswerMeta) => void; onError: () => void } | undefined
   const clock = { now: NOW }
   const store: HistoryStore & {
-    push: (rows: HistoryRow[]) => void
+    push: (rows: HistoryRow[], meta?: AnswerMeta) => void
     fail: () => void
     watched: () => string[]
     clock: { now: Date }
   } = {
     clock,
     now: () => clock.now,
-    watch: vi.fn((_uid: string, cb: (rows: HistoryRow[]) => void, onError: () => void) => {
+    watch: vi.fn((_uid: string, cb: (rows: HistoryRow[], meta?: AnswerMeta) => void, onError: () => void) => {
       listener = { cb, onError }
       return () => {
         listener = undefined
       }
     }),
-    push: (rows) => {
+    push: (rows, meta) => {
       if (!listener) throw new Error('the page is not watching yet')
-      listener.cb(rows)
+      listener.cb(rows, meta)
     },
     fail: () => {
       listener?.onError()
@@ -185,6 +186,60 @@ describe('My bookings (CX-010)', () => {
     expect(await screen.findByRole('heading', { name: 'No bookings yet' })).toBeInTheDocument()
     expect(screen.getByText('Your upcoming and past visits appear here.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Book a visit' })).toHaveAttribute('href', '/menu')
+  })
+
+  describe('offline: an empty list from the phone cache is not an answer (CX-013)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    })
+
+    it('offline: says the bookings could not load, never "No bookings yet", then shows the server answer', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const store = historyStore()
+      setup(store)
+      await watching(store)
+      act(() => {
+        store.push([], { fromCache: true })
+      })
+      expect(await screen.findByText(/Couldn't load your bookings/)).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'No bookings yet' })).not.toBeInTheDocument()
+      act(() => {
+        store.push([row('soon', '2026-12-16', '16:00', 'requested')], { fromCache: false })
+      })
+      expect(await screen.findByRole('region', { name: 'Upcoming' })).toBeInTheDocument()
+    })
+
+    it('online: keeps loading until the server answers; after 10 s without one it says it could not load', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+      const store = historyStore()
+      setup(store)
+      await watching(store)
+      act(() => {
+        store.push([], { fromCache: true })
+      })
+      expect(screen.getByLabelText('Loading your bookings')).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(10_000)
+      })
+      expect(await screen.findByText(/Couldn't load your bookings/)).toBeInTheDocument()
+      act(() => {
+        store.push([], { fromCache: false })
+      })
+      expect(await screen.findByRole('heading', { name: 'No bookings yet' })).toBeInTheDocument()
+    })
+
+    it('bookings kept in the cache are shown offline', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const store = historyStore()
+      setup(store)
+      await watching(store)
+      act(() => {
+        store.push([row('soon', '2026-12-16', '16:00', 'requested')], { fromCache: true })
+      })
+      expect(await screen.findByRole('region', { name: 'Upcoming' })).toBeInTheDocument()
+    })
   })
 
   it('AC-1: with no session on this phone she sees the empty list, and nothing is read', async () => {

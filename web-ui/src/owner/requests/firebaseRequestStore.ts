@@ -21,6 +21,7 @@ import { readHolds } from '../../booking/holds'
 import { firebaseMenuStore } from '../../booking/firebaseMenuStore'
 import type { MenuData, SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
+import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
 import { writeNotice } from '../../notifications/writeNotice'
 import { requestPush } from '../../notifications/pushClient'
 import { confirmProblem, type DayBooking } from './confirm'
@@ -265,16 +266,20 @@ export function firebaseRequestStore(): RequestStore {
       let menu: MenuData | undefined
       const names = new Map<string, string>()
       const nameWatches = new Map<string, Unsubscribe>()
+      const parts = cacheParts()
       const emit = () => {
         // Wait for every name shown, so cards never flash a placeholder (a failed read falls back to "Customer").
         if (!raw || !menu || raw.some((r) => r.customerId && !names.has(r.customerId))) return
-        cb({
-          menu,
-          requests: raw.map(({ customerId, ...r }) => ({
-            ...r,
-            customerName: names.get(customerId) ?? 'Customer',
-          })),
-        })
+        cb(
+          {
+            menu,
+            requests: raw.map(({ customerId, ...r }) => ({
+              ...r,
+              customerName: names.get(customerId) ?? 'Customer',
+            })),
+          },
+          parts.meta(),
+        )
       }
       // Waiting requests and (BKG-013) confirmed bookings with a reschedule request, kept apart then joined.
       let requested: Raw[] = []
@@ -347,7 +352,9 @@ export function firebaseRequestStore(): RequestStore {
       const stopRequests = onSnapshot(
         // Sorted on the phone (oldest first), so no composite index is needed.
         query(collection(db, 'bookings'), where('status', 'in', ['requested', 'suggested'])),
+        WITH_METADATA,
         (snap) => {
+          parts.note('requests', snap.metadata.fromCache)
           requested = snap.docs.map(toRaw)
           arrived(0)
         },
@@ -356,13 +363,16 @@ export function firebaseRequestStore(): RequestStore {
       const stopReschedules = onSnapshot(
         // A single-field range on the nested date: no composite index needed.
         query(collection(db, 'bookings'), where('reschedule.date', '>', '')),
+        WITH_METADATA,
         (snap) => {
+          parts.note('reschedules', snap.metadata.fromCache)
           rescheduling = snap.docs.map(toRaw).filter((r) => r.status === 'confirmed')
           arrived(1)
         },
         onError,
       )
-      const stopMenu = firebaseMenuStore().watch((m) => {
+      const stopMenu = firebaseMenuStore().watch((m, meta) => {
+        parts.note('menu', meta?.fromCache ?? false)
         menu = m
         emit()
       }, onError)

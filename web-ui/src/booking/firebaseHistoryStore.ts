@@ -1,5 +1,6 @@
 import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
+import { WITH_METADATA } from '../firebase/serverAnswer'
 import { readBooking } from './firebaseBookingStore'
 import type { HistoryRow } from './history'
 import type { HistoryStore } from './historyStore'
@@ -15,13 +16,14 @@ export function firebaseHistoryStore(): HistoryStore {
     watch: (uid, cb, onError) =>
       onSnapshot(
         query(collection(db, 'bookings'), where('customerId', '==', uid)),
+        WITH_METADATA,
         (snap) => {
           const rows: HistoryRow[] = []
           for (const d of snap.docs) {
             const booking = readBooking(d)
             if (booking) rows.push({ id: d.id, booking })
           }
-          cb(rows)
+          cb(rows, { fromCache: snap.metadata.fromCache })
         },
         onError,
       ),

@@ -6,7 +6,7 @@ import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Held } from '../../src/booking/availability'
 import { requestBooking, SlotTaken } from '../../src/booking/requestBooking'
-import { rulesHarness, type Harness } from './harness'
+import { AUTH_HOST, FIRESTORE_HOST, rulesHarness, type Harness } from './harness'
 
 const NAME = 'bkg005-double'
 let h: Harness
@@ -21,9 +21,10 @@ async function customer(n: number): Promise<{ db: Firestore; uid: string }> {
   const app = initializeApp({ projectId: `demo-${NAME}`, apiKey: 'demo-key' }, `customer-${String(n)}`)
   apps.push(app)
   const auth = getAuth(app)
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectAuthEmulator(auth, `http://${AUTH_HOST}`, { disableWarnings: true })
   const db = getFirestore(app)
-  connectFirestoreEmulator(db, '127.0.0.1', 8080)
+  const [host = '', port = ''] = FIRESTORE_HOST.split(':')
+  connectFirestoreEmulator(db, host, Number(port))
   const { user } = await signInAnonymously(auth)
   return { db, uid: user.uid }
 }

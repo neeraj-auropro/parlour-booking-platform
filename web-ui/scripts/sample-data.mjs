@@ -54,7 +54,8 @@ export const packages = [
   { id: 'p2', name: 'Festival ready', price: 1900, serviceIds: ['s5', 's1', 's2', 's7'], order: 2 },
 ].map((p) => ({ ...p, visible: true }))
 
-export const offers = [{ id: 'o1', title: 'Festive offer: 15% off facials', daysLeft: 7, visible: true }]
+// CX-004: an offer is a title and an end (C-074); the seed sets the end `daysLeft` days from now.
+export const offers = [{ id: 'o1', title: 'Festive offer: 15% off facials', daysLeft: 7 }]
 
 // ACC-007: public availability — busy counts per start time only, never names or numbers.
 // Holds by booking id (C-040): times and lengths only, never names or numbers.

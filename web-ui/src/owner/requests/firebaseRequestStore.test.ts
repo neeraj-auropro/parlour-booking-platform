@@ -36,8 +36,19 @@ vi.mock('firebase/firestore', () => {
     },
     runTransaction: () => Promise.reject(Object.assign(new Error('denied'), { code: 'permission-denied' })),
     doc: (_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` }),
-    onSnapshot: (ref: { path: string }, next: (s: unknown) => void, error: () => void) => {
-      const l: Listener = { next, error, stopped: false }
+    // Listen options (with metadata changes, CX-013) may come before the callbacks; snapshots are from the server.
+    onSnapshot: (ref: { path: string }, ...args: unknown[]) => {
+      const [next, error] = (typeof args[0] === 'function' ? args : args.slice(1)) as [
+        (s: unknown) => void,
+        () => void,
+      ]
+      const l: Listener = {
+        next: (snap) => {
+          next({ metadata: { fromCache: false }, ...(snap as object) })
+        },
+        error,
+        stopped: false,
+      }
       listeners.set(ref.path, l)
       return () => {
         l.stopped = true

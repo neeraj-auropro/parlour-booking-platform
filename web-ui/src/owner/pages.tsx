@@ -21,6 +21,7 @@ export { OwnerServices } from './services/OwnerServices'
 export { OwnerHours } from './hours/OwnerHours'
 export { OwnerBlocks } from './blocks/OwnerBlocks'
 export { OwnerPackages } from './packages/OwnerPackages'
+export { OwnerOffers } from './offers/OwnerOffers'
 export { OwnerRules } from './rules/OwnerRules'
 export { OwnerEarnings } from './earnings/OwnerEarnings'
 
@@ -56,6 +57,16 @@ export const OwnerSettings = () => (
         <span>
           <span className="block font-semibold">Packages</span>
           <span className="block text-small text-muted">Bundles of services at one price</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
+      <Link
+        to="/owner/settings/offers"
+        className="flex min-h-tap items-center justify-between rounded-card border border-line bg-surface px-4 py-3"
+      >
+        <span>
+          <span className="block font-semibold">Offers</span>
+          <span className="block text-small text-muted">Deals on the home page, with a countdown</span>
         </span>
         <span aria-hidden="true">›</span>
       </Link>
