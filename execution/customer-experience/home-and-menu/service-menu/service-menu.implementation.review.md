@@ -146,3 +146,10 @@ parlour-data tests); e2e `18 passed` (service-menu, menu, services and edit-serv
 | e2e (both phones) | `189 passed, 7 failed` in the full run. Alone: home (android) 3 passed, double-booking (iphone) 1 passed, google-sign-in (iphone) 5 passed, hide-service (iphone) 1 passed, pending-requests (iphone) 3 passed; the CX-002 evidence shot (iphone light, menu still loading at 5 s) passed after the wait was raised to 15 s, with `service-menu.spec.ts` 2 passed on iPhone. owner-sign-in AC-1 (iphone) still fails alone: the known Windows-WebKit "rewinding of the data stream" failure that passes on CI Linux. `service-menu.spec.ts` passed on both phones in the full run |
 | scaffold | 7 of 9 pass. AC-1 fresh clone and V-3 tooling run the whole unit suite inside them, and each run hit one 5-second load timeout in a different untouched test (`544 passed, 1 failed`: services "add a service" AC-1 in one run, slots-page CX-013 in the other). Both pass alone (`36 passed`). Load came from three suites sharing the machine; CI runs scaffold on Linux |
 | generate (no diff), lint-plan, test-tools | no diff beyond this story; `Plan lint passed: 68 stories`; `OK` |
+
+## CI fix (28 Dec)
+The first CI run (Linux) failed `e2e/service-menu.spec.ts` V-1 on Android, on both attempts: the menu never showed the
+saved description. Cause: the owner's save is sent without waiting for the server (offline-first, as SET-002/003), and
+the test reloaded the page at once, dropping the write still in flight (the Windows runs were slow enough to finish it).
+The test now polls the stored document before leaving the page (same pattern as `edit-service.spec.ts`). After the fix,
+locally: service-menu, menu, services and edit-service ran twice each on both phones, `36 passed`.
