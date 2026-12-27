@@ -133,6 +133,12 @@ export function OwnerToday() {
       <h1 className="font-heading text-display">Today · {shortDate(date)}</h1>
       <OwnerRequests embedded />
       {body}
+      {/* Prototype: Earnings, Customers and Reviews; only Reviews (CX-007) exists so far (C-070). */}
+      <nav aria-label="More" className="flex justify-end">
+        <Link to="/owner/reviews" className="inline-flex min-h-tap items-center px-2">
+          Reviews
+        </Link>
+      </nav>
     </div>
   )
 }

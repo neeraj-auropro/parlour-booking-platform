@@ -144,6 +144,13 @@ while loading, reschedule banner, midnight, empty-day stats, last list on error)
   in owner, blocks and packages tests, which pass alone 34/34. Full e2e 172 passed, 4 failed (all iPhone):
   double-booking, guest-details and pending-requests pass when re-run alone; owner-sign-in AC-1 is the known one.
 
+## After merging CX-007 (#133)
+
+- Today ends with the prototype's **Reviews** link to `/owner/reviews` (C-070 expected it; C-076 updated). Earnings
+  and Customers come with their stories. Unit test `links to Reviews …` failed first, then passed.
+- Unit tests now find the Today h1 exactly (`/^Today · /`, level 1). `/^Today/` also matched the hidden h2 "Today's
+  appointments", so `findByRole` timed out in CI about one run in four.
+
 ## Run a6 (2026-12-28, commit 2ec2cfb on dev 239d706, emulator slot 3, ports 22700–22709)
 
 | Step | Result |

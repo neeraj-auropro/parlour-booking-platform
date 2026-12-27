@@ -254,6 +254,11 @@ describe("today's appointments", () => {
     ).toEqual({ booked: 3, expected: 1400 })
   })
 
+  it('links to Reviews at the foot of the day, as the prototype does (C-070)', async () => {
+    setup(todayStore([]))
+    expect(await screen.findByRole('link', { name: 'Reviews' })).toHaveAttribute('href', '/owner/reviews')
+  })
+
   it('states: loading', async () => {
     setup(todayStore('loading'))
     expect(await screen.findByLabelText('Loading today')).toBeInTheDocument()
