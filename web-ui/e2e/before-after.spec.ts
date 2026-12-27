@@ -38,8 +38,11 @@ test('AC-1: dragging the handle moves the comparison with the finger, and it wor
   for (const f of [0.3, 0.42, 0.55, 0.68, 0.8, 0.6, 0.12]) {
     const x = box.x + box.width * f
     await page.mouse.move(x, y, { steps: 3 })
+    // Browsers deliver pointer moves on the next frame, so wait for this move to land before measuring.
+    await expect
+      .poll(async () => Math.abs((await positions(page)).handle - x), `handle at ${String(f)}`)
+      .toBeLessThanOrEqual(2)
     const at = await positions(page)
-    expect(Math.abs(at.handle - x), `handle at ${String(f)}`).toBeLessThanOrEqual(2)
     expect(Math.abs(at.clipEdge - x), `clip at ${String(f)}`).toBeLessThanOrEqual(2)
     expect(at.transition).toBe('0s')
     await expect(slider(page)).toHaveAttribute('aria-valuenow', String(Math.round(f * 100)))
@@ -57,8 +60,12 @@ test('AC-1: dragging the handle moves the comparison with the finger, and it wor
     await touch('touchStart', 0.25)
     for (const f of [0.35, 0.5, 0.7, 0.9]) {
       await touch('touchMove', f)
-      const at = await positions(page)
-      expect(Math.abs(at.handle - (box.x + box.width * f)), `touch at ${String(f)}`).toBeLessThanOrEqual(2)
+      await expect
+        .poll(
+          async () => Math.abs((await positions(page)).handle - (box.x + box.width * f)),
+          `touch at ${String(f)}`,
+        )
+        .toBeLessThanOrEqual(2)
     }
     await touch('touchEnd', 0)
     await expect(slider(page)).toHaveAttribute('aria-valuenow', '90')
@@ -72,8 +79,9 @@ test('AC-1: dragging the handle moves the comparison with the finger, and it wor
   await page.keyboard.press('ArrowRight')
   await expect(slider(page)).toHaveAttribute('aria-valuenow', '10')
   await expect(slider(page)).toHaveAttribute('aria-valuetext', '10% before')
-  const at = await positions(page)
-  expect(Math.abs(at.handle - (box.x + box.width * 0.1))).toBeLessThanOrEqual(2)
+  await expect
+    .poll(async () => Math.abs((await positions(page)).handle - (box.x + box.width * 0.1)))
+    .toBeLessThanOrEqual(2)
   await page.keyboard.press('End')
   await expect(slider(page)).toHaveAttribute('aria-valuenow', '100')
   // At the end the grip (and its focus ring) stays inside the photo.

@@ -119,6 +119,20 @@ describe('CX-006 before and after slider', () => {
     expect(value()).toBe(25)
   })
 
+  it('AC-1: a finger drag keeps going when the photo under the finger hands its capture to the card', () => {
+    // A touch press is captured by the photo under the finger; when the card takes the pointer, that photo's
+    // lostpointercapture bubbles up to the card. It must not end her drag (it did on Android Chrome).
+    const { area } = show()
+    const photo = screen.getByRole('img', { name: 'Bridal look, after' })
+    press(photo, 40, { pointerType: 'touch' })
+    move(area, 70)
+    fireEvent.lostPointerCapture(photo, { pointerId: 1 })
+    move(area, 100)
+    expect(value()).toBe(50)
+    move(area, 140)
+    expect(value()).toBe(70)
+  })
+
   it('AC-1: at the ends the grip stays inside the photo, so it and its focus ring are never cut off', () => {
     show()
     expect(screen.getByTestId('grip').style.left).toMatch(

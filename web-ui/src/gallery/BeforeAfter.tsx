@@ -102,6 +102,11 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
   const onPointerGone = (e: PointerEvent<HTMLDivElement>) => {
     if (press.current?.id === e.pointerId) press.current = null
   }
+  // A touch press starts captured by the photo under the finger; its lostpointercapture bubbles up here when the card
+  // takes the pointer. Only the card itself losing the pointer ends the drag.
+  const onLostCapture = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget) onPointerGone(e)
+  }
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const next =
       e.key === 'Home' ? 0 : e.key === 'End' ? 100 : e.key in KEY_STEP ? pos + KEY_STEP[e.key] : null
@@ -155,7 +160,7 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerGone}
-        onLostPointerCapture={onPointerGone}
+        onLostPointerCapture={onLostCapture}
       >
         {preview(pair.after)}
         {failed ? (

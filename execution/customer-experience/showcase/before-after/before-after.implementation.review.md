@@ -81,6 +81,11 @@ Approved under standing approval D-007, 2026-12-21.
 | 9 | NIT | `gallery-samples` could add placeholder pairs next to real photos; silent upscale/crop | Samples added only to the sample list; warnings for different shapes or a smaller *after* |
 | 10 | NIT | Derived `<id>-before/-after` names not in the duplicate check | Included |
 
+### Found by the first e2e run
+| Finding | Fix |
+|---|---|
+| On Android Chrome a finger drag stopped after its first sideways move: a touch press is implicitly captured by the photo under the finger, and when the card took the pointer that photo's `lostpointercapture` bubbled up to the card and ended the press (a mouse has no implicit capture, so only touch broke) | A lost capture ends the press only when the card itself lost it. Unit test "AC-1: a finger drag keeps going when the photo under the finger hands its capture to the card" (failed first: value 35, not 50 then 70); e2e CDP touch drag. The e2e position checks now wait for each move to land (browsers deliver pointer moves on the next frame) |
+
 ## Proved
 Red first (stub `BeforeAfter` returning null, no pairs in the manifest):
 ```
@@ -107,3 +112,36 @@ Mutation checks (each reverted):
 
 Image tool: 3 pairs (3000×3750 before, 3000×4000 after → cropped to 3000×3750), 1–15 KB per file; the 12 CX-005 photo files
 are byte-for-byte unchanged; a rebuild reproduces everything (no git diff).
+
+## Verified
+| §9 item | Verdict | Evidence |
+|---|---|---|
+| AC-1 proved by a named test | ✅ | `e2e/before-after.spec.ts` (Android 360 px + iPhone): "AC-1: dragging the handle moves the comparison with the finger, and it works by keyboard too" — mouse drag in steps, handle and clip edge within 2 px of the pointer after every step, no transition, value = position; real CDP touch drag on Android; Home/→/End; grip inside the card at the end. "AC-1: a finger scrolling the page over the photo leaves the handle alone; a tap moves it" (real CDP vertical swipe on Android; touch tap on both). "AC-1: the handle is reached with Tab and shows where focus is". 15 component tests `AC-1:` in `beforeAfter.test.tsx`, 5 in `gallery.test.tsx` |
+| Matches the prototype screen | ✅ | `#gallery` chips + full-width comparison cards (C-059). Screenshots `screenshots/*-{1-middle,2-dragged,3-keyboard-end,4-laptop}.webp` |
+| Loading, empty, error, success states | ✅ | loading = blurred previews in reserved space, fade-in once both sides load (component test); error = "Couldn't load" + Try again on the card (component test); empty = no chip and no section without pairs (component test); success = the slider (screenshots) |
+| 360 px Android Chrome and iPhone Safari | ✅ | both Playwright projects pass `before-after.spec.ts`; screenshots for both |
+| No console errors; no layout shift | ✅ | both pictures reserve their space with the pair's aspect ratio; previews fill it before load; no console errors from the gallery in the runs |
+| Keyboard; accessible names; focus visible | ✅ | `role="slider"` named "Before and after: <alt>", `aria-valuetext` "N% before"; arrows/PgUp/PgDn/Home/End without page scroll; Tab reaches it, focus outline (e2e); axe clean (component test) |
+| Reduced motion; contrast AA light/dark | ✅ | no animation while dragging; fade uses `--motion` (0 ms with reduced motion); labels and grip use token pairs proved AA by FND-003 V-2 |
+| Firestore rules updated in the same PR | n/a | no Firestore data (D-002, C-054, C-060) |
+| Rules tests for the five identities | n/a | as above; full rules suite still passes |
+| Transactions | n/a | no state changes |
+| Server timestamps | n/a | no writes |
+| No personal data public | ✅ | placeholder abstract pairs and generic captions; tool strips metadata (file test checks no EXIF/XMP/ICCP); real pairs need the customer's consent (C-055) |
+| Issue READY when work started | ✅ | `check-story-dependencies.py --story CX-006` → `🟢 S4 READY CX-006 before-after` |
+| Branch name, cut from latest dev | ✅ | `story/CX-006-before-after` from `origin/dev`; latest `origin/dev` merged in and re-tested |
+| Plan written and approved before coding | ✅ | Plan above, approved under D-007 |
+| Every AC/V has a test seen failing | ✅ | Proved → red run (19 failed) and 14 mutations |
+| `npm run check` + build pass locally, rules tests | ✅ | Full suite below |
+| No changes outside scope | ✅ | decisions C-059, C-060; home link left to CX-008 (C-056) |
+| Review complete, Status Done | ✅ | this file |
+| PR template, Closes #53, CI green | see PR | |
+| Reviewed with /review-pr | see PR | |
+
+## Deviations
+C-059 (market practice: pairs inside the gallery behind a *Before / after* chip; slider behaviour), C-060 (no rules test:
+no Firestore data, as C-054).
+
+## Stubbed
+Pairs are 3 abstract placeholders (C-008) until the owner sends real before/after photos with the customer's consent
+(`python tools/run.py gallery`). Home link to `/gallery`: CX-008 per C-056.
