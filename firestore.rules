@@ -589,12 +589,20 @@ service cloud.firestore {
 
     // CX-012: one review per visit, keyed by the booking, written once by that booking's customer after it is
     // marked Done, waiting for the owner's approval (C-065). No name or phone: approved reviews become public.
-    // She may read it (or see that there is none yet) for her own booking; the owner reads all. No update or
-    // delete: CX-007 opens the owner's approval, CX-008 the public read of approved reviews.
+    // She may read it (or see that there is none yet) for her own booking; the owner reads and lists all.
+    // CX-007 (C-070): once the owner approves it, anyone may read it, signed in or not (CX-008 shows them); a list
+    // must ask for approved ones only. Only the owner changes the approval (and its server time), nothing else,
+    // and nobody deletes a review: a hidden one stays in her records.
     match /reviews/{bookingId} {
-      allow get: if signedIn() && (isOwner() || ownBooking(bookingId));
+      allow get: if (resource != null && resource.data.approved == true)
+        || signedIn() && (isOwner() || ownBooking(bookingId));
+      allow list: if resource.data.approved == true || isOwner();
       allow create: if signedIn() && ownDoneBooking(bookingId) && validReview(bookingId, request.resource.data);
-      allow update, delete: if false;
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved', 'decidedAt'])
+        && request.resource.data.approved is bool
+        && request.resource.data.decidedAt == request.time;
+      allow delete: if false;
     }
     function ownBooking(id) {
       let path = /databases/$(database)/documents/bookings/$(id);
