@@ -1,5 +1,5 @@
 # Implementation review: ADM-005 Earnings summary
-**Status**: In progress
+**Status**: Done
 **Branch**: story/ADM-005-earnings-summary  ·  **Issue**: #65  ·  **PR**: —
 
 ## Plan
@@ -104,20 +104,43 @@ standing approval D-007; record it and carry on"). Open points are decided by ma
 - The Earnings link on Today: ADM-001.
 - A wider owner shell for tablets and laptops: C-013.
 
-## Where I stopped (2026-12-27, 23:10, end of the work window)
+## Built
 
-Done, committed on this branch only (not pushed; no PR yet):
-- Plan approved under D-007; open points decided by market practice as C-077 in `knowledge/clarification-index.md`.
-- Earnings maths (`web-ui/src/owner/earnings/earnings.ts`) and the screen (`OwnerEarnings.tsx`), with the Firestore
-  store, the `/owner/earnings` route and a Settings row.
-- Unit and screen tests (14) seen failing first (7/7 against a stub, 7/7 before the screen existed), now 14/14 pass.
-  eslint, prettier and `tsc -b` clean.
-- Rules tests (`tests/rules/earnings-summary.test.ts`) and e2e (`e2e/earnings-summary.spec.ts`) written; not yet run.
+- `web-ui/src/owner/earnings/earnings.ts`: periods (today; Monday to today; the 1st to today) and the sums: only `done`
+  adds money, no-shows are counted, top 5 services by amount with their share; broken numbers add nothing.
+- `OwnerEarnings.tsx`: the screen (three period buttons with totals, the chosen period's total, visits and no-shows,
+  top services with bars; loading, empty, error with Try again; "a record, not a payment system").
+- `earningsStore.ts` / `firebaseEarningsStore.ts`: one owner-only `onSnapshot` on `bookings` where `date >=` the
+  earlier of Monday and the 1st (single-field range, no composite index).
+- `routes.tsx` (`/owner/earnings`), `pages.tsx` (export and a Settings row, C-077). No rule change was needed.
 
-Next, in order:
-1. Merge origin/dev (this branch is cut from 8b758ca).
-2. Seen-failing run on the emulators, in a slot with `PARLOUR_PORT_BASE=auto`: three rules mutations must each fail
-   their pinned test, and the e2e spec must fail against dev's routes/pages; then all must pass on the real code.
-   (Scratchpad script `seen-adm005.sh` did this; take the "without the screen" routes/pages from dev, not from HEAD.)
-3. Full local suite in a slot on auto ports, push, `/verify-story` (fill Built / Proved / Verified, screenshots),
-   `/raise-pr` with `Closes #65`, independent review, fix, 5/5 green and CLEAN, then message the parent. Do not merge.
+## Proved
+
+| ID | Test | Level | Seen failing |
+|---|---|---|---|
+| AC-1 | `earnings.test.ts` "AC-1: today's, this week's (from Monday) and this month's totals…", "AC-1: top services by revenue…" | unit | 7/7 vs a stub |
+| AC-1 | `earnings-screen.test.tsx` "AC-1: on opening she sees today's, this week's and this month's totals…" (+ axe), "AC-1: choosing a period…" | screen | 7/7 before the screen |
+| AC-1 | `tests/rules/earnings-summary.test.ts` "AC-1: only the owner can read every booking…" | rules | mutation `allow list: if signedIn()` → fails |
+| AC-1 | `e2e/earnings-summary.spec.ts` "AC-1: from Done bookings the owner sees…" (both phones, no console errors, screenshots) | e2e | 8/8 failed without the screen |
+| V-1 | unit "V-1: only Done bookings count…", screen "V-1: cancelled and no-show bookings never add…", rules "V-1: only the owner closes a booking as Done…", e2e "V-1: cancelled, expired and no-show bookings never count…" | all | rules mutation `allow update: if signedIn()` → fails |
+| V-2 | unit "V-2: totals use the price stored on each booking…", rules "V-2: the price stored on a booking cannot be changed…", e2e "V-2: totals use the price stored…" (menu now ₹1,000, booking ₹93,000 counts) | all | rules mutation `hasOnly([status, doneAt])` → `true` fails |
+
+## Verified
+
+| §9 item | Verdict | Evidence |
+|---|---|---|
+| AC-1 | ✅ | tests above; e2e passes on Android and iPhone in the full suite on 728457d |
+| V-1 | ✅ | tests above |
+| V-2 | ✅ | tests above |
+| Matches the prototype screen | ✅ | `#owner-earnings`: title, period pills, big total, top services with bars; Today added and copy per C-077; screenshots in `screenshots/` |
+| Loading, empty, error, success | ✅ | screen tests "shows loading first…", "a load error offers Try again…", "a period with no completed visits says so…" |
+| 360 px Android and iPhone | ✅ | e2e on both projects; 768 px and 1280 px: nothing scrolls sideways, every total shows |
+| No console errors or warnings; no layout shift | ✅ | e2e AC-1 fails on any console error or warning (only Windows-WebKit's own transport retry message is not counted); skeleton holds the place while loading |
+| Keyboard, accessible names, focus | ✅ | screen test "works by keyboard alone…"; buttons named "Today ₹900" etc.; axe with no violations; token focus ring |
+| Reduced motion; contrast AA light and dark | ✅ | no animation on this screen; token colours only (FND-003 V-2); dark screenshot |
+| Rules in the same PR | ✅ | no rule change needed; rules tests pin the existing owner-only list and Done rules |
+| Rules tests for all roles | ✅ | `h.expect(..., ONLY_OWNER)` covers signed out, guest, customer, another customer and owner |
+| Transactions | ✅ | read-only screen; no state change |
+| Server timestamps | ✅ | nothing is written; "today" is parlour time from `parlourDate` |
+| No personal data public | ✅ | only the owner can list bookings; the screen shows service names and amounts, no customer names |
+| Process items | ✅ | READY at pick; branch from dev 8b758ca with dev merged since; plan approved under D-007; tests seen failing (table above); full suite in the PR; scope = 12 files, all in the plan; no `.only`, `eslint-disable`, `@ts-ignore` or `any` added; generate leaves no diff |
