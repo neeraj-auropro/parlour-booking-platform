@@ -122,7 +122,9 @@ export function defaultHomeStore(): HomeStore {
   const s = firebaseSettings(import.meta.env)
   // `import.meta.env.DEV` is false in production builds, so the emulator address is removed (FND-006 AC-2).
   const host =
-    import.meta.env.DEV && s.emulators ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com'
+    import.meta.env.DEV && s.emulators
+      ? `http://${import.meta.env.VITE_FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080'}`
+      : 'https://firestore.googleapis.com'
   return restHomeStore(
     `${host}/v1/projects/${s.options.projectId}/databases/(default)/documents`,
     s.options.apiKey,

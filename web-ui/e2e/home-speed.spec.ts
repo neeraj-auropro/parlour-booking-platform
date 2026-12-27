@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
+import { ports } from '../scripts/ports.mjs'
 import { DOCS, seesTheHomePage } from './support'
 
 // ---- AC-1: "usable within 2 seconds on a mid-range phone over 4G" ----
@@ -13,7 +14,7 @@ import { DOCS, seesTheHomePage } from './support'
 // 150 ms round trips, 1.6 Mbit/s down, 750 kbit/s up. The build points at a made-up project; its one
 // Firestore REST read is answered from the emulator after 450 ms (a new HTTPS origin: DNS, TCP, TLS and
 // the request at 150 ms per round trip), since route-answered requests skip the network emulation.
-const SPEED_PORT = 5175
+const SPEED_PORT = ports().speed // 5175 unless PARLOUR_PORT_BASE moves it
 const SPEED_PROJECT = 'cx001-speed'
 let preview: ChildProcess | undefined
 let outDir = ''

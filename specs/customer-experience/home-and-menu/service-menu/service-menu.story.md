@@ -56,7 +56,7 @@ Then services are grouped by category with price, duration and description, and 
 
 Defects that pass casual review. Each needs its own test.
 
-- None beyond the standard checks in §9.
+- **V-1** C-079: the owner adds or edits an optional short description (at most 120 characters) on each service in her services screen; the rules accept it only from the owner and only as text of at most 120 characters (rules tests); a service without one shows no empty line.
 
 ## 5. Dependencies
 
@@ -71,7 +71,9 @@ Defects that pass casual review. Each needs its own test.
 
 **This story unblocks:**
 
-No later story depends directly on this one.
+| Key | Story | Tier |
+|---|---|:--:|
+| [LNG-001](../../../languages/language-framework/language-switch/language-switch.story.md) | Language framework and switch | S6 |
 
 Check readiness: `make check-deps TIER=S4` — must show `READY` for `CX-002`.
 
@@ -87,6 +89,7 @@ Check readiness: `make check-deps TIER=S4` — must show `READY` for `CX-002`.
 | ID | Test level | Test title must start with |
 |---|---|---|
 | AC-1 | Rules test (emulator) + Playwright E2E against emulators | `AC-1: …` |
+| V-1 | Rules test (emulator) + Playwright E2E against emulators | `V-1: …` |
 
 ## 8. Workflow
 
@@ -108,6 +111,9 @@ Copy into the PR description and tick only what has evidence.
 
 ### Acceptance criteria
 - [ ] **AC-1** proved by a named test
+
+### Verification traps
+- [ ] **V-1** C-079: the owner adds or edits an optional short description (at most 120 characters) on each service in her services screen; the rules accept it only from the owner and only as text of at most 120 characters (rules tests); a service without one shows no empty line.
 
 ### Standard checks — ui
 - [ ] Matches the prototype screen: layout, copy, spacing and tokens (screenshots attached to the PR)

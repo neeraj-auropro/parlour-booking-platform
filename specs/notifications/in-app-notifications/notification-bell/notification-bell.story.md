@@ -76,6 +76,7 @@ Defects that pass casual review. Each needs its own test.
 |---|---|:--:|
 | [NTF-002](../../../notifications/in-app-notifications/mark-read/mark-read.story.md) | Mark notifications read | S4 |
 | [NTF-004](../../../notifications/push-notifications/push-booking-events/push-booking-events.story.md) | Push booking events | S4 |
+| [LNG-004](../../../languages/translated-app/messages-in-language/messages-in-language.story.md) | Messages in the reader's language | S6 |
 
 Check readiness: `make check-deps TIER=S4` — must show `READY` for `NTF-001`.
 

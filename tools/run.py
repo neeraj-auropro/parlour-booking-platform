@@ -21,11 +21,20 @@ Frontend (web-ui/) — copied from auropro-hyd/predictive-maint-platform (D-006)
   python tools/run.py fe-typecheck      TypeScript type check (no emit)
   python tools/run.py fe-test           Vitest unit tests
   python tools/run.py fe-coverage       Vitest with coverage (threshold in web-ui/vite.config.ts)
+  python tools/run.py fe-rules          security-rules tests in the emulators (npm run test:rules)
+  python tools/run.py fe-e2e            Playwright on the seeded emulators (npm run test:e2e)
+  python tools/run.py ports             the ports this run would use (prints only)
   python tools/run.py pre-commit-install   install the git commit + push hooks
 
 Every fe- task skips cleanly until web-ui/package.json exists, and FAILS (not skips) if
 web-ui/ exists but its deps are not installed: the code is there, so a silent skip would let
 it through unchecked.
+
+Parallel worktrees (CONTRIBUTING §2b): add `--port-base auto` (or a number) to any task to set
+PARLOUR_PORT_BASE for it. `auto` gives this worktree its own stable, free block of ten ports, so
+its emulators and test servers never meet another worktree's. Without it, the usual fixed ports.
+
+  python tools/run.py fe-e2e --port-base auto
 """
 import os
 import shutil
@@ -60,7 +69,34 @@ FE_TASKS = {
     "fe-typecheck": NPX + ["tsc", "-b", "--noEmit"],
     "fe-test": NPX + ["vitest", "run"],
     "fe-coverage": NPX + ["vitest", "run", "--coverage"],
+    # `--` so extra arguments reach the command inside the emulators (firebase emulators:exec).
+    "fe-rules": ["npm", "run", "test:rules", "--"],
+    "fe-e2e": ["npm", "run", "test:e2e", "--"],
+    "ports": ["npm", "run", "--silent", "ports"],
 }
+PORT_SLOT = 10  # ports per base (web-ui/scripts/ports.mjs)
+
+
+def split_port_base(argv):
+    """(argv without `--port-base N|auto`, the value or None). Exits on a bad value."""
+    rest, value = [], None
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--port-base":
+            if i + 1 >= len(argv):
+                sys.exit("--port-base needs a value: auto, or a number from 1024")
+            value, i = argv[i + 1], i + 2
+            continue
+        if a.startswith("--port-base="):
+            value = a.split("=", 1)[1]
+        else:
+            rest.append(a)
+        i += 1
+    if value is not None and value != "auto":
+        if not value.isdigit() or not 1024 <= int(value) <= 65536 - PORT_SLOT:
+            sys.exit(f"--port-base must be auto or a number from 1024 to {65536 - PORT_SLOT}, got {value!r}")
+    return rest, value
 
 
 def run_cmd(cmd, cwd):
@@ -91,16 +127,24 @@ def pre_commit_install():
                            "--hook-type", "pre-commit", "--hook-type", "pre-push"], cwd=ROOT).returncode
 
 
-task = sys.argv[1] if len(sys.argv) > 1 else ""
-extra = sys.argv[2:]
-if task in FE_TASKS or task == "fe-install":
-    sys.exit(fe(task, extra))
-if task == "pre-commit-install":
-    sys.exit(pre_commit_install())
-if task not in TASKS:
-    sys.exit(__doc__)
-for step in TASKS[task]:
-    r = subprocess.run([sys.executable, *step, *extra], cwd=TOOLS,
-                       env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
-    if r.returncode:
-        sys.exit(r.returncode)
+def main():
+    argv, port_base = split_port_base(sys.argv[1:])
+    if port_base is not None:
+        os.environ["PARLOUR_PORT_BASE"] = port_base  # inherited by npm, the emulators and the tests
+    task = argv[0] if argv else ""
+    extra = argv[1:]
+    if task in FE_TASKS or task == "fe-install":
+        sys.exit(fe(task, extra))
+    if task == "pre-commit-install":
+        sys.exit(pre_commit_install())
+    if task not in TASKS:
+        sys.exit(__doc__)
+    for step in TASKS[task]:
+        r = subprocess.run([sys.executable, *step, *extra], cwd=TOOLS,
+                           env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
+        if r.returncode:
+            sys.exit(r.returncode)
+
+
+if __name__ == "__main__":
+    main()
