@@ -87,6 +87,10 @@ describe('offers rules', () => {
     await h.denied('owner', (db) => db.doc('offers/edge').update({ endsAt: inDays(-1) }))
     await h.denied('owner', (db) => db.doc('offers/edge').update({ percent: 15 }))
     await h.denied('owner', (db) => db.doc('offers/edge').update({ title: '' }))
+    // Ending an offer at the server's time changes only its end, never its title.
+    await h.denied('owner', (db) =>
+      db.doc('offers/edge').update({ title: 'Renamed', endsAt: serverTimestamp() }),
+    )
     // An ended offer stays ended: no edits but a fresh end time still to come.
     await h.denied('owner', (db) => db.doc('offers/ended').update({ title: 'Diwali glow again' }))
   })
