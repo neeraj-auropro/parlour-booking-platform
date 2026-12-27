@@ -472,7 +472,7 @@ service cloud.firestore {
       // CX-002 (C-079): an optional short description, text of 1–120 characters (absent when there is none).
       return d.keys().hasOnly(['name', 'categoryId', 'price', 'minutes', 'order', 'visible', 'description'])
         && d.keys().hasAll(['name', 'categoryId', 'price', 'minutes', 'order', 'visible'])
-        && (!('description' in d) || (d.description is string && d.description.size() >= 1 && d.description.size() <= 120))
+        && (!('description' in d) || (d.description is string && d.description.trim().size() >= 1 && d.description.size() <= 120))
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 60
         && d.categoryId is string && exists(/databases/$(database)/documents/categories/$(d.categoryId))
         && d.price is int && d.price >= 1 && d.price <= 100000

@@ -78,6 +78,17 @@ Approved under standing approval D-007, 2026-12-27 (design approved by the perso
 | `9680979` | Plan and tests first (unit, rules, e2e) |
 | `a35c632` | Rules: optional `description`, text of 1–120 characters, owner only; owner Services form field (add, edit, remove) and list line; menu row with description and Add to booking / Added ✓; seeded descriptions on 3 services |
 
+### Review fixes (independent reviewer agent, full story diff; no MUST)
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| 1 | SHOULD | The rules accepted a description of spaces only | `d.description.trim().size() >= 1`; `'   '` added to the refused values (rules test passes, 13/13 with the services, edit-service and hide-service tests) |
+| 2 | SHOULD | The toggle changed its name to "Added ✓" as well as its pressed state, so screen readers said both | "Added ✓" is `aria-hidden`; the name stays "… Add to booking" (sr-only) and the pressed state says it was added. Unit test asserts the name; it failed first |
+| 3 | NIT | `maxLength` 121 silently cut a long paste | 240, so the 120-character check names the problem |
+| 4 | NIT | The customer menu store imported from the owner's store module | `descriptionOf` moved to `src/shared/description.ts` |
+| 5 | NIT | The V-1 unit test rendered twice in one test | Split into its own test |
+| — | NIT (not done) | Packages still use the tick, services the pill | Out of scope (packages are SET-005/BKG-001); noted for a later polish |
+| — | NIT (not done) | No rules test that show/hide still works on a service with a description | The show/hide path never calls `validService`; covered by the hide-service rules tests passing |
+
 ## Proved
 Red first. Unit tests (implementation not written yet): `3 failed | 36 passed (39)`. All three new tests failed for the
 right reasons: no `service-description`, no "Description (optional)" field.
@@ -91,7 +102,8 @@ e2e    4 failed: AC-1 and V-1 on Android and iPhone ("toContainText" on the row;
 Green: unit `39 passed`; rules `19 passed` (service-menu plus the existing services, edit-service, hide-service and
 parlour-data tests); e2e `18 passed` (service-menu, menu, services and edit-service on both phones).
 
-## Where this stopped (27 Dec, 23:00, end of the work window)
+## Where this stopped (27 Dec, 23:05, end of the work window)
 - Done: plan, tests first, seen failing, implementation, green targeted runs, C-085, origin/dev merged.
+- Review done and fixed (above).
 - Next: `/verify-story` (§9 table, screenshots: add a CX-002 scenario to `e2e/evidence.spec.ts`), independent review
   agent, then the full suite in a slot and push, then the PR into dev. Nothing is pushed yet (no full suite run).

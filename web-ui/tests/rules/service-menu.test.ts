@@ -63,7 +63,7 @@ describe('service description rules', () => {
   })
 
   it('V-1: a description is text of at most 120 characters, never empty or another type', async () => {
-    for (const bad of ['x'.repeat(121), '', 120, true, ['a'], { text: 'a' }]) {
+    for (const bad of ['x'.repeat(121), '', '   ', 120, true, ['a'], { text: 'a' }]) {
       await h.denied('owner', (db) => db.doc('services/s2').set({ ...good, description: bad }))
       await h.denied('owner', (db) => db.doc('services/s1').update({ description: bad }))
     }

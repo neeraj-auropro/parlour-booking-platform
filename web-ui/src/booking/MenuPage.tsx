@@ -257,7 +257,15 @@ export default function MenuPage() {
                             on ? 'border-primary bg-primary text-primary-ink' : 'border-primary text-primary'
                           }`}
                         >
-                          {on ? 'Added ✓' : 'Add to booking'}
+                          {/* One name for the toggle (a11y): the pressed state says it was added. */}
+                          {on ? (
+                            <>
+                              <span aria-hidden="true">Added ✓</span>
+                              <span className="sr-only">Add to booking</span>
+                            </>
+                          ) : (
+                            'Add to booking'
+                          )}
                         </span>
                       </span>
                     </button>

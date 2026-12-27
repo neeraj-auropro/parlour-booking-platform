@@ -9,14 +9,10 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
+import { descriptionOf } from '../../shared/description'
 import type { Category } from '../categories/categoryStore'
 import { SLOT_STEPS } from '../rules/rulesStore'
 import type { Menu, Service, ServiceStore } from './serviceStore'
-
-/** A service's description when it is text with something in it (CX-002); otherwise none. */
-export function descriptionOf(value: unknown): { description?: string } {
-  return typeof value === 'string' && value.trim() ? { description: value } : {}
-}
 
 export function firebaseServiceStore(): ServiceStore {
   const { db } = getFirebase()

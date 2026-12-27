@@ -279,7 +279,7 @@ export function OwnerServices() {
           />
           <TextField
             label="Description (optional)"
-            maxLength={DESCRIPTION_MAX + 1}
+            maxLength={DESCRIPTION_MAX * 2}
             hint={`Up to ${String(DESCRIPTION_MAX)} characters, shown on the menu.`}
             value={form.description}
             error={errors.description}

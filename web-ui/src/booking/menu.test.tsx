@@ -400,8 +400,10 @@ describe('CX-002 service menu', () => {
       }
     await userEvent.click(fruit)
     expect(service(/^Fruit facial/)).toHaveAttribute('aria-pressed', 'true')
-    expect(service(/^Fruit facial/)).toHaveTextContent('Added ✓')
-    expect(service(/^Fruit facial/)).not.toHaveTextContent('Add to booking')
+    expect(within(service(/^Fruit facial/)).getByText('Added ✓')).toHaveAttribute('aria-hidden', 'true')
+    // A toggle keeps one name: the pressed state says it was added, so the name is not changed to "Added".
+    expect(service(/^Fruit facial/)).toHaveAccessibleName(/Add to booking$/)
+    expect(service(/^Fruit facial/)).not.toHaveAccessibleName(/Added/)
     expect(within(bar()).getByText('1 selected')).toBeInTheDocument()
     expect(await axeViolations(document.body)).toEqual([])
   })
@@ -411,14 +413,16 @@ describe('CX-002 service menu', () => {
     const fruit = await screen.findByRole('button', { name: /^Fruit facial/ })
     expect(within(fruit).getByTestId('service-description')).toHaveTextContent('Cleanses and brightens')
     expect(within(service(/^Eyebrow threading/)).queryByTestId('service-description')).toBeNull()
-    // A blank description (spaces only) is no description either.
+  })
+
+  it('V-1: a description of spaces only is no description either', async () => {
     setup(
       memoryStore({
         ...DATA,
         services: DATA.services.map((s) => (s.id === 'thread' ? { ...s, description: '   ' } : s)),
       }),
     )
-    const threads = await screen.findAllByRole('button', { name: /^Eyebrow threading/ })
-    expect(within(threads[threads.length - 1]).queryByTestId('service-description')).toBeNull()
+    const thread = await screen.findByRole('button', { name: /^Eyebrow threading/ })
+    expect(within(thread).queryByTestId('service-description')).toBeNull()
   })
 })

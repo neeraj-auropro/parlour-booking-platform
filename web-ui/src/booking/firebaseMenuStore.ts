@@ -1,7 +1,7 @@
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
 import type { Category } from '../owner/categories/categoryStore'
-import { descriptionOf } from '../owner/services/firebaseServiceStore'
+import { descriptionOf } from '../shared/description'
 import type { Service } from '../owner/services/serviceStore'
 import type { MenuStore } from './menuStore'
 import type { Package } from './packages'
