@@ -1,35 +1,16 @@
 // CX-001: the home page's data, without the Firebase SDK. settings/parlour is public (ACC-006), so one plain
 // Firestore REST read is enough — phones on 4G don't download Firebase just to see the home page (AC-1).
-import type { Block } from '../booking/blocks'
 import { readSettings } from '../booking/readSettings'
 import { parlourDate } from '../booking/slots'
 import { whatsappNumber } from '../booking/whatsapp'
 import { firebaseSettings } from '../firebase/config'
+import { blocksQuery, readBlock } from '../shared/blocksRest'
+import { fromRest } from '../shared/restValues'
 import type { HomeStore, ParlourHome } from './homeStore'
 import { offersQuery, type Offer } from './offers'
 
-type RestValue = Record<string, unknown>
-
-/** A Firestore REST value (`{ stringValue: 'x' }`, `{ mapValue: { fields } }`, …) as a plain value. */
-function plain(v: unknown): unknown {
-  if (!v || typeof v !== 'object') return null
-  const r = v as RestValue
-  if ('stringValue' in r) return r.stringValue
-  if ('integerValue' in r) return Number(r.integerValue)
-  if ('doubleValue' in r) return Number(r.doubleValue)
-  if ('booleanValue' in r) return r.booleanValue
-  if ('mapValue' in r) return fromRest(((r.mapValue as RestValue | null)?.fields ?? {}) as RestValue)
-  if ('arrayValue' in r) {
-    const values = (r.arrayValue as RestValue | null)?.values
-    return Array.isArray(values) ? values.map(plain) : []
-  }
-  return null
-}
-
-/** A REST document's `fields` as plain values. */
-export function fromRest(fields: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, plain(v)]))
-}
+/** REST values as plain values; shared with the Worker's morning summary (NTF-006). */
+export { fromRest } from '../shared/restValues'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
@@ -65,24 +46,13 @@ export function whatsappHref(phone: string): string | null {
 /** Google Maps search for the parlour (C-049); shared with the Worker's reminders (NTF-005). */
 export { mapsHref } from '../shared/maps'
 
-/** A blocks/{id} document from the REST list (SET-008 shape); anything unreadable becomes an empty string. */
-function readBlock(doc: { name?: unknown; fields?: Record<string, unknown> }): Block {
-  const f = fromRest(doc.fields ?? {})
-  const opt = (v: unknown) => (typeof v === 'string' ? v : null)
-  return {
-    id: typeof doc.name === 'string' ? (doc.name.split('/').pop() ?? '') : '',
-    from: text(f.from),
-    to: text(f.to),
-    start: opt(f.start),
-    end: opt(f.end),
-    reason: text(f.reason),
-  }
-}
+/** The blocks query and block reader, shared with the Worker's morning summary (NTF-006). */
+export { blocksQuery } from '../shared/blocksRest'
 
 /** An offers/{id} document from the REST list (CX-004); one without a title or a valid end is skipped. */
 function readOffer(doc: { name?: unknown; fields?: Record<string, unknown> }): Offer[] {
   const f = doc.fields ?? {}
-  const title = text(plain(f.title))
+  const title = text(fromRest({ title: f.title }).title)
   const end = (f.endsAt as { timestampValue?: unknown } | undefined)?.timestampValue
   const endsAt = typeof end === 'string' ? new Date(end) : null
   const id = typeof doc.name === 'string' ? (doc.name.split('/').pop() ?? '') : ''
@@ -112,25 +82,6 @@ export interface EarlyRead {
   settings: Promise<Response>
   blocks: Promise<Response>
   offers?: Promise<Response>
-}
-
-/**
- * The blocks that end today or later (CX-003): past blocks are never deleted, so listing them all would cost one
- * Firestore read each on every home visit. index.html sends the same query (keep the two in step).
- */
-export function blocksQuery(today: string) {
-  return {
-    structuredQuery: {
-      from: [{ collectionId: 'blocks' }],
-      where: {
-        fieldFilter: {
-          field: { fieldPath: 'to' },
-          op: 'GREATER_THAN_OR_EQUAL',
-          value: { stringValue: today },
-        },
-      },
-    },
-  }
 }
 
 /**
