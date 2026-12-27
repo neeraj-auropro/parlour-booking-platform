@@ -71,3 +71,27 @@ Descriptions on packages (SET-005 has none); translations of descriptions (LNG s
 
 ### Approval
 Approved under standing approval D-007, 2026-12-27 (design approved by the person in C-079).
+
+## Built
+| Commit | What |
+|---|---|
+| `9680979` | Plan and tests first (unit, rules, e2e) |
+| `a35c632` | Rules: optional `description`, text of 1–120 characters, owner only; owner Services form field (add, edit, remove) and list line; menu row with description and Add to booking / Added ✓; seeded descriptions on 3 services |
+
+## Proved
+Red first. Unit tests (implementation not written yet): `3 failed | 36 passed (39)`. All three new tests failed for the
+right reasons: no `service-description`, no "Description (optional)" field.
+Rules and e2e, with the implementation set aside (parallel slot, `PARLOUR_PORT_BASE=auto`):
+```
+rules  × V-1: only the owner adds, edits or removes a description      (1 failed | 2 passed)
+       The AC-1 read test and the refusals in "V-1: a description is text of at most 120 characters…" already held
+       under the old rules (public read; every description refused); they guard against regressions
+e2e    4 failed: AC-1 and V-1 on Android and iPhone ("toContainText" on the row; no Description field)
+```
+Green: unit `39 passed`; rules `19 passed` (service-menu plus the existing services, edit-service, hide-service and
+parlour-data tests); e2e `18 passed` (service-menu, menu, services and edit-service on both phones).
+
+## Where this stopped (27 Dec, 23:00, end of the work window)
+- Done: plan, tests first, seen failing, implementation, green targeted runs, C-085, origin/dev merged.
+- Next: `/verify-story` (§9 table, screenshots: add a CX-002 scenario to `e2e/evidence.spec.ts`), independent review
+  agent, then the full suite in a slot and push, then the PR into dev. Nothing is pushed yet (no full suite run).
