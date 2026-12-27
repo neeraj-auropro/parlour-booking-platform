@@ -1,6 +1,8 @@
 // CX-001: the home page's data, without the Firebase SDK. settings/parlour is public (ACC-006), so one plain
 // Firestore REST read is enough — phones on 4G don't download Firebase just to see the home page (AC-1).
+import type { Block } from '../booking/blocks'
 import { readSettings } from '../booking/readSettings'
+import { parlourDate } from '../booking/slots'
 import { whatsappNumber } from '../booking/whatsapp'
 import { firebaseSettings } from '../firebase/config'
 import type { HomeStore, ParlourHome } from './homeStore'
@@ -40,6 +42,7 @@ export function readHome(fields: Record<string, unknown>): ParlourHome {
     phone: text(fields.whatsapp),
     hours,
     breaks,
+    blocks: [],
   }
 }
 
@@ -62,27 +65,91 @@ export function mapsHref(name: string, area: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${area}`)}`
 }
 
+/** A blocks/{id} document from the REST list (SET-008 shape); anything unreadable becomes an empty string. */
+function readBlock(doc: { name?: unknown; fields?: Record<string, unknown> }): Block {
+  const f = fromRest(doc.fields ?? {})
+  const opt = (v: unknown) => (typeof v === 'string' ? v : null)
+  return {
+    id: typeof doc.name === 'string' ? (doc.name.split('/').pop() ?? '') : '',
+    from: text(f.from),
+    to: text(f.to),
+    start: opt(f.start),
+    end: opt(f.end),
+    reason: text(f.reason),
+  }
+}
+
+/** Reads index.html started while the app downloaded (AC-1): settings/parlour and today's blocks query. */
+export interface EarlyRead {
+  settings: Promise<Response>
+  blocks: Promise<Response>
+}
+
 /**
- * Reads `${base}/settings/parlour`. 404 = not set up yet (null); anything else not OK rejects. `early` hands over
- * a read already started (index.html starts one while the app downloads, AC-1); it is used once, later loads
- * (Try again) fetch afresh.
+ * The blocks that end today or later (CX-003): past blocks are never deleted, so listing them all would cost one
+ * Firestore read each on every home visit. index.html sends the same query (keep the two in step).
+ */
+export function blocksQuery(today: string) {
+  return {
+    structuredQuery: {
+      from: [{ collectionId: 'blocks' }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: 'to' },
+          op: 'GREATER_THAN_OR_EQUAL',
+          value: { stringValue: today },
+        },
+      },
+    },
+  }
+}
+
+/**
+ * Reads `${base}/settings/parlour` and the blocks still to come (CX-003). A missing settings document means "not set
+ * up yet" (null); a failed settings read rejects. A failed blocks read only leaves `blocks` null, so the details
+ * still show and just the open-now badge is hidden. `early` hands over reads already started (index.html, AC-1);
+ * they are used once, later loads (Try again) fetch afresh. `today` is the parlour's date.
  */
 export function restHomeStore(
   base: string,
   apiKey: string,
   get: typeof fetch = fetch,
-  early?: () => Promise<Response> | undefined,
+  early?: () => EarlyRead | undefined,
+  today: () => string = () => parlourDate(new Date()),
 ): HomeStore {
   let first = early
+  const key = encodeURIComponent(apiKey)
   return {
     async load() {
       const started = first?.()
       first = undefined
-      const res = await (started ?? get(`${base}/settings/parlour?key=${encodeURIComponent(apiKey)}`))
+      const blocksRead = (
+        started?.blocks ??
+        get(`${base}:runQuery?key=${key}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(blocksQuery(today())),
+        })
+      ).then(
+        async (r) => {
+          if (!r.ok) return null
+          const rows = (await r.json()) as {
+            document?: { name?: unknown; fields?: Record<string, unknown> }
+          }[]
+          return Array.isArray(rows)
+            ? rows.flatMap((row) => (row.document ? [readBlock(row.document)] : []))
+            : null
+        },
+        () => null,
+      )
+      const [res, blocks] = await Promise.all([
+        started?.settings ?? get(`${base}/settings/parlour?key=${key}`),
+        blocksRead,
+      ])
       if (res.status === 404) return null
       if (!res.ok) throw new Error(`settings/parlour: HTTP ${String(res.status)}`)
       const body = (await res.json()) as { fields?: Record<string, unknown> }
-      return readHome(fromRest(body.fields ?? {}))
+      return { ...readHome(fromRest(body.fields ?? {})), blocks }
     },
   }
 }
@@ -91,11 +158,11 @@ export function restHomeStore(
 const EARLY_READ_MS = 10_000
 
 /**
- * The read index.html started for the home page (production only), if any — taken at most once, and only while
+ * The reads index.html started for the home page (production only), if any — taken at most once, and only while
  * the page is fresh (`msSinceLoad` = `performance.now()`), so a visit to home minutes later reads afresh.
  */
-export function takeEarlyRead(msSinceLoad = performance.now()): Promise<Response> | undefined {
-  const w = window as { parlourHome?: Promise<Response> }
+export function takeEarlyRead(msSinceLoad = performance.now()): EarlyRead | undefined {
+  const w = window as { parlourHome?: EarlyRead }
   const p = w.parlourHome
   delete w.parlourHome
   return msSinceLoad <= EARLY_READ_MS ? p : undefined
