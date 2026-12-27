@@ -84,7 +84,8 @@ Approved under standing approval D-007, 2026-12-21.
 ### Found by the first e2e run
 | Finding | Fix |
 |---|---|
-| On Android Chrome a finger drag stopped after its first sideways move: a touch press is implicitly captured by the photo under the finger, and when the card took the pointer that photo's `lostpointercapture` bubbled up to the card and ended the press (a mouse has no implicit capture, so only touch broke) | A lost capture ends the press only when the card itself lost it. Unit test "AC-1: a finger drag keeps going when the photo under the finger hands its capture to the card" (failed first: value 35, not 50 then 70); e2e CDP touch drag. The e2e position checks now wait for each move to land (browsers deliver pointer moves on the next frame) |
+| On Android Chrome a finger drag stopped after its first sideways move: a touch press is implicitly captured by the photo under the finger, and when the card took the pointer that photo's `lostpointercapture` bubbled up to the card and ended the press (a mouse has no implicit capture, so only touch broke) | A lost capture ends the press only when the card itself lost it. Unit test "AC-1: a finger drag keeps going when the photo under the finger hands its capture to the card" (failed first: value 35, not 50 then 70); e2e CDP touch drag. The e2e position checks now give each move up to 1 s to land (browsers deliver pointer moves on the next frame) |
+| Second independent review (changes since `0b626cb`): no MUST/SHOULD; NIT — the polls allowed 5 s per step | Capped at 1 s, so a sluggish handle still fails |
 
 ## Proved
 Red first (stub `BeforeAfter` returning null, no pairs in the manifest):

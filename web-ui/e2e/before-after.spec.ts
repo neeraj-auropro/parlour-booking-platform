@@ -38,9 +38,13 @@ test('AC-1: dragging the handle moves the comparison with the finger, and it wor
   for (const f of [0.3, 0.42, 0.55, 0.68, 0.8, 0.6, 0.12]) {
     const x = box.x + box.width * f
     await page.mouse.move(x, y, { steps: 3 })
-    // Browsers deliver pointer moves on the next frame, so wait for this move to land before measuring.
+    // Browsers deliver pointer moves on the next frame, so give this move up to 1 s to land before measuring (a
+    // handle that lags longer fails).
     await expect
-      .poll(async () => Math.abs((await positions(page)).handle - x), `handle at ${String(f)}`)
+      .poll(async () => Math.abs((await positions(page)).handle - x), {
+        message: `handle at ${String(f)}`,
+        timeout: 1000,
+      })
       .toBeLessThanOrEqual(2)
     const at = await positions(page)
     expect(Math.abs(at.clipEdge - x), `clip at ${String(f)}`).toBeLessThanOrEqual(2)
@@ -61,10 +65,10 @@ test('AC-1: dragging the handle moves the comparison with the finger, and it wor
     for (const f of [0.35, 0.5, 0.7, 0.9]) {
       await touch('touchMove', f)
       await expect
-        .poll(
-          async () => Math.abs((await positions(page)).handle - (box.x + box.width * f)),
-          `touch at ${String(f)}`,
-        )
+        .poll(async () => Math.abs((await positions(page)).handle - (box.x + box.width * f)), {
+          message: `touch at ${String(f)}`,
+          timeout: 1000,
+        })
         .toBeLessThanOrEqual(2)
     }
     await touch('touchEnd', 0)
