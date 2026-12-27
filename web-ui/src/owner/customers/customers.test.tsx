@@ -119,13 +119,18 @@ describe('customer list screen', () => {
   })
 
   it('AC-1: loading, then an error with Try again, then the list', async () => {
-    let fail = true
-    const store = storeWith(() => (fail ? Promise.reject(new Error('offline')) : Promise.resolve(DATA)))
+    let rejectFirst: (e: Error) => void = () => undefined
+    const first = new Promise<CustomerData>((_, reject) => {
+      rejectFirst = reject
+    })
+    let calls = 0
+    const store = storeWith(() => (++calls === 1 ? first : Promise.resolve(DATA)))
     renderList(store)
+    // The first load is held open, so the skeleton is seen before the error replaces it.
     expect(await screen.findByRole('status', { name: 'Loading customers' })).toBeVisible()
+    rejectFirst(new Error('offline'))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("Couldn't load your customers. Try again in a moment.")
-    fail = false
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Priya Sharma')).toBeVisible()
     expect(store.load).toHaveBeenCalledTimes(2)

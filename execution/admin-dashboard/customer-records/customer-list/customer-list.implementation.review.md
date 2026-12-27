@@ -125,6 +125,14 @@ Then #145 (plan only: specs, mocks, catalogue, clarification index; no app code)
 taken from dev and rebuilt with `generate`. After that, generate had no diff, lint-plan passed, and check (549) and
 scaffold (9) passed.
 
+### CI fix: racy loading test (2026-12-28)
+CI's unit step failed in "AC-1: loading, then an error with Try again, then the list": `Loading customers` was "not in
+the document". The fake store rejected at once, so on a fast runner the error had already replaced the skeleton when
+`toBeVisible()` ran (`findByRole` had found it a moment earlier). The test now holds the first load open on a promise
+and rejects it only after the skeleton has been seen, so the order is fixed and nothing depends on timing. It still
+proves loading, then the error with Try again, then the list after a second load. Customer tests passed 5/5 in a row; check
+60 files / 549 tests, scaffold 9, generate no diff. Only this test file changed, so rules, e2e and evidence were not re-run.
+
 ## Verification
 - AC-1: `customers.test.tsx` (unit + screen, 9 tests), `tests/rules/customer-list.test.ts`, `e2e/customer-list.spec.ts`.
 - Screenshots in `screenshots/`: 360 px Android and iPhone, light and dark (list, search by name, search by number,
