@@ -1,5 +1,5 @@
 # Implementation review: CX-008 Reviews carousel
-**Status**: In progress
+**Status**: Done
 **Branch**: story/CX-008-reviews-carousel  ·  **Issue**: #55  ·  **PR**: —
 
 ## Plan
@@ -98,6 +98,32 @@ they guard the new code.
   removed; 30-character cut removed; early read ignored; section not rendered; `tabIndex` removed; hiding publishes
   the name; owner not passing the name;
 - rules: limit raised to 300.
+
+## Verified
+| §9 item | Verdict | Evidence |
+|---|---|---|
+| AC-1 proved by a named test | ✅ | Tests above (unit, rules, e2e on both phones) |
+| V-1 unapproved never visible | ✅ | Rules (list needs the filter, get refused, for signed out, guest, other customer); reader skips non-approved docs; e2e waiting review absent |
+| Matches the prototype screen | ✅ (note) | `#home` "What customers say" + Gallery link, card with stars, comment, "— first name". Cards sit in a sideways row instead of stacked (the story is a carousel). `screenshots/AC-1-home-reviews-*.png` |
+| Loading, empty, error, success | ✅ | Loading: the home skeleton (reviews come with the rest). Empty and error: no section, "See our work in the Gallery". Success: the carousel (unit tests) |
+| 360 px Android and iPhone | ✅ | e2e on both projects; page `scrollWidth` ≤ viewport |
+| No console errors; no layout shift | ✅ (note) | The section renders only once the home data is in, below the fold; nothing above it moves |
+| Keyboard, names, focus | ✅ | The row is a named list with `tabIndex=0` and a focus outline (arrow keys scroll it); the Gallery link is named; stars `role=img` with a label; axe clean |
+| Reduced motion; AA contrast light and dark | ✅ | No motion: no autoplay, no smooth scroll. Tokens only; stars in `primary`, as in CX-007/CX-012 (checked there in both themes) |
+| Rules in the same PR | ✅ | reviews update may set `firstName` (string ≤ 30) |
+| Rules tests for every identity | ✅ | signed out, guest, other guest, customer, other customer, owner |
+| Transactions | ✅ (n/a) | Single owner write of fixed fields, no read-then-write |
+| Server timestamps | ✅ | `decidedAt == request.time` unchanged; ordering uses it |
+| No personal data in public documents | ✅ (note, C-085) | Only the first name the owner publishes on approval, which the customer is told about when she writes the review; no phone, no full name, no account name copied |
+| READY when started | ✅ | `check-deps --story CX-008`: 🟢 S4 READY |
+| Branch, from latest dev | ✅ | `story/CX-008-reviews-carousel` from origin/dev `2ce893d` |
+| Plan approved before coding | ✅ | D-007 |
+| Every AC/V test failed first | ✅ (note) | Above. The unit and rules V-1 tests already held (CX-007), and the mutation check shows they guard the new code |
+| check, build, rules pass | ✅ | Full suite in the PR |
+| No scope beyond the story | ✅ (note) | Carousel, Gallery link (C-056), owner-side first name and the CX-012 copy line (C-085) |
+| Review complete, Status Done | ✅ | This file |
+| PR template, Closes, CI green | ⏳ | In the PR |
+| `/review-pr` before merging | ✅ | Independent review above |
 
 ## Deviations
 - The early read in `index.html` also fetches the reviews, so the 2-second home budget is unchanged (one parallel
