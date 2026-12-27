@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { shortDate } from '../../booking/blocks'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
 import { firebaseReviewAdminStore } from './firebaseReviewAdminStore'
@@ -28,7 +28,9 @@ export function OwnerReviews() {
   const [reviews, setReviews] = useState<OwnerReview[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [busy, setBusy] = useState('')
+  // Saves run per review: one waiting for the network never blocks deciding another.
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  const statusRef = useRef<HTMLParagraphElement>(null)
   const [message, setMessage] = useState('')
   const [saveFailed, setSaveFailed] = useState(false)
 
@@ -45,17 +47,23 @@ export function OwnerReviews() {
   }, [store, attempt])
 
   async function decide(id: string, shown: boolean) {
-    if (!store || busy) return
-    setBusy(id)
+    if (!store || busy.has(id)) return
+    setBusy((b) => new Set(b).add(id))
     setMessage('')
     setSaveFailed(false)
     try {
       await store.setShown(id, shown)
       setMessage(shown ? 'Shown on your page.' : 'Hidden.')
+      // The card moves to another group (its button is gone), so focus goes to the message.
+      statusRef.current?.focus()
     } catch {
       setSaveFailed(true)
     } finally {
-      setBusy('')
+      setBusy((b) => {
+        const next = new Set(b)
+        next.delete(id)
+        return next
+      })
     }
   }
 
@@ -93,7 +101,7 @@ export function OwnerReviews() {
               <ReviewCard
                 key={r.id}
                 review={r}
-                busy={busy === r.id}
+                busy={busy.has(r.id)}
                 onShow={() => void decide(r.id, true)}
                 onHide={() => void decide(r.id, false)}
               />
@@ -107,7 +115,12 @@ export function OwnerReviews() {
     <div data-area="owner-area" className="flex flex-col gap-4">
       <h1 className="font-heading text-display">Reviews</h1>
       <p className="text-muted">Choose which reviews customers see on your page. Hidden ones stay here.</p>
-      <p role="status" className={message ? 'rounded-control bg-success-soft p-3 text-success' : 'sr-only'}>
+      <p
+        ref={statusRef}
+        tabIndex={-1}
+        role="status"
+        className={message ? 'rounded-control bg-success-soft p-3 text-success' : 'sr-only'}
+      >
         {message}
       </p>
       {saveFailed && (

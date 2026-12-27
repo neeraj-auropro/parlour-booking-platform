@@ -122,7 +122,31 @@ describe('approve reviews', () => {
     expect(store.watch).not.toHaveBeenCalled()
   })
 
-  it('V-1: a failed save says so and the review stays where it was', async () => {
+  it('after a decision, focus moves to the message so a screen reader hears it', async () => {
+    const store = memoryStore([WAITING])
+    setup(store)
+    await userEvent.click(await screen.findByRole('button', { name: 'Show on site' }))
+    const status = await screen.findByText('Shown on your page.')
+    expect(status).toHaveFocus()
+  })
+
+  it('while one save waits for the network, another review can still be decided', async () => {
+    const other = { ...WAITING, id: 'w2', comment: 'Neat threading.' }
+    const store = memoryStore([WAITING, other])
+    store.setShown.mockImplementationOnce(() => new Promise<void>(() => undefined)) // offline: never confirms
+    setup(store)
+    const first = (await screen.findByText('Lovely facial, very gentle.')).closest('li')
+    const second = screen.getByText('Neat threading.').closest('li')
+    if (!first || !second) throw new Error('cards missing')
+    await userEvent.click(within(first).getByRole('button', { name: 'Show on site' }))
+    expect(within(first).getByRole('button', { name: 'Show on site' })).toBeDisabled()
+    const keep = within(second).getByRole('button', { name: 'Keep hidden' })
+    expect(keep).toBeEnabled()
+    await userEvent.click(keep)
+    expect(store.setShown).toHaveBeenLastCalledWith('w2', false)
+  })
+
+  it('a failed save says so and the review stays where it was', async () => {
     const store = memoryStore([WAITING])
     store.setShown.mockRejectedValueOnce(new Error('offline'))
     setup(store)

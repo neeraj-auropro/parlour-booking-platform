@@ -25,7 +25,10 @@ export function firebaseReviewAdminStore(): ReviewAdminStore {
     if (!name) {
       name = getDoc(doc(db, 'customers', uid)).then(
         (c) => str(c.get('name')) || 'Customer',
-        () => 'Customer',
+        () => {
+          names.delete(uid) // a failed read (no signal) is tried again with the next snapshot
+          return 'Customer'
+        },
       )
       names.set(uid, name)
     }
@@ -53,10 +56,16 @@ export function firebaseReviewAdminStore(): ReviewAdminStore {
                 customerName: await nameOf(str(d.get('customerId'))),
               }
             }),
-          ).then((list) => {
-            // An older snapshot still fetching names never overwrites a newer one.
-            if (run === latest) cb(list)
-          })
+          ).then(
+            (list) => {
+              // An older snapshot still fetching names never overwrites a newer one.
+              if (run === latest) cb(list)
+            },
+            () => {
+              // A review it cannot read shows the error state, never an endless skeleton.
+              if (run === latest) onError()
+            },
+          )
         },
         onError,
       )

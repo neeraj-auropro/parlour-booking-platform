@@ -141,7 +141,7 @@ Approved under standing approval D-007 (the person, 2026-12-04, recorded in memo
 | No scope beyond the story | ✅ | Screen, store, rules, route, Settings row, tests, C-070 |
 | Review complete, Status Done | ✅ | This file |
 | PR template, Closes, CI green | ⏳ | In the PR |
-| `/review-pr` before merging | ⏳ | Before merge |
+| `/review-pr` before merging | ✅ | Independent review below |
 
 ## Deviations
 - C-070 (market practice): screen reached from Settings until ADM-001; groups for decided reviews; name from the
@@ -152,3 +152,21 @@ Approved under standing approval D-007 (the person, 2026-12-04, recorded in memo
 
 ## Stubbed
 None.
+
+## Review fixes (independent review: nothing must-fix, 4 should-fix, 5 nits)
+- **Should-fix: offline save blocked every other card.** Saves now run per review (a set of busy ids): one
+  waiting for the network disables only its own card. Test: `while one save waits for the network, another
+  review can still be decided` (failed first).
+- **Should-fix: focus lost when the card moves group.** After a save, focus goes to the status message
+  (`tabIndex={-1}`). Test: `after a decision, focus moves to the message so a screen reader hears it` (failed first).
+- **Should-fix: the Firebase store had no unit test.** `firebaseReviewAdminStore.test.ts` (Firestore mocked): grouping
+  and a pending `decidedAt` counted as decided, India date, rating clamp; an older slow snapshot never overwrites a
+  newer one; name fallback; error path; `setShown` writes only the two fields.
+- **Should-fix: a review that can't be read left the skeleton for ever.** The mapping's rejection now calls
+  `onError` (error state with Try again). Test: `a review it cannot read reports an error…` (failed first).
+- Nit fixed: a failed name read is no longer cached ("Customer" until the next snapshot asks again; failed first).
+- Nit fixed: the failed-save test no longer carries the `V-1` prefix (V-1 is who may change approval).
+- Nit noted for CX-008: approved reviews make `customerId` and `bookingId` readable; nothing public is keyed by uid,
+  so keep it that way (no publicly readable data keyed by uid).
+- Nits left: the comment is free text (her approval is the filter, as the story intends); a missing `createdAt`
+  shows today (rules always set it).
