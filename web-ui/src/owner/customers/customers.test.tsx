@@ -6,8 +6,7 @@ import { routes } from '../../app/routes'
 import { AuthBackendContext } from '../../auth/backend'
 import { axeViolations } from '../../test/axe'
 import { signedInOwner } from '../../test/fakeAuth'
-import { RequestStoreContext, type RequestStore } from '../requests/requestStore'
-import { TodayStoreContext, type TodayStore } from '../today/todayStore'
+import { QuietOwnerToday } from '../../test/ownerToday'
 import { CustomerStoreContext, type CustomerData, type CustomerStore } from './customerStore'
 import { customerRows, matches, visitLine } from './customers'
 
@@ -70,40 +69,15 @@ function storeWith(load: CustomerStore['load']): CustomerStore {
   return { now: () => new Date('2026-12-27T06:30:00Z'), load: vi.fn(load) }
 }
 
-// Today (ADM-001) is reached by Back to Today: an empty day with no requests.
-const NOW = new Date('2026-12-27T06:30:00Z')
-const emptyToday: TodayStore = {
-  now: () => NOW,
-  watch: (_date, cb) => {
-    cb([])
-    return () => undefined
-  },
-}
-const noRequests: RequestStore = {
-  now: () => NOW,
-  watch: (cb) => {
-    cb({ requests: [], menu: { categories: [], services: [], packages: [] } })
-    return () => undefined
-  },
-  confirm: vi.fn(() => Promise.resolve(null)),
-  decline: vi.fn(() => Promise.resolve(null)),
-  approveReschedule: vi.fn(() => Promise.resolve()),
-  declineReschedule: vi.fn(() => Promise.resolve()),
-  suggestTimes: vi.fn(() => Promise.resolve({ days: [], times: [] })),
-  suggest: vi.fn(() => Promise.resolve(null)),
-}
-
 function renderList(store: CustomerStore, initial = '/owner/customers') {
   const router = createMemoryRouter(routes, { initialEntries: [initial] })
   return render(
     <AuthBackendContext.Provider value={signedInOwner()}>
-      <RequestStoreContext.Provider value={noRequests}>
-        <TodayStoreContext.Provider value={emptyToday}>
-          <CustomerStoreContext.Provider value={store}>
-            <RouterProvider router={router} />
-          </CustomerStoreContext.Provider>
-        </TodayStoreContext.Provider>
-      </RequestStoreContext.Provider>
+      <QuietOwnerToday>
+        <CustomerStoreContext.Provider value={store}>
+          <RouterProvider router={router} />
+        </CustomerStoreContext.Provider>
+      </QuietOwnerToday>
     </AuthBackendContext.Provider>,
   )
 }
