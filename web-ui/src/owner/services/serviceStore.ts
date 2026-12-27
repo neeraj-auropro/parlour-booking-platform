@@ -9,6 +9,8 @@ export interface Service {
   price: number
   order: number
   visible: boolean
+  /** CX-002 (C-079): optional short text on the menu, at most 120 characters; absent when there is none. */
+  description?: string
 }
 
 export type NewService = Omit<Service, 'id'>

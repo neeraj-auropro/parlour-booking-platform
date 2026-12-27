@@ -4,7 +4,7 @@ import { Button, EmptyState, ErrorState, Select, Skeleton, Switch, TextField } f
 import { firebaseServiceStore } from './firebaseServiceStore'
 import { ServiceStoreContext, type Menu, type Service } from './serviceStore'
 
-import { checkService, EMPTY, rupees, type Field } from './checkService'
+import { checkService, DESCRIPTION_MAX, EMPTY, rupees, type Field } from './checkService'
 
 /**
  * Owner → Settings → Services (SET-002; prototype `#owner-services`). Services grouped by category in
@@ -86,6 +86,7 @@ export function OwnerServices() {
     const inCategory = services.filter((s) => s.categoryId === form.categoryId)
     const nextOrder = inCategory.reduce((max, s) => Math.max(max, s.order), 0) + 1
     const name = form.name.trim()
+    const description = form.description.trim()
     const details = {
       name,
       categoryId: form.categoryId,
@@ -103,12 +104,17 @@ export function OwnerServices() {
       closeForm('')
       return
     }
+    // The description is stored only when it has text (CX-002 V-1): a new service without one has no field, and an
+    // edit sends it only when it changed — '' asks the store to remove it.
+    const text = description !== (live?.description ?? '') ? { description } : {}
     const write = live
       ? store.update(
           live.id,
-          live.categoryId === details.categoryId ? details : { ...details, order: nextOrder },
+          live.categoryId === details.categoryId
+            ? { ...details, ...text }
+            : { ...details, ...text, order: nextOrder },
         )
-      : store.add({ ...details, order: nextOrder, visible: true })
+      : store.add({ ...details, ...(description ? { description } : {}), order: nextOrder, visible: true })
     write.catch(() => {
       setNotice('')
       setFailed(`Couldn't save ${name}. Try again.`)
@@ -132,7 +138,13 @@ export function OwnerServices() {
     setAdding(false)
     setErrors({})
     setEditing(s)
-    setForm({ name: s.name, categoryId: s.categoryId, price: String(s.price), minutes: String(s.minutes) })
+    setForm({
+      name: s.name,
+      categoryId: s.categoryId,
+      price: String(s.price),
+      minutes: String(s.minutes),
+      description: s.description ?? '',
+    })
   }
 
   return (
@@ -175,6 +187,7 @@ export function OwnerServices() {
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold">{s.name}</p>
                         <p className="text-small text-muted">{`${String(s.minutes)} min · ${rupees(s.price)}`}</p>
+                        {s.description?.trim() && <p className="text-small text-muted">{s.description}</p>}
                         {!s.visible && (
                           <p className="text-small font-semibold text-warning">Hidden from customers</p>
                         )}
@@ -262,6 +275,16 @@ export function OwnerServices() {
             error={errors.minutes}
             onChange={(e) => {
               set('minutes')(e.target.value)
+            }}
+          />
+          <TextField
+            label="Description (optional)"
+            maxLength={DESCRIPTION_MAX + 1}
+            hint={`Up to ${String(DESCRIPTION_MAX)} characters, shown on the menu.`}
+            value={form.description}
+            error={errors.description}
+            onChange={(e) => {
+              set('description')(e.target.value)
             }}
           />
           <Button type="submit" block>

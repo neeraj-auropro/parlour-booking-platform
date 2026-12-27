@@ -16,7 +16,7 @@ import {
   FULL_NOTE,
 } from './selection'
 
-const ROW = 'flex min-h-tap w-full items-center gap-3 border-b border-line bg-transparent px-1 py-3 text-left'
+const ROW = 'flex min-h-tap w-full items-start gap-3 border-b border-line bg-transparent px-1 py-3 text-left'
 const CHIP = 'min-h-tap shrink-0 rounded-round border px-4 font-semibold'
 
 function Tick({ on }: { on: boolean }) {
@@ -229,6 +229,7 @@ export default function MenuPage() {
                 const on = selection.services.includes(s.id)
                 return (
                   <li key={s.id}>
+                    {/* CX-002 (C-085): the whole row is the toggle, with Add to booking / Added ✓ on it. */}
                     <button
                       type="button"
                       aria-pressed={on}
@@ -237,12 +238,28 @@ export default function MenuPage() {
                         toggleService(s.id)
                       }}
                     >
-                      <Tick on={on} />
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold">{s.name}</span>
                         <span className="block text-small text-muted">{formatMinutes(s.minutes)}</span>
+                        {s.description?.trim() && (
+                          <span
+                            data-testid="service-description"
+                            className="block pt-1 text-small text-muted"
+                          >
+                            {s.description}
+                          </span>
+                        )}
                       </span>
-                      <span className="font-semibold">{rupees(s.price)}</span>
+                      <span className="flex shrink-0 flex-col items-end gap-2">
+                        <span className="font-semibold">{rupees(s.price)}</span>
+                        <span
+                          className={`rounded-round border px-3 py-1 text-small font-semibold ${
+                            on ? 'border-primary bg-primary text-primary-ink' : 'border-primary text-primary'
+                          }`}
+                        >
+                          {on ? 'Added ✓' : 'Add to booking'}
+                        </span>
+                      </span>
                     </button>
                   </li>
                 )
