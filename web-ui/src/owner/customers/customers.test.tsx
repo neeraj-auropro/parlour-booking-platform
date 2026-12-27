@@ -32,7 +32,18 @@ describe('customer rows', () => {
       ['Priya Sharma', 3, '2026-11-15'],
       ['ananya', 0, null],
     ])
-    expect(rows.map(visitLine)).toEqual(['1 visit · last 2 Dec', '3 visits · last 15 Nov', 'No visits yet'])
+    expect(rows.map((r) => visitLine(r, '2026-12-27'))).toEqual([
+      '1 visit · last 2 Dec',
+      '3 visits · last 15 Nov',
+      'No visits yet',
+    ])
+  })
+
+  it('AC-1: the last visit says "today", and gives the year when it is not this year', () => {
+    const row = { id: 'c', name: 'Priya', phone: '9876543210', visits: 2 }
+    expect(visitLine({ ...row, lastVisit: '2026-12-27' }, '2026-12-27')).toBe('2 visits · last today')
+    expect(visitLine({ ...row, lastVisit: '2025-12-02' }, '2026-12-27')).toBe('2 visits · last 2 Dec 2025')
+    expect(visitLine({ ...row, lastVisit: '2026-01-05' }, '2027-01-02')).toBe('2 visits · last 5 Jan 2026')
   })
 
   it('AC-1: search matches the name in any case, or the digits of the number with +91, spaces or dashes', () => {
@@ -44,13 +55,17 @@ describe('customer rows', () => {
     expect(matches(priya, '98765')).toBe(true)
     expect(matches(priya, '+91 98765 43210')).toBe(true)
     expect(matches(priya, '987-654')).toBe(true)
+    expect(matches(priya, '91 98765 43210')).toBe(true)
+    expect(matches(priya, '098765 43210')).toBe(true)
+    expect(matches(priya, '+919876543210')).toBe(true)
     expect(matches(sneha, '98765')).toBe(false)
     expect(matches(sneha, '')).toBe(true)
   })
 })
 
 function storeWith(load: CustomerStore['load']): CustomerStore {
-  return { load: vi.fn(load) }
+  // "Now" is Sunday 27 Dec 2026, 12:00 in India.
+  return { now: () => new Date('2026-12-27T06:30:00Z'), load: vi.fn(load) }
 }
 
 function renderList(store: CustomerStore) {
@@ -73,15 +88,13 @@ describe('customer list screen', () => {
       within(list)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual([
-      'SSneha1 visit · last 2 Dec',
-      'PPriya Sharma3 visits · last 15 Nov',
-      'Aananya' + 'No visits yet',
-    ])
+    ).toEqual(['SSneha1 visit · last 2 Dec', 'PPriya Sharma3 visits · last 15 Nov', 'AananyaNo visits yet'])
     expect(await axeViolations(container)).toEqual([])
     const search = screen.getByRole('searchbox', { name: 'Search' })
     expect(search).toHaveAttribute('placeholder', 'Name or phone')
+    expect(screen.getByRole('status')).toHaveTextContent('3 customers')
     await userEvent.type(search, 'priya')
+    expect(screen.getByRole('status')).toHaveTextContent('1 customer')
     expect(
       within(list)
         .getAllByRole('listitem')
@@ -96,7 +109,13 @@ describe('customer list screen', () => {
     ).toEqual(['SSneha1 visit · last 2 Dec'])
     await userEvent.clear(search)
     await userEvent.type(search, 'zz')
-    expect(screen.getByText('No customer matches “zz”.')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('No customer matches “zz”.')
+  })
+
+  it("AC-1: Back to Today returns to the owner's Today screen", async () => {
+    renderList(storeWith(() => Promise.resolve(DATA)))
+    await userEvent.click(await screen.findByRole('link', { name: 'Back to Today' }))
+    expect(await screen.findByRole('link', { name: 'Customers' })).toBeVisible()
   })
 
   it('AC-1: loading, then an error with Try again, then the list', async () => {

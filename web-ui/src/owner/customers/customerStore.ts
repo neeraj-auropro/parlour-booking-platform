@@ -8,6 +8,8 @@ export interface CustomerData {
 
 /** Firebase implements it; tests use an in-memory store. */
 export interface CustomerStore {
+  /** For "last today" and the year (the parlour's date). */
+  now: () => Date
   /** Every customer and every Done booking, read once; rejects if they cannot be read. */
   load: () => Promise<CustomerData>
 }

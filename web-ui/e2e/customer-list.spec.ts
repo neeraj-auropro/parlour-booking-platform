@@ -40,9 +40,9 @@ test('AC-1: the owner searches by name or number and sees visits and the last vi
     })
   await visit('adm3-1', `adm3-a-${tag}`, '2026-11-15', 'done')
   await visit('adm3-2', `adm3-a-${tag}`, '2026-10-18', 'done')
-  // A no-show and a request are not visits.
+  // A no-show and a cancelled booking are not visits (no owner queue lists either, so other specs never see them).
   await visit('adm3-3', `adm3-a-${tag}`, '2026-12-20', 'no-show')
-  await visit('adm3-4', `adm3-b-${tag}`, '2026-12-21', 'requested')
+  await visit('adm3-4', `adm3-b-${tag}`, '2026-12-21', 'cancelled')
 
   await page.goto('/owner')
   await page.getByLabel('Email').fill(OWNER.email)

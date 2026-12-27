@@ -66,3 +66,21 @@ Approved under the standing approval D-007 (parent session, 2026-12-27).
   (`$env:EVIDENCE_STORY='ADM-003'`). The lock queue had three sessions ahead at 16:48. Nothing pushed.
 - **Next:** queue the full suite; fix anything red; capture screenshots into `screenshots/`; tick §9 with evidence;
   push; `/raise-pr`; `/review-pr`.
+
+### 2026-12-27 evening: independent review and fixes
+An independent review subagent read the diff, the story, the prototype and the rules. Its findings and what was done:
+
+| # | Finding | Done |
+|---|---|---|
+| 1 must | The e2e seeded a `requested` booking with no `createdAt`: it would never expire and would show on the owner's Requests screen, breaking `pending-requests.spec.ts` counts when it runs concurrently | Now `cancelled`: no owner queue lists it, and it still proves "not a visit" |
+| 2 should | The evidence block didn't check its writes or clean up | `expect(res.ok)` on each write; everything it seeded is deleted in `finally` |
+| 3 should | No way back to Today (the prototype's top bar has one; an installed app has no browser back) | "‹" link "Back to Today", as on other owner sub-screens; test added |
+| 4 should | A last visit in another year read like this year; the prototype says "today" | "last today", and the year when it isn't this year ("last 2 Dec 2025"), by the parlour's date; tests added |
+| 5 should | Search results weren't announced to screen readers | A polite status: "3 customers" / "1 customer" / "No customer matches “zz”."; tested |
+| 6 nit | "91 98765 43210" and "098765 43210" didn't match | Over 10 digits keeps the last 10 (stored numbers are 10 digits); tested |
+| 7 nit | Reads grow with history | Known limit, already in Risks above (accepted by C-074) |
+| 8 nit | Odd string split in a test | Fixed |
+| 9 nit | The Customers link sits in ADM-001's placeholder Today | ADM-001 must keep a Customers link on Today (prototype `#owner-today`) |
+
+The 4 new or changed unit/screen tests were run against the previous code first and failed (4 failed, 4 passed), then
+passed with the fixes (8/8).

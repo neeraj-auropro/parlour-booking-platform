@@ -50,11 +50,18 @@ export function customerRows({
     })
 }
 
-/** "7 visits · last 15 Nov", "1 visit · last 2 Dec" or "No visits yet". */
-export function visitLine(r: CustomerRow): string {
+/**
+ * "7 visits · last 15 Nov", "1 visit · last today", "2 visits · last 2 Dec 2025" (another year) or "No visits yet".
+ * `today` is the parlour's date (YYYY-MM-DD).
+ */
+export function visitLine(r: CustomerRow, today: string): string {
   if (r.lastVisit === null) return 'No visits yet'
-  const [, m, d] = r.lastVisit.split('-').map(Number)
-  return `${String(r.visits)} ${r.visits === 1 ? 'visit' : 'visits'} · last ${String(d)} ${MONTHS[m - 1]}`
+  const [y, m, d] = r.lastVisit.split('-').map(Number)
+  const when =
+    r.lastVisit === today
+      ? 'today'
+      : `${String(d)} ${MONTHS[m - 1]}${String(y) === today.slice(0, 4) ? '' : ` ${String(y)}`}`
+  return `${String(r.visits)} ${r.visits === 1 ? 'visit' : 'visits'} · last ${when}`
 }
 
 /**
@@ -68,5 +75,7 @@ export function matches(r: CustomerRow, query: string): boolean {
   if (!/^[+\d\s()-]+$/.test(q)) return false
   let digits = q.replace(/\D/g, '')
   if (q.startsWith('+91')) digits = digits.slice(2)
+  // Stored numbers are 10 digits (firestore.rules): "91 98765 43210" or "098765 43210" keep their last 10.
+  if (digits.length > 10) digits = digits.slice(-10)
   return digits.length > 0 && r.phone.includes(digits)
 }

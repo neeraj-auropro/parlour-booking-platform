@@ -8,6 +8,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
 export function firebaseCustomerStore(): CustomerStore {
   const { db } = getFirebase()
   return {
+    now: () => new Date(),
     async load() {
       const [customers, done] = await Promise.all([
         getDocs(collection(db, 'customers')),

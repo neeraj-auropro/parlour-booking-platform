@@ -1,4 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
+import { parlourDate } from '../../booking/slots'
 import { EmptyState, ErrorState, Skeleton, TextField } from '../../ui'
 import { CustomerStoreContext, type CustomerData } from './customerStore'
 import { customerRows, matches, visitLine } from './customers'
@@ -33,6 +35,7 @@ export function OwnerCustomers() {
 
   const rows = useMemo(() => (data ? customerRows(data) : []), [data])
   const shown = rows.filter((r) => matches(r, search))
+  const today = parlourDate(store.now())
 
   let body
   if (failed)
@@ -49,33 +52,53 @@ export function OwnerCustomers() {
   else if (!data) body = <Skeleton lines={4} label="Loading customers" />
   else if (rows.length === 0)
     body = <EmptyState title="No customers yet" text="People appear here after their first booking." />
-  else if (shown.length === 0) body = <p className="text-muted">No customer matches “{search.trim()}”.</p>
+  else if (shown.length === 0)
+    body = (
+      <p role="status" className="text-muted">
+        No customer matches “{search.trim()}”.
+      </p>
+    )
   else
     body = (
-      <ul aria-label="Customers" className="flex flex-col gap-2">
-        {shown.map((r) => (
-          <li
-            key={r.id}
-            className="flex min-h-tap items-center gap-3 rounded-card border border-line bg-surface px-4 py-3"
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary"
+      <>
+        {/* Screen readers hear how many match as she types. */}
+        <p role="status" className="sr-only">
+          {shown.length === 1 ? '1 customer' : `${String(shown.length)} customers`}
+        </p>
+        <ul aria-label="Customers" className="flex flex-col gap-2">
+          {shown.map((r) => (
+            <li
+              key={r.id}
+              className="flex min-h-tap items-center gap-3 rounded-card border border-line bg-surface px-4 py-3"
             >
-              {r.name.trim().charAt(0).toUpperCase() || '?'}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate font-semibold">{r.name}</span>
-              <span className="block text-small text-muted">{visitLine(r)}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+              <span
+                aria-hidden="true"
+                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary"
+              >
+                {r.name.trim().charAt(0).toUpperCase() || '?'}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{r.name}</span>
+                <span className="block text-small text-muted">{visitLine(r, today)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </>
     )
 
   return (
     <div data-area="owner-area" className="flex flex-col gap-4">
-      <h1 className="font-heading text-display">Customers</h1>
+      <div className="flex items-center gap-3">
+        <Link
+          to="/owner"
+          aria-label="Back to Today"
+          className="min-h-tap min-w-tap inline-flex items-center justify-center rounded-round border border-line bg-surface"
+        >
+          <span aria-hidden="true">‹</span>
+        </Link>
+        <h1 className="font-heading text-display">Customers</h1>
+      </div>
       <TextField
         label="Search"
         type="search"
