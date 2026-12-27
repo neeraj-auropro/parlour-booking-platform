@@ -1,3 +1,4 @@
+import type { AnswerMeta } from '../../firebase/serverAnswer'
 import { createContext } from 'react'
 import { packageView } from '../../booking/packages'
 import type { MenuData, SelectedItem } from '../../booking/selection'
@@ -36,8 +37,11 @@ export interface RequestData {
 /** Firebase implements it; tests use an in-memory store. */
 export interface RequestStore {
   now: () => Date
-  /** Live requests (status Requested) and menu; calls onError if they cannot be read. Returns an unsubscribe. */
-  watch: (cb: (data: RequestData) => void, onError: () => void) => () => void
+  /**
+   * Live requests (status Requested) and menu; calls onError if they cannot be read. Returns an unsubscribe.
+   * `fromCache`: (part of) the answer came from the phone's cache (an empty one is not an answer yet: CX-013).
+   */
+  watch: (cb: (data: RequestData, meta?: AnswerMeta) => void, onError: () => void) => () => void
   /**
    * BKG-007: confirms the request unless something stands in the way, which is returned instead (then nothing
    * changes). Rejects if the server cannot be reached.

@@ -7,6 +7,7 @@ import { firebaseSettings } from '../firebase/config'
 import { blocksQuery, readBlock } from '../shared/blocksRest'
 import { fromRest } from '../shared/restValues'
 import type { HomeStore, ParlourHome } from './homeStore'
+import { offersQuery, type Offer } from './offers'
 
 /** REST values as plain values; shared with the Worker's morning summary (NTF-006). */
 export { fromRest } from '../shared/restValues'
@@ -24,6 +25,7 @@ export function readHome(fields: Record<string, unknown>): ParlourHome {
     hours,
     breaks,
     blocks: [],
+    offers: [],
   }
 }
 
@@ -47,10 +49,39 @@ export { mapsHref } from '../shared/maps'
 /** The blocks query and block reader, shared with the Worker's morning summary (NTF-006). */
 export { blocksQuery } from '../shared/blocksRest'
 
-/** Reads index.html started while the app downloaded (AC-1): settings/parlour and today's blocks query. */
+/** An offers/{id} document from the REST list (CX-004); one without a title or a valid end is skipped. */
+function readOffer(doc: { name?: unknown; fields?: Record<string, unknown> }): Offer[] {
+  const f = doc.fields ?? {}
+  const title = text(fromRest({ title: f.title }).title)
+  const end = (f.endsAt as { timestampValue?: unknown } | undefined)?.timestampValue
+  const endsAt = typeof end === 'string' ? new Date(end) : null
+  const id = typeof doc.name === 'string' ? (doc.name.split('/').pop() ?? '') : ''
+  return title && endsAt && !Number.isNaN(endsAt.getTime()) ? [{ id, title, endsAt }] : []
+}
+
+/** The documents of a REST :runQuery answer (rows without one, like a bare readTime, are skipped). */
+async function queryRows<T>(
+  read: Promise<Response>,
+  row: (doc: { name?: unknown; fields?: Record<string, unknown> }) => T[],
+): Promise<T[] | null> {
+  // Any failure (no answer, an error status, or a body that drops mid-way) gives null: only this part is hidden.
+  return read
+    .then(async (r) => {
+      if (!r.ok) return null
+      const rows = (await r.json()) as { document?: { name?: unknown; fields?: Record<string, unknown> } }[]
+      return Array.isArray(rows) ? rows.flatMap((x) => (x.document ? row(x.document) : [])) : null
+    })
+    .catch(() => null)
+}
+
+/**
+ * Reads index.html started while the app downloaded (AC-1): settings/parlour, today's blocks query and (CX-004)
+ * the offers still to come. `offers` is optional: a page cached before CX-004 starts only the first two.
+ */
 export interface EarlyRead {
   settings: Promise<Response>
   blocks: Promise<Response>
+  offers?: Promise<Response>
 }
 
 /**
@@ -65,6 +96,7 @@ export function restHomeStore(
   get: typeof fetch = fetch,
   early?: () => EarlyRead | undefined,
   today: () => string = () => parlourDate(new Date()),
+  now: () => Date = () => new Date(),
 ): HomeStore {
   let first = early
   const key = encodeURIComponent(apiKey)
@@ -72,33 +104,23 @@ export function restHomeStore(
     async load() {
       const started = first?.()
       first = undefined
-      const blocksRead = (
-        started?.blocks ??
+      const query = (body: object) =>
         get(`${base}:runQuery?key=${key}`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(blocksQuery(today())),
+          body: JSON.stringify(body),
         })
-      ).then(
-        async (r) => {
-          if (!r.ok) return null
-          const rows = (await r.json()) as {
-            document?: { name?: unknown; fields?: Record<string, unknown> }
-          }[]
-          return Array.isArray(rows)
-            ? rows.flatMap((row) => (row.document ? [readBlock(row.document)] : []))
-            : null
-        },
-        () => null,
-      )
-      const [res, blocks] = await Promise.all([
+      const blocksRead = queryRows(started?.blocks ?? query(blocksQuery(today())), (d) => [readBlock(d)])
+      const offersRead = queryRows(started?.offers ?? query(offersQuery(now().toISOString())), readOffer)
+      const [res, blocks, offers] = await Promise.all([
         started?.settings ?? get(`${base}/settings/parlour?key=${key}`),
         blocksRead,
+        offersRead,
       ])
       if (res.status === 404) return null
       if (!res.ok) throw new Error(`settings/parlour: HTTP ${String(res.status)}`)
       const body = (await res.json()) as { fields?: Record<string, unknown> }
-      return { ...readHome(fromRest(body.fields ?? {})), blocks }
+      return { ...readHome(fromRest(body.fields ?? {})), blocks, offers }
     },
   }
 }

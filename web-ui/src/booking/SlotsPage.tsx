@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { serverGate } from '../firebase/serverAnswer'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { bookingDays, daySlots, timeLabel, type Held } from './availability'
 import { shortDate } from './blocks'
@@ -16,6 +17,18 @@ const PRIMARY =
 type Slot = { date: string; time: string }
 
 /**
+ * What the phone's empty cache looks like: no hours (a missing settings document reads as closed every day), no
+ * blocks, or no menu. From the cache that is not an answer — times could show as free, or the day as closed (CX-013).
+ */
+function mayBeEmptyCache(d: SlotData) {
+  return (
+    !d.blocks.length ||
+    Object.values(d.settings.hours).every((h) => !h) ||
+    (!d.menu.services.length && !d.menu.packages.length)
+  )
+}
+
+/**
  * Prototype `#book-slots` (BKG-002): a strip of days and the free start times that fit the chosen services;
  * full times are greyed out and update live (AC-2). The chosen time is kept for the next step.
  */
@@ -26,6 +39,12 @@ export default function SlotsPage() {
   // Live holds per watched date: the day on screen and the day of her chosen time.
   const [heldByDate, setHeldByDate] = useState<Record<string, Held>>({})
   const [loadFailed, setLoadFailed] = useState(false)
+  // Which listeners are offline (or had no server answer in time) with nothing usable kept on the phone (CX-013).
+  const [unreachable, setUnreachable] = useState<Record<string, boolean>>({})
+  const offline = Object.values(unreachable).some((on) => on)
+  const mark = (source: string, on: boolean) => {
+    setUnreachable((all) => ((all[source] ?? false) === on ? all : { ...all, [source]: on }))
+  }
   const [attempt, setAttempt] = useState(0)
   const [date, setDate] = useState<string | null>(() => readSlot()?.date ?? null)
   const [slot, setSlot] = useState<Slot | null>(readSlot)
@@ -42,13 +61,25 @@ export default function SlotsPage() {
     if (location.state != null) void navigate(location.pathname, { replace: true, state: null })
   }, [location, navigate])
 
-  useEffect(
-    () =>
-      store.watch(setData, () => {
+  useEffect(() => {
+    const gate = serverGate(() => {
+      mark('data', true)
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (!gate.shows(mayBeEmptyCache(next), meta)) return
+        mark('data', false)
+        setData(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
   // Re-check every minute, so times that pass (or enter the notice period) disappear on an open screen (V-2).
   useEffect(() => {
@@ -72,31 +103,45 @@ export default function SlotsPage() {
 
   useEffect(() => {
     if (!watched) return
-    const stops = watched.split(',').map((d) =>
-      store.watchHeld(
+    // No holds from the phone's cache is not "nothing held": wait for the server, as for the data above (CX-013).
+    const gates: ReturnType<typeof serverGate>[] = []
+    const stops = watched.split(',').map((d) => {
+      const gate = serverGate(() => {
+        mark(`held:${d}`, true)
+      })
+      gates.push(gate)
+      return store.watchHeld(
         d,
-        (next) => {
+        (next, meta) => {
+          if (!gate.shows(Object.keys(next).length === 0, meta)) return
+          mark(`held:${d}`, false)
           setHeldByDate((all) => ({ ...all, [d]: next }))
         },
         () => {
           setLoadFailed(true)
         },
-      ),
-    )
+      )
+    })
     return () => {
+      gates.forEach((gate) => {
+        gate.stop()
+      })
+      // A day no longer watched no longer counts.
+      setUnreachable((all) => Object.fromEntries(Object.entries(all).filter(([k]) => !k.startsWith('held:'))))
       stops.forEach((stop) => {
         stop()
       })
     }
   }, [store, watched, attempt])
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="We couldn't load free times."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setUnreachable({})
           setAttempt((n) => n + 1)
         }}
       />

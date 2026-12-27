@@ -72,5 +72,28 @@
       "alt": "Placeholder photo 12 (hair)",
       "category": "Hair"
     }
+  ],
+  "pairs": [
+    {
+      "id": "pair-01",
+      "before": "pair-01-before.jpg",
+      "after": "pair-01-after.jpg",
+      "alt": "Placeholder bridal look 1",
+      "category": "Bridal"
+    },
+    {
+      "id": "pair-02",
+      "before": "pair-02-before.jpg",
+      "after": "pair-02-after.jpg",
+      "alt": "Placeholder makeup look 2",
+      "category": "Makeup"
+    },
+    {
+      "id": "pair-03",
+      "before": "pair-03-before.jpg",
+      "after": "pair-03-after.jpg",
+      "alt": "Placeholder hair look 3",
+      "category": "Hair"
+    }
   ]
 }

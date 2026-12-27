@@ -11,6 +11,7 @@ import {
   where,
 } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
+import { WITH_METADATA } from '../../firebase/serverAnswer'
 import { bookingsInBlock } from '../../booking/blocks'
 import { parlourDate } from '../../booking/slots'
 import type { BlockStore } from './blockStore'
@@ -24,6 +25,7 @@ export function firebaseBlockStore(): BlockStore {
     watch: (cb, onError) =>
       onSnapshot(
         query(collection(db, 'blocks'), orderBy('from')),
+        WITH_METADATA,
         (snap) => {
           cb(
             snap.docs.map((d) => ({
@@ -34,6 +36,7 @@ export function firebaseBlockStore(): BlockStore {
               end: text(d.get('end')),
               reason: text(d.get('reason')) ?? '',
             })),
+            { fromCache: snap.metadata.fromCache },
           )
         },
         onError,

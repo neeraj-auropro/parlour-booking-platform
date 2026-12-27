@@ -1,6 +1,7 @@
 import { createContext } from 'react'
 import type { Block } from '../booking/blocks'
 import type { Break, WeekHours } from '../booking/slots'
+import type { Offer } from './offers'
 
 /** What the home page shows from settings/parlour (CX-001). Placeholders until the owner's details arrive (C-008). */
 export interface ParlourHome {
@@ -16,6 +17,11 @@ export interface ParlourHome {
    * (CX-003); null when they could not be read (the badge is then hidden rather than guessed).
    */
   blocks: Block[] | null
+  /**
+   * offers/* still to come when read (CX-004), soonest first; the home page drops each as it ends. Null when they
+   * could not be read (the offers are then just not shown).
+   */
+  offers: Offer[] | null
 }
 
 /** Reads the parlour's public details once. Tests use an in-memory store. */

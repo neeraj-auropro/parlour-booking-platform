@@ -4,6 +4,7 @@ import { timeLabel } from '../../booking/availability'
 import { shortDate } from '../../booking/blocks'
 import { formatMinutes } from '../../booking/packages'
 import { rupees } from '../../booking/selection'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
 import { answerBy } from '../../booking/answerBy'
 import { problemText } from './confirm'
@@ -37,6 +38,8 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
   const store = useMemo(() => injected ?? firebaseRequestStore(), [injected])
   const [data, setData] = useState<RequestData | null>(null)
   const [failed, setFailed] = useState(false)
+  // Offline (or no server answer in time) with nothing kept on the phone; a later answer clears it (CX-013).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [, setTick] = useState(0)
   // Per request: sending, or why it could not be confirmed.
@@ -137,13 +140,33 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
     }
   }
 
-  useEffect(
-    () =>
-      store.watch(setData, () => {
+  // An empty answer from the phone's cache is not an answer: never the empty state before the server says so;
+  // offline (or "online" with no internet, after a while) the error state instead (CX-013).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setOffline(true)
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (
+          !gate.shows(
+            !next.requests.length || (!next.menu.services.length && !next.menu.packages.length),
+            meta,
+          )
+        )
+          return
+        setOffline(false)
+        setData(next)
+      },
+      () => {
         setFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
   useEffect(() => {
     const id = setInterval(() => {
       setTick((n) => n + 1)
@@ -173,7 +196,7 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
   )
   const frame = embedded ? { 'aria-labelledby': 'waiting' } : {}
   const Frame = embedded ? 'section' : 'div'
-  if (failed)
+  if (failed || offline)
     return (
       <Frame {...frame} data-area="owner-area" className="flex flex-col gap-4">
         {heading}
@@ -181,6 +204,7 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
           message="Couldn't load the requests. Check your connection."
           onRetry={() => {
             setFailed(false)
+            setOffline(false)
             setAttempt((n) => n + 1)
           }}
         />
