@@ -26,4 +26,10 @@ export declare function ports(env?: Record<string, string | undefined>): Ports
 export declare function hashSlot(dir: string): number
 export declare function isFree(port: number): Promise<boolean>
 export declare function stableBase(dir: string, free?: (port: number) => Promise<boolean>): Promise<number>
+export interface DevServer {
+  server?: { port: number; strictPort: boolean }
+  preview?: { port: number; strictPort: boolean }
+  env: Record<string, string>
+}
+export declare function devServer(command: string, env?: Record<string, string | undefined>): DevServer
 export declare function emulatorConfig(firebaseJson: FirebaseJson, p: Ports): FirebaseJson

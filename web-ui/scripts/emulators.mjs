@@ -20,7 +20,10 @@ const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ROOT = path.resolve(WEB, '..')
 
 const [mode, first, ...more] = process.argv.slice(2)
-const quote = (a) => (/[\s"&|<>^]/.test(a) ? `"${a.replaceAll('"', '\\"')}"` : a)
+// Arguments added to the command (and the fallback below) go through a shell: cmd.exe on Windows,
+// which escapes a quote by doubling it; POSIX shells take a backslash.
+const quote = (a) =>
+  /[\s"&|<>^]/.test(a) ? `"${a.replaceAll('"', process.platform === 'win32' ? '""' : '\\"')}"` : a
 const command = [first, ...more.map(quote)].join(' ')
 if (!['start', 'exec', 'ports'].includes(mode) || (mode === 'exec' && !first)) {
   console.error('usage: node scripts/emulators.mjs start | exec "<command>" | ports')
@@ -94,6 +97,13 @@ const child =
         stdio: 'inherit',
         shell: true,
       })
+child.on('error', (e) => {
+  console.error(`could not start npm: ${e.message}`)
+  process.exit(1)
+})
 child.on('exit', (code, signal) => {
   process.exit(code ?? (signal ? 1 : 0))
 })
+// Ctrl+C reaches firebase-tools too (same console); stay until it has stopped the emulators, so the
+// prompt only comes back once the ports are free again.
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => undefined)

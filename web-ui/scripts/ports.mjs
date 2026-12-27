@@ -116,6 +116,29 @@ export async function stableBase(dir, free = isFree) {
   )
 }
 
+/**
+ * Vite settings for a worktree that moved its ports (PARLOUR_PORT_BASE=<n>): its own dev and preview
+ * ports, and — for the dev server only — its emulator addresses as VITE_ variables. Never for a build
+ * (a production bundle inlines every VITE_ variable: FND-006 AC-2) or under Vitest. Unset or `auto`
+ * (which only scripts/emulators.mjs resolves): nothing changes.
+ */
+export function devServer(command, env = process.env) {
+  const text = (env.PARLOUR_PORT_BASE ?? '').trim()
+  if (env.VITEST || !/^\d+$/.test(text)) return { env: {} }
+  const p = portsFor(parseBase(text))
+  return {
+    server: { port: p.dev, strictPort: true },
+    preview: { port: p.preview, strictPort: true },
+    env:
+      command === 'serve'
+        ? {
+            VITE_FIRESTORE_EMULATOR_HOST: `127.0.0.1:${String(p.firestore)}`,
+            VITE_AUTH_EMULATOR_HOST: `127.0.0.1:${String(p.auth)}`,
+          }
+        : {},
+  }
+}
+
 /** firebase.json with every emulator (and the hub and logging servers) moved to `p`; the UI stays off. */
 export function emulatorConfig(firebaseJson, p) {
   const host = '127.0.0.1'

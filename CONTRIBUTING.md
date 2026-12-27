@@ -66,6 +66,22 @@ config can never reach users.
 | `node scripts/make-icons.mjs` | Renders the installable app's icons (`public/icons/`: 192, 512, maskable 512, Apple 180) from `scripts/icon.svg` with Playwright's Chromium. Re-run when the parlour's real logo replaces the placeholder (C-069) | CX-013 |
 | `worker/`: `npm run check` / `npm run dev` | The Cloudflare Worker: format, type check, tests (token checks + local Workers runtime); local dev server. Secrets only via `wrangler secret put` or git-ignored `.dev.vars` | FND-008 |
 
+## 2a. Local checks (pre-commit hooks)
+
+Copied from `auropro-hyd/predictive-maint-platform` (D-006). Install once after cloning:
+
+```powershell
+python -m pip install --user pre-commit
+python tools/run.py fe-install
+python tools/run.py pre-commit-install
+```
+
+On commit: whitespace and file checks, gitleaks secret scan, a block on `.env` files, Prettier
+and ESLint on `web-ui/`. On push: `tsc` and Vitest on `web-ui/`. Run any of them directly with
+`python tools/run.py fe-lint | fe-format | fe-format-check | fe-typecheck | fe-test | fe-coverage`
+(or `make fe-…`). Every fe- task skips until `web-ui/package.json` exists, and fails if
+`web-ui/` exists but `fe-install` has not been run. Never bypass a hook with `--no-verify`.
+
 ## 2b. Parallel worktrees (per-worktree ports)
 
 Every local port — Firestore and Auth emulators, the emulator hub and logging servers, Firestore's
@@ -90,24 +106,13 @@ python tools/run.py ports --port-base auto
 ```
 
 (or `$env:PARLOUR_PORT_BASE='auto'; npm run test:e2e` in `web-ui/`). For `npm run dev` against
-`npm run emulators` on moved ports, set the **number** that `npm run ports` printed in both shells.
-Runs on the default ports still share 8080/9099, so only one of them can run at a time.
-
-## 2a. Local checks (pre-commit hooks)
-
-Copied from `auropro-hyd/predictive-maint-platform` (D-006). Install once after cloning:
-
-```powershell
-python -m pip install --user pre-commit
-python tools/run.py fe-install
-python tools/run.py pre-commit-install
-```
-
-On commit: whitespace and file checks, gitleaks secret scan, a block on `.env` files, Prettier
-and ESLint on `web-ui/`. On push: `tsc` and Vitest on `web-ui/`. Run any of them directly with
-`python tools/run.py fe-lint | fe-format | fe-format-check | fe-typecheck | fe-test | fe-coverage`
-(or `make fe-…`). Every fe- task skips until `web-ui/package.json` exists, and fails if
-`web-ui/` exists but `fe-install` has not been run. Never bypass a hook with `--no-verify`.
+`npm run emulators` on moved ports, set in both shells the **number** from the emulators' first line
+(`Emulators on PARLOUR_PORT_BASE=…`): `auto` is resolved only by the emulator script, and while this
+worktree's emulators run, `npm run ports` with `auto` shows the next free block, not theirs. Only the
+dev server reads the moved emulator addresses; `npm run build` and the unit tests never do.
+Runs on the default ports still share 8080/9099, so only one of them can run at a time. Two worktrees
+whose paths land on the same block and start in the same second can still clash; the second then
+stops with "port … already in use" (or the emulator's own error) — run it again and it moves on.
 
 ## 3. Tests
 

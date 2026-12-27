@@ -6,6 +6,7 @@ import {
   AUTO_FIRST,
   AUTO_SLOTS,
   DEFAULT_PORTS,
+  devServer,
   emulatorConfig,
   hashSlot,
   isFree,
@@ -122,5 +123,20 @@ describe('ports', () => {
       },
     })
     expect(base.emulators).toEqual({ ui: { enabled: false } }) // not changed in place
+  })
+
+  it('only the dev server of a moved worktree gets its ports and emulator addresses, never a build or a test', () => {
+    const moved = { PARLOUR_PORT_BASE: '21000' }
+    expect(devServer('serve', moved)).toEqual({
+      server: { port: 21008, strictPort: true },
+      preview: { port: 21009, strictPort: true },
+      env: { VITE_FIRESTORE_EMULATOR_HOST: '127.0.0.1:21000', VITE_AUTH_EMULATOR_HOST: '127.0.0.1:21001' },
+    })
+    // a production bundle inlines every VITE_ variable, so a build must never see the emulator addresses (FND-006 AC-2)
+    expect(devServer('build', moved).env).toEqual({})
+    expect(devServer('build', moved).preview).toEqual({ port: 21009, strictPort: true })
+    expect(devServer('serve', { ...moved, VITEST: 'true' })).toEqual({ env: {} })
+    expect(devServer('serve', {})).toEqual({ env: {} })
+    expect(devServer('serve', { PARLOUR_PORT_BASE: 'auto' })).toEqual({ env: {} })
   })
 })
