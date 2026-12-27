@@ -47,14 +47,14 @@ written and seen failing **before** the implementation.
 ```gherkin
 Given a first visit with no language chosen yet,
 When the app opens,
-Then it uses Telugu if the browser's preferred language is Telugu, Hindi if it is Hindi, and English otherwise.
+Then it uses the first of the browser's preferred languages that is English, Telugu or Hindi (so `te-IN, en` gives Telugu and `en-IN, te` gives English), and English when none is.
 ```
 
 **AC-2**
 
 ```gherkin
 Given any customer screen,
-When she opens the language picker from the header menu or from her profile and picks a language,
+When she taps the language button in the customer header (next to the bell, shown whether or not she is signed in) or the language row on her profile (Me), and picks a language,
 Then the screen changes to that language at once, without a reload and without losing what she has entered, and the picker names each language in its own script (English, తెలుగు, हिन्दी).
 ```
 
@@ -69,9 +69,9 @@ Then it opens in that language.
 **AC-4**
 
 ```gherkin
-Given a signed-in customer who has chosen a language,
-When she signs in on another phone,
-Then the app uses the language saved on her profile.
+Given a customer with a customer record (a guest or signed in with Google) who has chosen a language,
+When she changes it, or later signs in with Google on another phone,
+Then the choice is saved as `language` on her `customers/{uid}` record, and the app uses that saved language.
 ```
 
 **AC-5**
@@ -86,7 +86,7 @@ Then it is formatted for that language: rupees with the ₹ sign and Indian grou
 
 ```gherkin
 Given Telugu or Hindi text,
-When any screen built so far shows it at phone (360 px), tablet (768 px) and laptop (1280 px) width,
+When the header, the picker, the profile and the home page show it at phone (360 px), tablet (768 px) and laptop (1280 px) width,
 Then every letter renders in a font made for that script (no empty boxes), and no text is cut off, overlaps or makes the page scroll sideways.
 ```
 
@@ -95,11 +95,12 @@ Then every letter renders in a font made for that script (no empty boxes), and n
 Defects that pass casual review. Each needs its own test.
 
 - **V-1** All app text comes from per-language message files (`en`, `te`, `hi`); a test fails when any key in `en` is missing or empty in `te` or `hi`, when `te` or `hi` has a key `en` lacks, or when a key's placeholders (such as `{name}`) differ between languages.
-- **V-2** The order is fixed and tested: the language saved on the profile, then the choice saved on this phone, then the browser's language, then English. A stored code other than `en`, `te` or `hi` falls back to English without an error. Signing out keeps this phone's choice.
-- **V-3** The rules let a signed-in customer change only her own `language`, and only to `en`, `te` or `hi` (rules tests for every identity).
+- **V-2** The order is fixed and tested: `language` on her customer record, then the choice saved on this phone, then the browser's languages, then English. A stored code other than `en`, `te` or `hi` falls back to English without an error. Signing out keeps this phone's choice; a guest who links Google keeps her record and so her language (same uid, D-008).
+- **V-3** The rules let a customer create or change only her own `language`, and only to `en`, `te` or `hi`, alongside the existing name and phone rules (rules tests for every identity); `specs/architecture.md`'s data model lists the field.
 - **V-4** The page's `lang` attribute always matches the language shown, so screen readers pronounce it correctly.
-- **V-5** Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu and Noto Sans Devanagari (SIL Open Font License) shipped with the app, loaded only when that script is on screen; English visitors download no extra font, the home page still meets CX-001's 2-second goal, and Telugu and Hindi work offline in the installed app (CX-013).
-- **V-6** The prototype gains the language picker (header menu and `#profile`) in the same PR, before the screen code (AI-RULES 8).
+- **V-5** Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu and Noto Sans Devanagari (SIL Open Font License) shipped with the app and declared with `unicode-range`, so a page load in English requests no Telugu or Devanagari font and the home page still meets CX-001's 2-second goal; the service worker may cache them after load (CX-013 precaches every built file), so Telugu and Hindi also work offline in the installed app (C-082).
+- **V-6** Playwright gains tablet (768 px) and laptop (1280 px) projects for this story's layout checks (C-013: the owner also uses tablets and laptops).
+- **V-7** The prototype gains the language picker (header menu and `#profile`) in the same PR, before the screen code (AI-RULES 8).
 
 ## 5. Dependencies
 
@@ -153,6 +154,7 @@ Check readiness: `make check-deps TIER=S6` — must show `READY` for `LNG-001`.
 | V-4 | Rules test (emulator) + Playwright E2E against emulators | `V-4: …` |
 | V-5 | Rules test (emulator) + Playwright E2E against emulators | `V-5: …` |
 | V-6 | Rules test (emulator) + Playwright E2E against emulators | `V-6: …` |
+| V-7 | Rules test (emulator) + Playwright E2E against emulators | `V-7: …` |
 
 ## 8. Workflow
 
@@ -182,11 +184,12 @@ Copy into the PR description and tick only what has evidence.
 
 ### Verification traps
 - [ ] **V-1** All app text comes from per-language message files (`en`, `te`, `hi`); a test fails when any key in `en` is missing or empty in `te` or `hi`, when `te` or `hi` has a key `en` lacks, or when a key's placeholders (such as `{name}`) differ between languages.
-- [ ] **V-2** The order is fixed and tested: the language saved on the profile, then the choice saved on this phone, then the browser's language, then English. A stored code other than `en`, `te` or `hi` falls back to English without an error. Signing out keeps this phone's choice.
-- [ ] **V-3** The rules let a signed-in customer change only her own `language`, and only to `en`, `te` or `hi` (rules tests for every identity).
+- [ ] **V-2** The order is fixed and tested: `language` on her customer record, then the choice saved on this phone, then the browser's languages, then English. A stored code other than `en`, `te` or `hi` falls back to English without an error. Signing out keeps this phone's choice; a guest who links Google keeps her record and so her language (same uid, D-008).
+- [ ] **V-3** The rules let a customer create or change only her own `language`, and only to `en`, `te` or `hi`, alongside the existing name and phone rules (rules tests for every identity); `specs/architecture.md`'s data model lists the field.
 - [ ] **V-4** The page's `lang` attribute always matches the language shown, so screen readers pronounce it correctly.
-- [ ] **V-5** Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu and Noto Sans Devanagari (SIL Open Font License) shipped with the app, loaded only when that script is on screen; English visitors download no extra font, the home page still meets CX-001's 2-second goal, and Telugu and Hindi work offline in the installed app (CX-013).
-- [ ] **V-6** The prototype gains the language picker (header menu and `#profile`) in the same PR, before the screen code (AI-RULES 8).
+- [ ] **V-5** Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu and Noto Sans Devanagari (SIL Open Font License) shipped with the app and declared with `unicode-range`, so a page load in English requests no Telugu or Devanagari font and the home page still meets CX-001's 2-second goal; the service worker may cache them after load (CX-013 precaches every built file), so Telugu and Hindi also work offline in the installed app (C-082).
+- [ ] **V-6** Playwright gains tablet (768 px) and laptop (1280 px) projects for this story's layout checks (C-013: the owner also uses tablets and laptops).
+- [ ] **V-7** The prototype gains the language picker (header menu and `#profile`) in the same PR, before the screen code (AI-RULES 8).
 
 ### Standard checks — ui
 - [ ] Matches the prototype screen: layout, copy, spacing and tokens (screenshots attached to the PR)

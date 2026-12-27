@@ -47,7 +47,7 @@ written and seen failing **before** the implementation.
 
 ```gherkin
 Given the customer has chosen Telugu or Hindi,
-When she goes through every customer screen (home, menu, gallery, sign-in, booking steps, booking status, my bookings, notifications, profile, reviews, install help, offline, not-found and error pages),
+When she goes through every customer route in `web-ui/src/app/routes.tsx` (everything outside `/owner`), the install help, and the offline, not-found and error screens,
 Then every label, button, message, empty, loading and error state, and accessible name is in that language.
 ```
 

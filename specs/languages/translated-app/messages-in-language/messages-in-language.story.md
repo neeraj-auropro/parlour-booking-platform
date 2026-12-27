@@ -46,7 +46,7 @@ written and seen failing **before** the implementation.
 **AC-1**
 
 ```gherkin
-Given a customer whose language is Telugu or Hindi,
+Given a customer whose saved `language` is Telugu or Hindi,
 When a push about her booking is sent (confirmed, declined, new time suggested, expired) or her reminder is sent,
 Then its title and text are in her language, with the day and time formatted for it.
 ```
@@ -70,9 +70,9 @@ Then the pre-filled text is in the customer's language, with the booking's day, 
 **AC-4**
 
 ```gherkin
-Given a guest who is not signed in,
+Given a guest (not signed in with Google) who chose Telugu or Hindi,
 When she requests a booking,
-Then her current language is saved with the request, and every message about that booking uses it.
+Then her `customers/{uid}` record holds that language, and every message about that booking uses it.
 ```
 
 **AC-5**
@@ -87,7 +87,7 @@ Then it shows in her current language, including items written before she change
 
 Defects that pass casual review. Each needs its own test.
 
-- **V-1** Messages are built from the language code and the booking, never from text sent by the phone; a missing or unknown code, or a missing key, falls back to English and never sends an empty text or a key name (tested on the Worker).
+- **V-1** The Worker reads the customer's language from her `customers/{uid}` record and the owner's from her `users` record (role `owner`); messages are built from the language code and the booking, never from text sent by the phone; a missing or unknown code, or a missing key, falls back to English and never sends an empty text or a key name (tested on the Worker).
 - **V-2** The Worker's Telugu and Hindi texts are covered by the same missing-key check as the app's.
 - **V-3** The Telugu and Hindi message texts are AI drafts: the PR lists every message in all three languages for the family's review, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
 
@@ -159,7 +159,7 @@ Copy into the PR description and tick only what has evidence.
 - [ ] **AC-5** proved by a named test
 
 ### Verification traps
-- [ ] **V-1** Messages are built from the language code and the booking, never from text sent by the phone; a missing or unknown code, or a missing key, falls back to English and never sends an empty text or a key name (tested on the Worker).
+- [ ] **V-1** The Worker reads the customer's language from her `customers/{uid}` record and the owner's from her `users` record (role `owner`); messages are built from the language code and the booking, never from text sent by the phone; a missing or unknown code, or a missing key, falls back to English and never sends an empty text or a key name (tested on the Worker).
 - [ ] **V-2** The Worker's Telugu and Hindi texts are covered by the same missing-key check as the app's.
 - [ ] **V-3** The Telugu and Hindi message texts are AI drafts: the PR lists every message in all three languages for the family's review, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
 

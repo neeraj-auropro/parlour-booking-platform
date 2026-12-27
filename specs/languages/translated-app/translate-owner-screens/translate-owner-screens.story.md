@@ -47,8 +47,8 @@ written and seen failing **before** the implementation.
 
 ```gherkin
 Given the owner is signed in,
-When she picks English, Telugu or Hindi from her menu,
-Then every owner screen (sign-in, today, requests, booking details, calendar, customers, customer record, earnings, services, categories, packages, hours, breaks, blocked dates, booking rules, reviews, offers) shows in that language, and the choice is saved on her own profile.
+When she picks English, Telugu or Hindi on her Settings screen (`/owner/settings`),
+Then every route under `/owner` in `web-ui/src/app/routes.tsx` (and the owner sign-in, not-found and error screens) shows in that language, and the choice is saved as `language` on her `users/{uid}` record.
 ```
 
 **AC-2**
@@ -72,9 +72,10 @@ Then it appears exactly as typed (C-083).
 Defects that pass casual review. Each needs its own test.
 
 - **V-1** A test or lint rule fails on hard-coded user-visible text in owner screens outside the message files.
-- **V-2** Earnings totals, prices, dates and times are formatted for her language and are the same amounts as in English (tested in all three languages).
-- **V-3** Longer Telugu and Hindi words never truncate or hide an action button (Confirm, Decline, Suggest another time, Done, No-show) at 360 px; buttons keep 44 × 44 px targets.
-- **V-4** The Telugu and Hindi texts are AI drafts: the PR says so, attaches 360 px screenshots of every owner screen in both languages, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
+- **V-2** The rules let the owner change only her own `language` on `users/{uid}`, only to `en`, `te` or `hi`, besides `sessionsValidAfter`; nobody else can (rules tests for every identity); `specs/architecture.md` lists the field.
+- **V-3** Earnings totals, prices, dates and times are formatted for her language and are the same amounts as in English (tested in all three languages).
+- **V-4** Longer Telugu and Hindi words never truncate or hide an action button (Confirm, Decline, Suggest another time, Done, No-show) at 360 px; buttons keep 44 × 44 px targets.
+- **V-5** The Telugu and Hindi texts are AI drafts: the PR says so, attaches 360 px screenshots of every owner screen in both languages, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
 
 ## 5. Dependencies
 
@@ -112,6 +113,7 @@ Check readiness: `make check-deps TIER=S6` — must show `READY` for `LNG-003`.
 | V-2 | Rules test (emulator) + Playwright E2E against emulators | `V-2: …` |
 | V-3 | Rules test (emulator) + Playwright E2E against emulators | `V-3: …` |
 | V-4 | Rules test (emulator) + Playwright E2E against emulators | `V-4: …` |
+| V-5 | Rules test (emulator) + Playwright E2E against emulators | `V-5: …` |
 
 ## 8. Workflow
 
@@ -138,9 +140,10 @@ Copy into the PR description and tick only what has evidence.
 
 ### Verification traps
 - [ ] **V-1** A test or lint rule fails on hard-coded user-visible text in owner screens outside the message files.
-- [ ] **V-2** Earnings totals, prices, dates and times are formatted for her language and are the same amounts as in English (tested in all three languages).
-- [ ] **V-3** Longer Telugu and Hindi words never truncate or hide an action button (Confirm, Decline, Suggest another time, Done, No-show) at 360 px; buttons keep 44 × 44 px targets.
-- [ ] **V-4** The Telugu and Hindi texts are AI drafts: the PR says so, attaches 360 px screenshots of every owner screen in both languages, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
+- [ ] **V-2** The rules let the owner change only her own `language` on `users/{uid}`, only to `en`, `te` or `hi`, besides `sessionsValidAfter`; nobody else can (rules tests for every identity); `specs/architecture.md` lists the field.
+- [ ] **V-3** Earnings totals, prices, dates and times are formatted for her language and are the same amounts as in English (tested in all three languages).
+- [ ] **V-4** Longer Telugu and Hindi words never truncate or hide an action button (Confirm, Decline, Suggest another time, Done, No-show) at 360 px; buttons keep 44 × 44 px targets.
+- [ ] **V-5** The Telugu and Hindi texts are AI drafts: the PR says so, attaches 360 px screenshots of every owner screen in both languages, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
 
 ### Standard checks — ui
 - [ ] Matches the prototype screen: layout, copy, spacing and tokens (screenshots attached to the PR)

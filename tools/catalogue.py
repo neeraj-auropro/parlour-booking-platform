@@ -651,7 +651,8 @@ Then she sees the parlour name, a hero image, Book now, timings, location and ca
                          ac="""Given visible services,
 When the customer opens the menu,
 Then services are grouped by category with price, duration and description, and Add to booking on each.""",
-                         verify=[], after=["home-page"]),
+                         verify=["C-079: the owner adds or edits an optional short description (at most 120 characters) on each service in her services screen; the rules accept it only from the owner and only as text of at most 120 characters (rules tests); a service without one shows no empty line."],
+                         after=["home-page"]),
                     dict(slug="open-now-badge", title="Open now badge", p="P3", who=CUSTOMER,
                          want="to see if the parlour is open right now",
                          so="I know whether to call or visit",
@@ -844,32 +845,33 @@ Then she sees today's, this week's and this month's totals, plus top services by
                          so="I can read every screen in the language I am most comfortable with",
                          ac="""Given a first visit with no language chosen yet,
 When the app opens,
-Then it uses Telugu if the browser's preferred language is Telugu, Hindi if it is Hindi, and English otherwise.
+Then it uses the first of the browser's preferred languages that is English, Telugu or Hindi (so `te-IN, en` gives Telugu and `en-IN, te` gives English), and English when none is.
 
 Given any customer screen,
-When she opens the language picker from the header menu or from her profile and picks a language,
+When she taps the language button in the customer header (next to the bell, shown whether or not she is signed in) or the language row on her profile (Me), and picks a language,
 Then the screen changes to that language at once, without a reload and without losing what she has entered, and the picker names each language in its own script (English, తెలుగు, हिन्दी).
 
 Given she has chosen a language,
 When she opens the app again later on the same phone,
 Then it opens in that language.
 
-Given a signed-in customer who has chosen a language,
-When she signs in on another phone,
-Then the app uses the language saved on her profile.
+Given a customer with a customer record (a guest or signed in with Google) who has chosen a language,
+When she changes it, or later signs in with Google on another phone,
+Then the choice is saved as `language` on her `customers/{uid}` record, and the app uses that saved language.
 
 Given a price, a number, a date or a time,
 When it is shown in English, Telugu or Hindi,
 Then it is formatted for that language: rupees with the ₹ sign and Indian grouping (₹1,500; ₹1,00,000), day and month names in that language, 12-hour times in parlour time (Asia/Kolkata), and digits 0–9 (C-082).
 
 Given Telugu or Hindi text,
-When any screen built so far shows it at phone (360 px), tablet (768 px) and laptop (1280 px) width,
+When the header, the picker, the profile and the home page show it at phone (360 px), tablet (768 px) and laptop (1280 px) width,
 Then every letter renders in a font made for that script (no empty boxes), and no text is cut off, overlaps or makes the page scroll sideways.""",
                          verify=["All app text comes from per-language message files (`en`, `te`, `hi`); a test fails when any key in `en` is missing or empty in `te` or `hi`, when `te` or `hi` has a key `en` lacks, or when a key's placeholders (such as `{name}`) differ between languages.",
-                                 "The order is fixed and tested: the language saved on the profile, then the choice saved on this phone, then the browser's language, then English. A stored code other than `en`, `te` or `hi` falls back to English without an error. Signing out keeps this phone's choice.",
-                                 "The rules let a signed-in customer change only her own `language`, and only to `en`, `te` or `hi` (rules tests for every identity).",
+                                 "The order is fixed and tested: `language` on her customer record, then the choice saved on this phone, then the browser's languages, then English. A stored code other than `en`, `te` or `hi` falls back to English without an error. Signing out keeps this phone's choice; a guest who links Google keeps her record and so her language (same uid, D-008).",
+                                 "The rules let a customer create or change only her own `language`, and only to `en`, `te` or `hi`, alongside the existing name and phone rules (rules tests for every identity); `specs/architecture.md`'s data model lists the field.",
                                  "The page's `lang` attribute always matches the language shown, so screen readers pronounce it correctly.",
-                                 "Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu and Noto Sans Devanagari (SIL Open Font License) shipped with the app, loaded only when that script is on screen; English visitors download no extra font, the home page still meets CX-001's 2-second goal, and Telugu and Hindi work offline in the installed app (CX-013).",
+                                 "Fonts cost ₹0 and slow nothing: system fonts with the free Noto Sans Telugu and Noto Sans Devanagari (SIL Open Font License) shipped with the app and declared with `unicode-range`, so a page load in English requests no Telugu or Devanagari font and the home page still meets CX-001's 2-second goal; the service worker may cache them after load (CX-013 precaches every built file), so Telugu and Hindi also work offline in the installed app (C-082).",
+                                 "Playwright gains tablet (768 px) and laptop (1280 px) projects for this story's layout checks (C-013: the owner also uses tablets and laptops).",
                                  "The prototype gains the language picker (header menu and `#profile`) in the same PR, before the screen code (AI-RULES 8)."],
                          after=[]),
                 ],
@@ -882,7 +884,7 @@ Then every letter renders in a font made for that script (no empty boxes), and n
                          want="every customer screen in my language",
                          so="I can browse, book and follow my booking without struggling with English",
                          ac="""Given the customer has chosen Telugu or Hindi,
-When she goes through every customer screen (home, menu, gallery, sign-in, booking steps, booking status, my bookings, notifications, profile, reviews, install help, offline, not-found and error pages),
+When she goes through every customer route in `web-ui/src/app/routes.tsx` (everything outside `/owner`), the install help, and the offline, not-found and error screens,
 Then every label, button, message, empty, loading and error state, and accessible name is in that language.
 
 Given text the owner typed (parlour name, service and category names, descriptions, packages, offers) or customers wrote (reviews),
@@ -900,8 +902,8 @@ Then every step works exactly as it does in English, including validation messag
                          want="to choose my own language and see every owner screen in it",
                          so="I can run my day in the language I read best",
                          ac="""Given the owner is signed in,
-When she picks English, Telugu or Hindi from her menu,
-Then every owner screen (sign-in, today, requests, booking details, calendar, customers, customer record, earnings, services, categories, packages, hours, breaks, blocked dates, booking rules, reviews, offers) shows in that language, and the choice is saved on her own profile.
+When she picks English, Telugu or Hindi on her Settings screen (`/owner/settings`),
+Then every route under `/owner` in `web-ui/src/app/routes.tsx` (and the owner sign-in, not-found and error screens) shows in that language, and the choice is saved as `language` on her `users/{uid}` record.
 
 Given the owner and a customer have chosen different languages,
 When each uses the app,
@@ -911,6 +913,7 @@ Given text the owner or customers typed (names, phone numbers, services, notes, 
 When it shows on an owner screen in any language,
 Then it appears exactly as typed (C-083).""",
                          verify=["A test or lint rule fails on hard-coded user-visible text in owner screens outside the message files.",
+                                 "The rules let the owner change only her own `language` on `users/{uid}`, only to `en`, `te` or `hi`, besides `sessionsValidAfter`; nobody else can (rules tests for every identity); `specs/architecture.md` lists the field.",
                                  "Earnings totals, prices, dates and times are formatted for her language and are the same amounts as in English (tested in all three languages).",
                                  "Longer Telugu and Hindi words never truncate or hide an action button (Confirm, Decline, Suggest another time, Done, No-show) at 360 px; buttons keep 44 × 44 px targets.",
                                  "The Telugu and Hindi texts are AI drafts: the PR says so, attaches 360 px screenshots of every owner screen in both languages, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`)."],
@@ -918,7 +921,7 @@ Then it appears exactly as typed (C-083).""",
                     dict(slug="messages-in-language", title="Messages in the reader's language", p="P2", who=CUSTOMER,
                          want="notifications, reminders and WhatsApp texts in my language",
                          so="every message about my booking is clear to me",
-                         ac="""Given a customer whose language is Telugu or Hindi,
+                         ac="""Given a customer whose saved `language` is Telugu or Hindi,
 When a push about her booking is sent (confirmed, declined, new time suggested, expired) or her reminder is sent,
 Then its title and text are in her language, with the day and time formatted for it.
 
@@ -930,14 +933,14 @@ Given a WhatsApp button,
 When the owner messages a customer, or a customer messages the parlour,
 Then the pre-filled text is in the customer's language, with the booking's day, time and services (C-084).
 
-Given a guest who is not signed in,
+Given a guest (not signed in with Google) who chose Telugu or Hindi,
 When she requests a booking,
-Then her current language is saved with the request, and every message about that booking uses it.
+Then her `customers/{uid}` record holds that language, and every message about that booking uses it.
 
 Given a bell notification,
 When the reader opens the bell,
 Then it shows in her current language, including items written before she changed language.""",
-                         verify=["Messages are built from the language code and the booking, never from text sent by the phone; a missing or unknown code, or a missing key, falls back to English and never sends an empty text or a key name (tested on the Worker).",
+                         verify=["The Worker reads the customer's language from her `customers/{uid}` record and the owner's from her `users` record (role `owner`); messages are built from the language code and the booking, never from text sent by the phone; a missing or unknown code, or a missing key, falls back to English and never sends an empty text or a key name (tested on the Worker).",
                                  "The Worker's Telugu and Hindi texts are covered by the same missing-key check as the app's.",
                                  "The Telugu and Hindi message texts are AI drafts: the PR lists every message in all three languages for the family's review, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`)."],
                          after=[]),

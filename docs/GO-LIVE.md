@@ -8,15 +8,15 @@ clarification that explains it.
 
 - [ ] **Telugu and Hindi reviewed by a native speaker in the family** (C-078). Every Telugu and
       Hindi text is an AI draft until then: the app's message files (`te`, `hi`), owner screens,
-      and every push, reminder, morning summary and WhatsApp text (LNG-002, LNG-003, LNG-004).
+      and every push, reminder, morning summary and WhatsApp text (LNG-001, LNG-002, LNG-003, LNG-004).
       Review on a phone, using the screenshots and message lists attached to those PRs, and fix
-      any wording on a `fix/` branch.
+      any wording through a `[BUG]` issue and a `fix/` branch.
 
 ## Real-device checks
 
 - [ ] **"Add to calendar" (CX-009) and "Add to home screen" (CX-013) tested on a real iPhone**
-      (C-080), in Safari and in the installed app. Until then they are proved only by Playwright
-      WebKit at iPhone size.
+      (C-080), in Safari and in the installed app. Until then only the in-page steps (install help,
+      .ics download) are tested in Playwright WebKit; it cannot install the app or open Calendar.
 
 ## Already recorded elsewhere (needs the person's accounts)
 
