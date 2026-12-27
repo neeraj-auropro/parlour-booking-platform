@@ -28,7 +28,7 @@ function left(at: Date, now: Date): string {
  * leaves when it is cancelled (its status changes) or as soon as it has expired (re-checked every 30 s, V-1).
  * Answering them comes with BKG-007/008/009.
  */
-export function OwnerRequests() {
+export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {}) {
   const injected = useContext(RequestStoreContext)
   const store = useMemo(() => injected ?? firebaseRequestStore(), [injected])
   const [data, setData] = useState<RequestData | null>(null)
@@ -149,10 +149,19 @@ export function OwnerRequests() {
     }
   }, [])
 
-  const heading = <h1 className="font-heading text-display">Requests</h1>
+  // ADM-001: on Today the same cards sit under a smaller heading, and the section is left out when nothing waits.
+  const heading = embedded ? (
+    <h2 id="waiting" className="font-heading text-title">
+      Waiting for your answer
+    </h2>
+  ) : (
+    <h1 className="font-heading text-display">Requests</h1>
+  )
+  const frame = embedded ? { 'aria-labelledby': 'waiting' } : {}
+  const Frame = embedded ? 'section' : 'div'
   if (failed)
     return (
-      <div data-area="owner-area" className="flex flex-col gap-4">
+      <Frame {...frame} data-area="owner-area" className="flex flex-col gap-4">
         {heading}
         <ErrorState
           message="Couldn't load the requests. Check your connection."
@@ -161,14 +170,14 @@ export function OwnerRequests() {
             setAttempt((n) => n + 1)
           }}
         />
-      </div>
+      </Frame>
     )
   if (!data)
     return (
-      <div data-area="owner-area" className="flex flex-col gap-4">
+      <Frame {...frame} data-area="owner-area" className="flex flex-col gap-4">
         {heading}
         <Skeleton lines={3} label="Loading requests" />
-      </div>
+      </Frame>
     )
 
   const now = store.now()
@@ -189,8 +198,10 @@ export function OwnerRequests() {
     )
     .sort((a, b) => (a.createdAt ?? now).getTime() - (b.createdAt ?? now).getTime())
 
+  if (embedded && waiting.length === 0 && !toast) return null
+
   return (
-    <div data-area="owner-area" className="flex flex-col gap-4">
+    <Frame {...frame} data-area="owner-area" className="flex flex-col gap-4">
       {heading}
       {toast && (
         <p role="status" className="rounded-control bg-success-soft p-3 text-success">
@@ -198,7 +209,9 @@ export function OwnerRequests() {
         </p>
       )}
       {waiting.length === 0 ? (
-        <EmptyState title="All caught up" text="No requests waiting. New ones appear here straight away." />
+        embedded ? null : (
+          <EmptyState title="All caught up" text="No requests waiting. New ones appear here straight away." />
+        )
       ) : (
         <ul className="flex flex-col gap-3">
           {waiting.map((r) => {
@@ -273,7 +286,7 @@ export function OwnerRequests() {
           })}
         </ul>
       )}
-      {moving.length > 0 && (
+      {!embedded && moving.length > 0 && (
         <section aria-labelledby="moving" className="flex flex-col gap-3">
           <h2 id="moving" className="font-heading text-title">
             Reschedule requests
@@ -326,7 +339,7 @@ export function OwnerRequests() {
           }}
         />
       )}
-      {awaiting.length > 0 && (
+      {!embedded && awaiting.length > 0 && (
         <section aria-labelledby="awaiting" className="flex flex-col gap-3">
           <h2 id="awaiting" className="font-heading text-title">
             Awaiting her answer
@@ -355,6 +368,6 @@ export function OwnerRequests() {
           }}
         />
       )}
-    </div>
+    </Frame>
   )
 }

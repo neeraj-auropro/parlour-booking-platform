@@ -6,12 +6,15 @@ import { routes } from '../app/routes'
 import { AuthBackendContext, type AuthBackend } from '../auth/backend'
 import { fakeAuth as fakeBackend } from '../test/fakeAuth'
 import { axeViolations } from '../test/axe'
+import { QuietOwnerToday } from '../test/ownerToday'
 
 function renderAt(path: string, backend: AuthBackend) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(
     <AuthBackendContext.Provider value={backend}>
-      <RouterProvider router={router} />
+      <QuietOwnerToday>
+        <RouterProvider router={router} />
+      </QuietOwnerToday>
     </AuthBackendContext.Provider>,
   )
   return router
@@ -34,7 +37,7 @@ describe('owner sign-in', () => {
     expect(await axeViolations(document.body, { page: true })).toEqual([])
     await signInWith('owner@parlour.test', 'owner-demo-only')
     expect(backend.signIn).toHaveBeenCalledWith('owner@parlour.test', 'owner-demo-only')
-    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Today/ })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Owner' })).toBeInTheDocument()
   })
 
@@ -46,7 +49,7 @@ describe('owner sign-in', () => {
     })
     await new Promise((r) => setTimeout(r, 200))
     expect(screen.getAllByLabelText('Loading').length).toBeGreaterThan(0)
-    expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Today/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Welcome back' })).not.toBeInTheDocument()
   })
 
@@ -66,7 +69,7 @@ describe('owner sign-in', () => {
       backend.emit({ uid: 'someone', email: 'someone@example.com' })
       expect(await screen.findByRole('link', { name: 'Book now' })).toBeInTheDocument()
       expect(backend.role).toHaveBeenCalledWith('someone')
-      expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: /^Today/ })).not.toBeInTheDocument()
     })
   }
 
@@ -125,11 +128,11 @@ describe('owner sign-in', () => {
     renderAt('/owner', backend)
     backend.emit({ uid: 'owner', email: 'owner@parlour.test' })
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't check your account.")
-    expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Today/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Book now' })).not.toBeInTheDocument()
     fail = false
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Today/ })).toBeInTheDocument()
   })
 
   it('V-2: submitting empty fields asks for them without calling sign-in', async () => {
