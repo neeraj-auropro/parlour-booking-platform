@@ -91,7 +91,7 @@ test('V-1: the owner creates, edits and ends an offer, and the home page follows
 
   // Create
   await page.getByRole('button', { name: 'Add an offer' }).click()
-  await page.getByLabel('Offer').fill(title)
+  await page.getByRole('textbox', { name: 'Offer', exact: true }).fill(title)
   await page.getByLabel('Last day').fill(parlourDay(3))
   await page.getByRole('button', { name: 'Save offer' }).click()
   await expect(page.getByRole('status')).toHaveText('Offer added.')
@@ -109,7 +109,7 @@ test('V-1: the owner creates, edits and ends an offer, and the home page follows
 
     // Edit: a new title and a later last day.
     await page.getByRole('button', { name: `Edit: ${title}` }).click()
-    await page.getByLabel('Offer').fill(edited)
+    await page.getByRole('textbox', { name: 'Offer', exact: true }).fill(edited)
     await page.getByLabel('Last day').fill(parlourDay(5))
     await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByRole('status')).toHaveText('Offer updated.')
