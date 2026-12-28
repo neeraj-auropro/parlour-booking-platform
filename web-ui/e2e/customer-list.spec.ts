@@ -1,5 +1,5 @@
 // ADM-003 end to end on the emulators (seeded owner), at phone sizes: the owner finds a customer by name or
-// number and sees her visit count and last visit (C-085: Done bookings only).
+// number and sees her visit count and last visit (C-086: Done bookings only).
 import { expect, test } from '@playwright/test'
 import { ADMIN, DOCS } from './support'
 

@@ -1,4 +1,4 @@
-/** ADM-003 (C-085): the owner's customer list, worked out on her phone from customers and Done bookings. */
+/** ADM-003 (C-086): the owner's customer list, worked out on her phone from customers and Done bookings. */
 export interface Customer {
   id: string
   name: string

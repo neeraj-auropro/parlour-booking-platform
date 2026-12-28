@@ -8,7 +8,7 @@ import { firebaseCustomerStore } from './firebaseCustomerStore'
 
 /**
  * Prototype `#owner-customers` (ADM-003): search by name or number; each customer with her visit count and last
- * visit (C-085). Her history (tapping a row) is ADM-004.
+ * visit (C-086). Her history (tapping a row) is ADM-004.
  */
 export function OwnerCustomers() {
   const injected = useContext(CustomerStoreContext)

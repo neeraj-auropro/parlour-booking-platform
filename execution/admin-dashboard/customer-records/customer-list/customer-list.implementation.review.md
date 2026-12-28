@@ -16,7 +16,7 @@ Approved under the standing approval D-007 (parent session, 2026-12-27).
     matches" when a search finds none.
   - Phone first, then tablet and laptop (C-013): the list stays one readable column inside the owner layout's
     content width.
-- **Data (C-085, Decided (market practice))**:
+- **Data (C-086, Decided (market practice))**:
   - Customers are the `customers/{uid}` documents (written with a customer's first booking request).
   - A **visit** is a booking the owner marked **Done** (BKG-010); the **last visit** is the latest Done booking's
     date. Requests, cancellations and no-shows are not visits.
@@ -38,7 +38,7 @@ Approved under the standing approval D-007 (parent session, 2026-12-27).
 | `web-ui/src/owner/customers/customers.test.tsx` | unit and screen tests |
 | `web-ui/tests/rules/customer-list.test.ts` | AC-1 rules test |
 | `web-ui/e2e/customer-list.spec.ts` | AC-1 e2e on the emulators |
-| `knowledge/clarification-index.md` | C-085 |
+| `knowledge/clarification-index.md` | C-086 |
 
 ### Tests (written first, seen failing)
 - AC-1 unit: counts and last visit from Done bookings only; search by name (any case) and by number (with +91 or
@@ -78,7 +78,7 @@ An independent review subagent read the diff, the story, the prototype and the r
 | 4 should | A last visit in another year read like this year; the prototype says "today" | "last today", and the year when it isn't this year ("last 2 Dec 2025"), by the parlour's date; tests added |
 | 5 should | Search results weren't announced to screen readers | A polite status: "3 customers" / "1 customer" / "No customer matches “zz”."; tested |
 | 6 nit | "91 98765 43210" and "098765 43210" didn't match | Over 10 digits keeps the last 10 (stored numbers are 10 digits); tested |
-| 7 nit | Reads grow with history | Known limit, already in Risks above (accepted by C-085) |
+| 7 nit | Reads grow with history | Known limit, already in Risks above (accepted by C-086) |
 | 8 nit | Odd string split in a test | Fixed |
 | 9 nit | The Customers link sits in ADM-001's placeholder Today | ADM-001 must keep a Customers link on Today (prototype `#owner-today`) |
 
@@ -107,7 +107,7 @@ evidence (EVIDENCE_STORY=ADM-003): 4 passed → screenshots/
 ```
 
 ### Full local suite again (after merging dev up to #144; slot 1, PARLOUR_PORT_BASE=auto → 22210, 2026-12-28 01:18–02:34)
-The merges brought in #141, #143 and #144. My clarification C-074 clashed with CX-004's and is now **C-085**.
+The merges brought in #141, #143 and #144. My clarification C-074 clashed with CX-004's and is now **C-086**.
 ```
 npm ci            exit 0
 npm run check     under full load: 6 timeouts, then 1 (slots-page "after 10 s" test from #144);
