@@ -80,4 +80,43 @@ describe('week calendar (ADM-002)', () => {
     expect(['confirmed', 'requested', 'done', 'no-show'].every(onCalendar)).toBe(true)
     expect(['suggested', 'declined', 'expired', 'cancelled', undefined, 'x'].some(onCalendar)).toBe(false)
   })
+
+  it('two blocked times with the same hours on one day keep their own ids (review)', () => {
+    const [day] = calendarDays(
+      ['2026-12-30'],
+      [],
+      [
+        block('k1', '2026-12-30', '2026-12-30', '14:00', '15:00', 'Personal work'),
+        block('k2', '2026-12-30', '2026-12-30', '14:00', '15:00', 'Supplier'),
+      ],
+      HOURS,
+    )
+    expect(day.blocks.map((b) => [b.id, b.reason])).toEqual([
+      ['k1', 'Personal work'],
+      ['k2', 'Supplier'],
+    ])
+  })
+
+  it('a closure over several days marks each of them, across the end of the week (review)', () => {
+    const days = calendarDays(
+      weekOf('2026-12-28'),
+      [],
+      [block('k1', '2026-12-31', '2027-01-06', null, null, 'Family trip')],
+      HOURS,
+    )
+    expect(days.map((d) => d.closed)).toEqual([
+      null,
+      'Weekly off',
+      null,
+      'Family trip',
+      'Family trip',
+      'Family trip',
+      'Family trip',
+    ])
+  })
+
+  it('hours not known yet (nothing saved, or an empty phone cache) mark no day as a weekly off (review)', () => {
+    const NONE: WeekHours = { mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null }
+    expect(calendarDays(weekOf('2026-12-28'), [], [], NONE).map((d) => d.closed)).toEqual(Array(7).fill(null))
+  })
 })

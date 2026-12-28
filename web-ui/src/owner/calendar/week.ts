@@ -58,16 +58,18 @@ export function calendarDays(
   hours: WeekHours | null,
 ): CalendarDay[] {
   return week.map((date) => {
-    const weeklyOff = hours !== null && hours[KEYS[dayOf(date)] ?? 'mon'] === null
+    // Hours with no open day are not known yet (nothing saved, or an empty phone cache): no day is a weekly off.
+    const known = hours !== null && Object.values(hours).some((h) => h !== null)
+    const weeklyOff = known && hours[KEYS[dayOf(date)] ?? 'mon'] === null
     const closedDay = dayClosure(date, blocks)
     const inDay = blocks.filter((b) => b.start !== null && b.from <= date && date <= b.to)
     return {
       date,
       closed: closedDay?.reason ?? (weeklyOff ? 'Weekly off' : null),
-      blocks: timeClosures(date, inDay).map((c) => ({
-        id: inDay.find((b) => b.start === c.start && b.end === c.end)?.id ?? `${date}-${c.start}`,
-        ...c,
-      })),
+      // Each block keeps its own id, even when two share the same hours.
+      blocks: inDay
+        .flatMap((b) => timeClosures(date, [b]).map((c) => ({ id: b.id, ...c })))
+        .sort((a, b) => a.start.localeCompare(b.start)),
       bookings: bookings
         .filter((b) => b.date === date && onCalendar(b.status))
         .sort((a, b) => a.start.localeCompare(b.start)),

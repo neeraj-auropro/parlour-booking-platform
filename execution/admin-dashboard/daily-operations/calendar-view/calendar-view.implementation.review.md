@@ -81,10 +81,28 @@ Tests first:
 - `e2e/owner-calendar.spec.ts` AC-1 passes on Android and iPhone. Mutation: letting declined bookings onto the
   calendar makes it fail (Android run).
 
-## Where I stopped (2026-12-28, 05:30, end of the work window)
+Second window (2026-12-28, 15:33–16:20), merged dev 7bcaf0b:
+- **Offline (CX-013):** four screen tests (offline error until the server answers; online 10 s wait; a
+  server-confirmed empty week stays empty; a failed week doesn't mark the next one). The last failed first and
+  found a real bug (one `failed` flag for every week); fixed by keying the failure to its week.
+- **Store:** `firebaseCalendarStore.test.ts` (Firestore mocked): one range query on `date`, status filter, names,
+  name watches stopped, cache meta. Written after the store, so proven by mutations: `<=` to `<` (3 fail), dropping
+  `parts.forget` (caught after tightening the test), dropping `WITH_METADATA` (1 fails).
+- **Independent review** (subagent): nothing must-fix. Should-fix items, each fixed tests first (seen failing):
+  - hours: a failure was swallowed, all-null hours (nothing saved, empty cache) marked every day "Weekly off", and
+    "Weekly off" popped in after the week showed. Now all-null hours mark no weekly off, the week waits for hours,
+    and an hours failure shows the error;
+  - blocks skipped the CX-013 rule: an empty cached answer now waits for the server, as Days off does;
+  - two blocks with the same hours on one day shared an id (duplicate keys): each keeps its own;
+  - nit taken: the heading names both months when the week crosses one ("Calendar · December – January");
+  - nit covered: a closure over several days, across the end of the week, has a unit test (passes as built).
+  - Not changed: "Today" staying stale past midnight with the screen open (Today's screen behaves the same);
+    rules for `blocks` and `settings/parlour` are covered by the SET-008 and SET-006 rules tests.
+- Calendar tests 20/20, shell test 7/7; lint and typecheck clean.
 
-Pushed; draft PR. Still to do, in order:
-1. An offline (CX-013) unit test for the screen and a mocked-Firestore test for `firebaseCalendarStore` (as Today).
-2. Evidence screenshots via `e2e/evidence.spec.ts` (light and dark, both phones; loading, empty, success).
-3. Independent review subagent, then the full local suite with `PARLOUR_PORT_BASE=auto` in an emulator slot.
-4. Status Done with a Verified table, the full checklist in the PR, mark ready, 5/5 green and CLEAN, then report.
+## Where I stopped (2026-12-28, 16:20)
+
+Pushed; draft PR. All three emulator slots were taken this window. Still to do:
+1. Evidence screenshots via `e2e/evidence.spec.ts` (light and dark, both phones; loading, empty, success).
+2. The full local suite with `PARLOUR_PORT_BASE=auto` in an emulator slot (e2e both phones, rules).
+3. Status Done with a Verified table, the full checklist in the PR, mark ready, 5/5 green and CLEAN, then report.

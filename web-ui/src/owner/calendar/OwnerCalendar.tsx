@@ -40,13 +40,15 @@ export function OwnerCalendar() {
   const [list, setList] = useState<{ from: string; rows: CalendarBooking[] } | null>(null)
   const [blocks, setBlocks] = useState<Block[] | null>(null)
   const [hours, setHours] = useState<WeekHours | null>(null)
-  const [failed, setFailed] = useState(false)
+  // Which week's bookings failed to load, and whether the blocks or hours did: a failed week never marks another.
+  const [failedWeek, setFailedWeek] = useState<string | null>(null)
+  const [othersFailed, setOthersFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   // An empty week from the phone's cache is not an answer (CX-013).
   useEffect(() => {
     const gate = serverGate(() => {
-      setFailed(true)
+      setFailedWeek(from)
     })
     const stop = store.watch(
       from,
@@ -56,7 +58,7 @@ export function OwnerCalendar() {
         setList({ from, rows })
       },
       () => {
-        setFailed(true)
+        setFailedWeek(from)
       },
     )
     return () => {
@@ -64,34 +66,47 @@ export function OwnerCalendar() {
       stop()
     }
   }, [store, from, to, attempt])
-  useEffect(
-    () =>
-      blockStore.watch(setBlocks, () => {
-        setFailed(true)
-      }),
-    [blockStore, attempt],
-  )
+  // No blocked times from the phone's cache is not an answer either: closures must never silently vanish.
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setOthersFailed(true)
+    })
+    const stop = blockStore.watch(
+      (next, meta) => {
+        if (gate.shows(!next.length, meta)) setBlocks(next)
+      },
+      () => {
+        setOthersFailed(true)
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [blockStore, attempt])
   useEffect(
     () =>
       hoursStore.watch(setHours, () => {
-        setFailed(true)
+        setOthersFailed(true)
       }),
     [hoursStore, attempt],
   )
 
   const rows = list?.from === from ? list.rows : null
+  const failed = (failedWeek === from && !rows) || (othersFailed && (!blocks || !hours))
   let body
-  if (failed && !rows)
+  if (failed)
     body = (
       <ErrorState
         message="Couldn't load the week. Check your connection."
         onRetry={() => {
-          setFailed(false)
+          setFailedWeek(null)
+          setOthersFailed(false)
           setAttempt((n) => n + 1)
         }}
       />
     )
-  else if (!rows || !blocks) body = <Skeleton lines={4} label="Loading the week" />
+  else if (!rows || !blocks || !hours) body = <Skeleton lines={4} label="Loading the week" />
   else
     body = calendarDays(week, rows, blocks, hours).map((day) => (
       <section
@@ -144,7 +159,9 @@ export function OwnerCalendar() {
 
   return (
     <div data-area="owner-area" className="flex flex-col gap-4">
-      <h1 className="font-heading text-display">Calendar · {monthOf(from)}</h1>
+      <h1 className="font-heading text-display">
+        Calendar · {monthOf(from) === monthOf(to) ? monthOf(from) : `${monthOf(from)} – ${monthOf(to)}`}
+      </h1>
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"
