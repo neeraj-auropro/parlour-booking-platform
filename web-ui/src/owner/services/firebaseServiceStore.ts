@@ -1,6 +1,16 @@
-import { addDoc, collection, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore'
+import {
+  addDoc,
+  collection,
+  deleteField,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  updateDoc,
+} from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
 import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
+import { descriptionOf } from '../../shared/description'
 import type { Category } from '../categories/categoryStore'
 import { SLOT_STEPS } from '../rules/rulesStore'
 import type { Menu, Service, ServiceStore } from './serviceStore'
@@ -45,6 +55,7 @@ export function firebaseServiceStore(): ServiceStore {
               price: Number(d.get('price') ?? 0),
               order: Number(d.get('order') ?? 0),
               visible: d.get('visible') === true,
+              ...descriptionOf(d.get('description')),
             }))
             emit()
           },
@@ -73,7 +84,12 @@ export function firebaseServiceStore(): ServiceStore {
       await addDoc(collection(db, 'services'), service)
     },
     async update(id, changes) {
-      await updateDoc(doc(db, 'services', id), { ...changes })
+      // An emptied description is removed, never stored as '' (CX-002 V-1; the rules refuse an empty one).
+      const { description, ...rest } = changes
+      await updateDoc(doc(db, 'services', id), {
+        ...rest,
+        ...(description === undefined ? {} : { description: description.trim() || deleteField() }),
+      })
     },
     async setVisible(id, visible) {
       await updateDoc(doc(db, 'services', id), { visible })

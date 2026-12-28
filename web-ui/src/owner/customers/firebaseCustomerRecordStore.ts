@@ -7,7 +7,7 @@ import type { PastBooking } from './history'
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
 /**
- * ADM-004 (C-087): owner-only reads (firestore.rules): her record, her bookings (one equality filter: no index,
+ * ADM-004 (C-088): owner-only reads (firestore.rules): her record, her bookings (one equality filter: no index,
  * sorted on the phone) and the owner's note in customerNotes/{uid}, which no customer can ever read (V-1).
  */
 export function firebaseCustomerRecordStore(): CustomerRecordStore {

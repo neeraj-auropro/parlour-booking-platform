@@ -27,7 +27,7 @@ function BackLink() {
 
 /**
  * Prototype `#owner-customer` (ADM-004): who she is, every visit and no-show, and the owner's private note, which
- * only the owner can read (customerNotes/{uid}, C-087).
+ * only the owner can read (customerNotes/{uid}, C-088).
  */
 export function OwnerCustomer() {
   const { uid = '' } = useParams()
@@ -68,7 +68,7 @@ function CustomerRecordScreen({ uid }: { uid: string }) {
     setSaving(true)
     setSaved('idle')
     try {
-      // Only spaces is no note: empty text clears it (C-087).
+      // Only spaces is no note: empty text clears it (C-088).
       const text = note.trim()
       await store.saveNote(uid, text)
       setNote(text)

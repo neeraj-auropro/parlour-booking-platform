@@ -1,5 +1,5 @@
 // ADM-004 end to end on the emulators (seeded owner), at phone sizes: the owner opens a customer from her list and
-// sees every visit and no-show and her private note (C-087); the customer can never read that note (V-1).
+// sees every visit and no-show and her private note (C-088); the customer can never read that note (V-1).
 import { expect, test } from '@playwright/test'
 import { ADMIN, AUTH, DOCS, PROJECT } from './support'
 
