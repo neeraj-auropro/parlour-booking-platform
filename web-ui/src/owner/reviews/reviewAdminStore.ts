@@ -16,11 +16,17 @@ export interface OwnerReview {
   customerName: string
 }
 
+/** The name shown to the owner when a customer's record cannot be read; never published (CX-008). */
+export const UNKNOWN_CUSTOMER = 'Customer'
+
 export interface ReviewAdminStore {
   /** Every review, newest first, as it changes. Returns a function that stops watching. */
   watch(cb: (reviews: OwnerReview[]) => void, onError: () => void): () => void
-  /** Show it on the parlour's page, or hide it (kept in her records either way). */
-  setShown(id: string, shown: boolean): Promise<void>
+  /**
+   * Show it on the parlour's page, or hide it (kept in her records either way). Showing publishes `firstName`
+   * with it (CX-008, C-085), the name customers see; hiding publishes nothing.
+   */
+  setShown(id: string, shown: boolean, firstName?: string): Promise<void>
 }
 
 /** Tests inject a store; the app uses Firestore. */

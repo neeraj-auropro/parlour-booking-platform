@@ -6,7 +6,12 @@ import { routes } from '../../app/routes'
 import { AuthBackendContext, type AuthBackend } from '../../auth/backend'
 import { axeViolations } from '../../test/axe'
 import { fakeAuth, signedInOwner } from '../../test/fakeAuth'
-import { ReviewAdminStoreContext, type OwnerReview, type ReviewAdminStore } from './reviewAdminStore'
+import {
+  ReviewAdminStoreContext,
+  UNKNOWN_CUSTOMER,
+  type OwnerReview,
+  type ReviewAdminStore,
+} from './reviewAdminStore'
 
 const WAITING: OwnerReview = {
   id: 'w1',
@@ -42,7 +47,9 @@ function memoryStore(list: OwnerReview[] | 'never' | 'fail' = [WAITING]) {
       else if (list !== 'never') cb(list)
       return () => undefined
     }),
-    setShown: vi.fn<(id: string, shown: boolean) => Promise<void>>(() => Promise.resolve()),
+    setShown: vi.fn<(id: string, shown: boolean, firstName?: string) => Promise<void>>(() =>
+      Promise.resolve(),
+    ),
   } satisfies ReviewAdminStore & { push: (l: OwnerReview[]) => void }
   return store
 }
@@ -74,11 +81,32 @@ describe('approve reviews', () => {
     expect(await axeViolations(document.body, { page: true })).toEqual([])
 
     await userEvent.click(within(waiting).getByRole('button', { name: 'Show on site' }))
-    expect(store.setShown).toHaveBeenCalledWith('w1', true)
+    expect(store.setShown).toHaveBeenCalledWith('w1', true, 'Meena')
     expect(await screen.findByRole('status')).toHaveTextContent('Shown on your page.')
     store.push([{ ...WAITING, approved: true, decided: true }, SHOWN])
     expect(screen.queryByRole('region', { name: /^Waiting/ })).not.toBeInTheDocument()
     expect(within(group(/^On your page \(2\)/)).getByText('Lovely facial, very gentle.')).toBeInTheDocument()
+  })
+
+  it('AC-1 (CX-008, C-085): Show on site says the first name customers will see, and publishes only that', async () => {
+    const store = memoryStore([{ ...WAITING, customerName: 'Meena Kumari' }, SHOWN])
+    setup(store)
+    const waiting = await screen.findByRole('region', { name: /^Waiting \(1\)/ })
+    expect(within(waiting).getByText('Shows on your page as “Meena”.')).toBeInTheDocument()
+    await userEvent.click(within(waiting).getByRole('button', { name: 'Show on site' }))
+    expect(store.setShown).toHaveBeenCalledWith('w1', true, 'Meena')
+    // Hiding publishes nothing.
+    await userEvent.click(within(group(/^On your page/)).getByRole('button', { name: 'Hide' }))
+    expect(store.setShown).toHaveBeenLastCalledWith('s1', false)
+  })
+
+  it('AC-1 (CX-008): a customer whose name could not be read is never published as "Customer"', async () => {
+    const store = memoryStore([{ ...WAITING, customerName: UNKNOWN_CUSTOMER }])
+    setup(store)
+    const waiting = await screen.findByRole('region', { name: /^Waiting \(1\)/ })
+    expect(within(waiting).queryByText(/Shows on your page as/)).not.toBeInTheDocument()
+    await userEvent.click(within(waiting).getByRole('button', { name: 'Show on site' }))
+    expect(store.setShown).toHaveBeenCalledWith('w1', true, '')
   })
 
   it('AC-1: the Settings hub opens Reviews', async () => {
