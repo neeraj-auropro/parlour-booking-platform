@@ -134,9 +134,17 @@ function CustomerRecordScreen({ uid }: { uid: string }) {
         <div className="min-w-0">
           <h1 className="truncate font-heading text-display">{customer.name}</h1>
           <p className="text-small text-muted">
+            {/* Each part stays whole: a narrow phone may wrap between parts, never inside "1 no-show". */}
             {[customer.phone && formatPhone(customer.phone), countsLine(historyCounts(rows))]
               .filter(Boolean)
-              .join(' · ')}
+              .join(' · ')
+              .split(' · ')
+              .map((part, i) => (
+                <span key={part}>
+                  {i > 0 && ' · '}
+                  <span className="whitespace-nowrap">{part}</span>
+                </span>
+              ))}
           </p>
         </div>
       </div>

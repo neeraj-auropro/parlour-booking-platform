@@ -64,6 +64,10 @@ describe('customer history (unit)', () => {
   })
 })
 
+/** The header's subline, whose parts sit in their own spans so none breaks inside ("1 no-show"). */
+const line = (text: string) => (_: string, el: Element | null) =>
+  el?.tagName === 'P' && el.textContent === text
+
 function recordStore(
   load: CustomerRecordStore['load'],
   saveNote: CustomerRecordStore['saveNote'] = () => Promise.resolve(),
@@ -104,7 +108,7 @@ describe('customer record screen', () => {
     const { container } = renderAt('/owner/customers/c1', store)
     expect(await screen.findByRole('heading', { name: 'Priya Sharma', level: 1 })).toBeVisible()
     expect(store.load).toHaveBeenCalledWith('c1')
-    expect(screen.getByText('98765 43210 · 3 visits · 1 no-show')).toBeVisible()
+    expect(screen.getByText(line('98765 43210 · 3 visits · 1 no-show'))).toBeVisible()
     const history = screen.getByRole('list', { name: 'History' })
     expect(
       within(history)
@@ -181,7 +185,7 @@ describe('customer record screen', () => {
       '/owner/customers/c1',
       recordStore(() => Promise.resolve({ ...RECORD, bookings: [], note: '' })),
     )
-    expect(await screen.findByText('98765 43210 · No visits yet')).toBeVisible()
+    expect(await screen.findByText(line('98765 43210 · No visits yet'))).toBeVisible()
     expect(screen.getByText('No visits yet', { selector: 'p' })).toBeVisible()
     expect(screen.getByRole('textbox', { name: 'Private note' })).toHaveValue('')
   })
