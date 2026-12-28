@@ -22,6 +22,7 @@ export { OwnerRules } from './rules/OwnerRules'
 export { OwnerCustomers } from './customers/OwnerCustomers'
 export { OwnerCustomer } from './customers/OwnerCustomer'
 export { OwnerReviews } from './reviews/OwnerReviews'
+export { OwnerEarnings } from './earnings/OwnerEarnings'
 
 /** Settings hub: one row per area (SET stories add theirs), then the account (ACC-002). */
 export const OwnerSettings = () => (
@@ -96,6 +97,17 @@ export const OwnerSettings = () => (
         <span>
           <span className="block font-semibold">Reviews</span>
           <span className="block text-small text-muted">Choose which reviews customers see</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
+      {/* ADM-005: Earnings lives here until ADM-001's Today screen links it (C-077). */}
+      <Link
+        to="/owner/earnings"
+        className="flex min-h-tap items-center justify-between rounded-card border border-line bg-surface px-4 py-3"
+      >
+        <span>
+          <span className="block font-semibold">Earnings</span>
+          <span className="block text-small text-muted">Money from completed visits</span>
         </span>
         <span aria-hidden="true">›</span>
       </Link>
