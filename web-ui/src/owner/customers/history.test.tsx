@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import { AuthBackendContext } from '../../auth/backend'
 import { axeViolations } from '../../test/axe'
 import { signedInOwner } from '../../test/fakeAuth'
 import { QuietOwnerToday } from '../../test/ownerToday'
+import { OwnerBookingStoreContext, type OwnerBookingStore } from '../booking/ownerBookingStore'
 import {
   CustomerRecordStoreContext,
   type CustomerRecord,
@@ -74,20 +75,27 @@ function recordStore(
   }
 }
 
-function renderAt(path: string, store: CustomerRecordStore, list?: CustomerStore) {
+function renderAt(
+  path: string,
+  store: CustomerRecordStore,
+  list?: CustomerStore,
+  booking?: OwnerBookingStore,
+) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  const page = (
+  let page = (
     <CustomerRecordStoreContext.Provider value={store}>
       <RouterProvider router={router} />
     </CustomerRecordStoreContext.Provider>
   )
-  return render(
+  if (list) page = <CustomerStoreContext.Provider value={list}>{page}</CustomerStoreContext.Provider>
+  if (booking)
+    page = <OwnerBookingStoreContext.Provider value={booking}>{page}</OwnerBookingStoreContext.Provider>
+  const view = render(
     <AuthBackendContext.Provider value={signedInOwner()}>
-      <QuietOwnerToday>
-        {list ? <CustomerStoreContext.Provider value={list}>{page}</CustomerStoreContext.Provider> : page}
-      </QuietOwnerToday>
+      <QuietOwnerToday>{page}</QuietOwnerToday>
     </AuthBackendContext.Provider>,
   )
+  return { ...view, router }
 }
 
 describe('customer record screen', () => {
@@ -123,11 +131,18 @@ describe('customer record screen', () => {
     )
     renderAt('/owner/customers/c1', store)
     const note = await screen.findByRole('textbox', { name: 'Private note' })
+    // The status is in the page from the start, so screen readers announce the change to "Note saved.".
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
     await userEvent.clear(note)
-    await userEvent.type(note, 'Prefers mornings')
+    await userEvent.type(note, '  Prefers mornings ')
     await userEvent.click(screen.getByRole('button', { name: 'Save note' }))
     expect(store.saveNote).toHaveBeenCalledWith('c1', 'Prefers mornings')
-    expect(await screen.findByRole('status')).toHaveTextContent('Note saved.')
+    await waitFor(() => {
+      expect(status).toHaveTextContent('Note saved.')
+    })
+    await userEvent.clear(note)
+    await userEvent.type(note, 'Prefers mornings')
     fail = true
     await userEvent.type(note, ', likes chai')
     await userEvent.click(screen.getByRole('button', { name: 'Save note' }))
@@ -185,5 +200,63 @@ describe('customer record screen', () => {
     expect(await screen.findByRole('heading', { name: 'Priya Sharma', level: 1 })).toBeVisible()
     await userEvent.click(screen.getByRole('link', { name: 'Back to Customers' }))
     expect(await screen.findByRole('heading', { name: 'Customers', level: 1 })).toBeVisible()
+  })
+
+  it("AC-1: from a booking's Customer history, Back returns to that booking", async () => {
+    const booking: OwnerBookingStore = {
+      now: () => new Date('2026-12-28T06:30:00Z'),
+      watch: (_id, cb) => {
+        cb({
+          booking: {
+            id: 'b1',
+            customerId: 'c1',
+            date: '2026-12-28',
+            start: '16:00',
+            minutes: 30,
+            items: [],
+            totalPrice: 300,
+            status: 'confirmed',
+            note: '',
+          },
+          customer: { name: 'Priya Sharma', phone: '9876543210' },
+        })
+        return () => undefined
+      },
+      watchParlourName: (cb) => {
+        cb('Parlour')
+        return () => undefined
+      },
+      markDone: () => Promise.resolve(),
+      markNoShow: () => Promise.resolve(),
+    }
+    renderAt(
+      '/owner/booking/b1',
+      recordStore(() => Promise.resolve(RECORD)),
+      undefined,
+      booking,
+    )
+    await userEvent.click(await screen.findByRole('link', { name: 'Customer history' }))
+    expect(await screen.findByRole('list', { name: 'History' })).toBeVisible()
+    await userEvent.click(screen.getByRole('link', { name: 'Back to booking' }))
+    expect(await screen.findByRole('link', { name: 'Customer history' })).toBeVisible()
+  })
+
+  it("AC-1: opening another customer never shows or saves the previous customer's note", async () => {
+    let second: (r: CustomerRecord) => void = () => undefined
+    const store = recordStore((uid) =>
+      uid === 'c1'
+        ? Promise.resolve(RECORD)
+        : new Promise((resolve) => {
+            second = resolve
+          }),
+    )
+    const { router } = renderAt('/owner/customers/c1', store)
+    expect(await screen.findByRole('textbox', { name: 'Private note' })).toHaveValue(RECORD.note)
+    await router.navigate('/owner/customers/c2')
+    expect(await screen.findByRole('status', { name: 'Loading customer' })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: 'Private note' })).not.toBeInTheDocument()
+    second({ customer: { id: 'c2', name: 'Sneha', phone: '9123456789' }, bookings: [], note: '' })
+    expect(await screen.findByRole('heading', { name: 'Sneha', level: 1 })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Private note' })).toHaveValue('')
   })
 })

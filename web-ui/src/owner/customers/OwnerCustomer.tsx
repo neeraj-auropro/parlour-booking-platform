@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { formatPhone } from '../../booking/phone'
 import { parlourDate } from '../../booking/slots'
 import { Button, ErrorState, Skeleton } from '../../ui'
@@ -10,15 +10,20 @@ import { countsLine, historyCounts, historyLine, historyRows } from './history'
 
 export const MAX_NOTE = 1000
 
-const back = (
-  <Link
-    to="/owner/customers"
-    aria-label="Back to Customers"
-    className="min-h-tap min-w-tap inline-flex shrink-0 items-center justify-center rounded-round border border-line bg-surface"
-  >
-    <span aria-hidden="true">‹</span>
-  </Link>
-)
+/** Back goes where she came from: the booking page ("Customer history") or, otherwise, the list. */
+function BackLink() {
+  const from: unknown = (useLocation().state as { from?: unknown } | null)?.from
+  const toBooking = typeof from === 'string' && from.startsWith('/owner/booking/')
+  return (
+    <Link
+      to={toBooking ? from : '/owner/customers'}
+      aria-label={toBooking ? 'Back to booking' : 'Back to Customers'}
+      className="min-h-tap min-w-tap inline-flex shrink-0 items-center justify-center rounded-round border border-line bg-surface"
+    >
+      <span aria-hidden="true">‹</span>
+    </Link>
+  )
+}
 
 /**
  * Prototype `#owner-customer` (ADM-004): who she is, every visit and no-show, and the owner's private note, which
@@ -26,6 +31,12 @@ const back = (
  */
 export function OwnerCustomer() {
   const { uid = '' } = useParams()
+  // A fresh screen per customer: nothing of the previous customer (record, note, status) carries over.
+  return <CustomerRecordScreen key={uid} uid={uid} />
+}
+
+function CustomerRecordScreen({ uid }: { uid: string }) {
+  const back = <BackLink />
   const injected = useContext(CustomerRecordStoreContext)
   const store = useMemo(() => injected ?? firebaseCustomerRecordStore(), [injected])
   // undefined while loading; null when there is no such customer.
@@ -57,7 +68,10 @@ export function OwnerCustomer() {
     setSaving(true)
     setSaved('idle')
     try {
-      await store.saveNote(uid, note)
+      // Only spaces is no note: empty text clears it (C-087).
+      const text = note.trim()
+      await store.saveNote(uid, text)
+      setNote(text)
       setSaved('saved')
     } catch {
       setSaved('failed')
@@ -86,7 +100,10 @@ export function OwnerCustomer() {
   if (record === undefined)
     return (
       <div data-area="owner-area" className="flex flex-col gap-4">
-        <div className="flex items-center gap-3">{back}</div>
+        <div className="flex items-center gap-3">
+          {back}
+          <h1 className="font-heading text-display">Customer</h1>
+        </div>
         <Skeleton lines={4} label="Loading customer" />
       </div>
     )
@@ -165,11 +182,13 @@ export function OwnerCustomer() {
       <Button variant="secondary" loading={saving} onClick={() => void save()}>
         Save note
       </Button>
-      {saved === 'saved' && (
-        <p role="status" className="rounded-control bg-success-soft p-3 text-success">
-          Note saved.
-        </p>
-      )}
+      {/* Always in the page, so screen readers announce the change to "Note saved.". */}
+      <p
+        role="status"
+        className={saved === 'saved' ? 'rounded-control bg-success-soft p-3 text-success' : ''}
+      >
+        {saved === 'saved' ? 'Note saved.' : ''}
+      </p>
       {saved === 'failed' && (
         <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
           Couldn&apos;t save the note. Try again.

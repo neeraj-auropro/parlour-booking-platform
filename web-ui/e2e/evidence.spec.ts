@@ -124,6 +124,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await shot('1-record')
       await page.getByRole('button', { name: 'Save note' }).click()
       await expect(page.getByText('Note saved.')).toBeVisible()
+      const stored = (await (await fetch(`${DOCS}/customerNotes/ev4-priya`, { headers: ADMIN })).json()) as {
+        fields: { text: { stringValue: string } }
+      }
+      expect(stored.fields.text.stringValue).toBe('Sensitive skin — use honey wax.')
       await shot('2-note-saved')
       await page.goto('/owner/customers/ev4-new')
       await expect(page.getByText('No visits yet', { exact: true })).toBeVisible()

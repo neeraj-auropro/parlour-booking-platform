@@ -73,13 +73,22 @@ describe('customer history rules', () => {
     await h.expect((db) => db.doc(`customerNotes/${UID.customer}`).delete(), NOBODY)
   })
 
-  it('V-1: a note must be text up to 1000 characters with the server time', async () => {
+  it('AC-1: a note must be text up to 1000 characters (Telugu too) with the server time', async () => {
     const note = `customerNotes/${UID.customer}`
     await h.expect(
       (db) => db.doc(note).set({ text: 'x'.repeat(1000), updatedAt: serverTimestamp() }),
       ONLY_OWNER,
     )
     await h.expect((db) => db.doc(note).set({ text: 'x'.repeat(1001), updatedAt: serverTimestamp() }), NOBODY)
+    // She may write in Telugu or Hindi (C-083): the limit counts characters, as the text box does.
+    await h.expect(
+      (db) => db.doc(note).set({ text: 'తె'.repeat(500), updatedAt: serverTimestamp() }),
+      ONLY_OWNER,
+    )
+    await h.expect(
+      (db) => db.doc(note).set({ text: 'తె'.repeat(500) + 'x', updatedAt: serverTimestamp() }),
+      NOBODY,
+    )
     await h.expect((db) => db.doc(note).set({ text: 42, updatedAt: serverTimestamp() }), NOBODY)
     await h.expect((db) => db.doc(note).set({ text: 'ok', updatedAt: new Date('2020-01-01') }), NOBODY)
     await h.expect((db) => db.doc(note).set({ text: 'ok' }), NOBODY)

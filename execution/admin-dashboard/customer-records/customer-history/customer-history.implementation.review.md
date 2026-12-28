@@ -136,3 +136,22 @@ rules  no 1000-character limit    → V-1 size test fails ("owner: expected deni
 app    cancelled counted as visit → 2 history tests fail
 restored: rules 10/10, history 6/6
 ```
+
+### 2026-12-28 night: independent review and fixes
+An independent review subagent read the story, the prototype, C-087, the plan and the diff. It found nothing that must be fixed.
+
+| # | Finding | Done |
+|---|---|---|
+| 1 should | Back always went to the list, even when she came from a booking's "Customer history" | Back returns to that booking ("Back to booking") when she came from it; test added |
+| 2 should | The 1000 limit was tested only with ASCII; she may write Telugu or Hindi (C-083) | Rules cases: 1000 Telugu characters allowed, 1001 refused |
+| 3 should | "Note saved." appeared already filled, which some screen readers don't announce | The status is always in the page and only its text changes; the test asserts that |
+| 4 should | Opening another customer kept the previous record and note until the new load finished | The screen is keyed on the customer; test: no note is shown or saved across customers |
+| nit | Loading had no heading | "Customer" heading while loading |
+| nit | A note of only spaces was saved as is | Saved trimmed: only spaces clears it (C-087) |
+| nit | The evidence block didn't check the write | Re-reads the note and checks its text |
+| nit | The validation test was titled V-1 | Retitled AC-1 (data validation); V-1 tests stay on who can read |
+| nit | A note can be created for an unknown uid | Not changed: the owner saves only from an existing customer's screen, and checking would cost a read on every save |
+| nit | Unsaved text is lost on Back; the V-1 Auth account stays in the emulator | Not changed: no other owner screen warns about unsaved text, and the other specs leave their emulator accounts too |
+
+The 3 new or changed screen tests were run against the previous code and failed (3 failed, 5 passed), then passed
+(customers + booking: 30/30).
