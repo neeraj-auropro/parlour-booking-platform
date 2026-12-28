@@ -2,6 +2,9 @@
 // every state). Skipped unless EVIDENCE_DIR is set, e.g.:
 //   $env:EVIDENCE_DIR='../execution/.../screenshots'; npm run test:e2e
 import { expect, test } from '@playwright/test'
+import { shortDate } from '../src/booking/blocks'
+import { parlourDate } from '../src/booking/slots'
+import { weekOf } from '../src/owner/calendar/week'
 import { ADMIN, DOCS, googlePopup, someone, testDay } from './support'
 
 const DIR = process.env.EVIDENCE_DIR ?? ''
@@ -700,6 +703,118 @@ for (const scheme of ['light', 'dark'] as const) {
       ).toBeVisible()
       await expect(page.getByRole('region', { name: 'Waiting for your answer' })).toBeVisible()
       await shot('2-today')
+      if (info.project.name === 'android' && scheme === 'light') {
+        // C-013: the owner also uses tablets and laptops.
+        await page.setViewportSize({ width: 820, height: 1180 })
+        await shot('3-tablet')
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await shot('4-laptop')
+      }
+    } finally {
+      for (const path of made) await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
+    }
+  })
+
+  test(`ADM-002 week calendar screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ADM-002', 'EVIDENCE_STORY=ADM-002')
+    test.slow()
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const tag = `ev2-${info.project.name}-${scheme}`
+    const made: string[] = []
+    const put = async (path: string, fields: Record<string, unknown>) => {
+      made.push(path)
+      await fetch(`${DOCS}/${path}`, { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields }) })
+    }
+    const day = testDay()
+    const booking = (who: string, status: string, start: string, name: string, price: number) => ({
+      customerId: { stringValue: who },
+      status: { stringValue: status },
+      date: { stringValue: day },
+      start: { stringValue: start },
+      minutes: { integerValue: '60' },
+      items: {
+        arrayValue: {
+          values: [
+            {
+              mapValue: {
+                fields: {
+                  kind: { stringValue: 'service' },
+                  id: { stringValue: 's1' },
+                  name: { stringValue: name },
+                  minutes: { integerValue: '60' },
+                  price: { integerValue: String(price) },
+                },
+              },
+            },
+          ],
+        },
+      },
+      totalPrice: { integerValue: String(price) },
+      note: { stringValue: '' },
+      expiryHours: { integerValue: '4' },
+      createdAt: { timestampValue: new Date().toISOString() },
+    })
+    const calendar = page.getByRole('navigation', { name: 'Owner' }).getByRole('link', { name: 'Calendar' })
+    const next = page.getByRole('button', { name: 'Next week' })
+    try {
+      await page.goto('/owner')
+      await page.getByLabel('Email').fill(OWNER.email)
+      await page.getByLabel('Password').fill(OWNER.password)
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
+      await calendar.click()
+      await expect(page.getByRole('region')).toHaveCount(7)
+      // Loading: once signed in, hold the live channel open and reload (best effort).
+      await page.route('**/google.firestore.v1.Firestore/Listen/**', () => undefined)
+      await page.reload()
+      const loading = page.getByLabel('Loading the week')
+      if (
+        await loading.waitFor({ timeout: 5_000 }).then(
+          () => true,
+          () => false,
+        )
+      )
+        await shot('0-loading')
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await page.reload()
+      await expect(page.getByRole('region')).toHaveCount(7)
+      // Empty: a week far ahead, with nothing booked.
+      for (let i = 0; i < 8; i++) await next.click()
+      await expect(page.getByRole('region')).toHaveCount(7)
+      await shot('1-empty-week')
+      await page.getByRole('button', { name: 'This week' }).click()
+      // Success: the week that holds the test day, with bookings and a blocked time.
+      for (const [id, name] of [
+        ['a', 'Sneha'],
+        ['b', 'Priya'],
+        ['c', 'Lakshmi'],
+      ] as const)
+        await put(`customers/${tag}-${id}`, {
+          name: { stringValue: name },
+          phone: { stringValue: '9876543210' },
+        })
+      await put(`bookings/${tag}-a`, booking(`${tag}-a`, 'requested', '16:00', 'Fruit facial', 900))
+      await put(`bookings/${tag}-b`, booking(`${tag}-b`, 'confirmed', '10:30', 'Eyebrow threading', 100))
+      await put(`bookings/${tag}-c`, booking(`${tag}-c`, 'confirmed', '17:00', 'Hair spa', 1200))
+      await put(`blocks/${tag}`, {
+        from: { stringValue: day },
+        to: { stringValue: day },
+        start: { stringValue: '13:00' },
+        end: { stringValue: '14:00' },
+        reason: { stringValue: 'Personal work' },
+      })
+      const weeks = Math.round(
+        (Date.parse(weekOf(day)[0] ?? day) - Date.parse(weekOf(parlourDate(new Date()))[0] ?? day)) /
+          (7 * 86_400_000),
+      )
+      for (let i = 0; i < weeks; i++) await next.click()
+      const card = page.getByRole('region', { name: new RegExp(`^${shortDate(day)}`) })
+      await expect(card.getByText('Lakshmi')).toBeVisible()
+      await expect(card.getByText(/Personal work/)).toBeVisible()
+      await card.scrollIntoViewIfNeeded()
+      await shot('2-week')
       if (info.project.name === 'android' && scheme === 'light') {
         // C-013: the owner also uses tablets and laptops.
         await page.setViewportSize({ width: 820, height: 1180 })
