@@ -172,6 +172,13 @@ export function OwnerBooking() {
         ) : (
           <p className="text-muted">You can mark it from {timeLabel(b.start)}.</p>
         ))}
+      {/* Prototype #owner-booking: her visits, no-shows and the owner's note (ADM-004). */}
+      <Link
+        to={`/owner/customers/${b.customerId}`}
+        className="inline-flex min-h-tap items-center justify-center rounded-round px-5 font-semibold text-primary"
+      >
+        Customer history
+      </Link>
       {back}
     </div>
   )

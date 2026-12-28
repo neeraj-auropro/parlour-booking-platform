@@ -1,0 +1,138 @@
+# Implementation review: ADM-004 Customer visit history
+
+**Status**: In progress
+
+Story: `specs/admin-dashboard/customer-records/customer-history/customer-history.story.md` · Issue #64 ·
+Branch `story/ADM-004-customer-history`, cut from `dev` at `b8405da` (ADM-003 merged).
+
+`check-deps` when work started:
+```
+🟢 S5 READY   ADM-004  customer-history
+```
+
+## Plan
+
+**Approval:** approved 2026-12-28 under the standing approval D-007, relayed by the parent session
+("Parlour booking platform setup") with the task. Open points are decided by common salon-app practice
+(standing instruction of 2026-12-11) and recorded as C-087.
+
+### Approach
+The owner's customer record (prototype `#owner-customer`) is a new owner screen at `/owner/customers/:uid`.
+It shows:
+- **Header:** avatar initial, name, and her number (formatted `98765 43210`) with "7 visits · 1 no-show".
+- **History:** every past visit and no-show, newest first, each as "15 Nov · Threading, Fruit facial · Done".
+- **Private note:** a text area with a "Save note" button.
+
+The screen reads once:
+- `customers/{uid}`;
+- `bookings where customerId == uid` (the owner may list any bookings; one equality filter, so no index, sorted on the
+  phone as CX-010 does);
+- `customerNotes/{uid}`.
+
+Saving writes `customerNotes/{uid}` = `{ text, updatedAt: serverTimestamp() }`. `customerNotes` is a new collection that
+only the owner may read or write, so the note can never reach a customer (V-1). It is kept out of `customers/{uid}`
+because the customer can read her own record.
+
+**Ways in, as in the prototype:** each row of the ADM-003 list becomes a link to the record, and the owner's booking
+page gets a "Customer history" link.
+
+**Decided (market practice), C-087:**
+1. History lists **Done** and **No-show** bookings only. Requests, suggestions, declined, expired, cancelled and
+   upcoming confirmed bookings are not visits (as C-086 counts visits).
+2. Lines read "15 Nov · services · Done/No-show", with the year when it isn't this year (as C-086). Items are named as
+   booked (the booking's own item names, C-083).
+3. She sees the full number (she already sees it on the booking page). The prototype's masked `98xxxxxx12` is
+   demo data only.
+4. One note per customer, up to 1000 characters, saved by a button with a "Note saved" status. Empty text is
+   allowed: it clears the note. It is stored with the server's time and never shown to the customer.
+5. An unknown uid shows "Customer not found" with the back link.
+
+### Files
+| File | Change |
+|---|---|
+| `firestore.rules` | New `match /customerNotes/{uid}`: owner read; owner create/update with only `text` (string ≤ 1000) and `updatedAt == request.time`; no delete |
+| `web-ui/src/owner/customers/history.ts` | Pure: `historyRows(bookings)` (Done/No-show, newest first), `historyLine(row, today)`, `historyCounts` |
+| `web-ui/src/owner/customers/customerRecordStore.ts` | `CustomerRecordStore { now, load(uid), saveNote(uid, text) }` + context |
+| `web-ui/src/owner/customers/firebaseCustomerRecordStore.ts` | The three reads, and the note write with `serverTimestamp()` |
+| `web-ui/src/owner/customers/OwnerCustomer.tsx` | The screen: states, header, history, note |
+| `web-ui/src/owner/customers/OwnerCustomers.tsx` | Rows become links to `/owner/customers/:uid` |
+| `web-ui/src/owner/booking/OwnerBooking.tsx` | "Customer history" link (prototype `#owner-booking`) |
+| `web-ui/src/owner/pages.tsx`, `web-ui/src/app/routes.tsx` | Export and route `customers/:uid` |
+| `web-ui/src/owner/customers/history.test.tsx` | Unit and screen tests |
+| `web-ui/tests/rules/customer-history.test.ts` | Rules tests, all six identities |
+| `web-ui/tests/rules/default-deny.test.ts` | Remove `customerNotes/c1` from "not opened yet": ADM-004 opens it to the owner only and its own test proves the rest |
+| `web-ui/e2e/customer-history.spec.ts` | E2E on both phones |
+| `web-ui/e2e/evidence.spec.ts` | `EVIDENCE_STORY=ADM-004` screenshots |
+| `knowledge/clarification-index.md` | C-087 |
+
+### Data & rules
+- **Reads:** `customers/{uid}` (owner may get: existing rule); `bookings` where `customerId == uid` (owner may list:
+  existing rule); `customerNotes/{uid}` (new, owner only).
+- **Writes:** `customerNotes/{uid}` `{text, updatedAt}`, owner only. It is a single document with no read-then-write,
+  so no transaction is needed; the server timestamp is checked by the rules.
+
+### Tests (written first, seen failing)
+| ID | File | Title starts with | Asserts | Level |
+|---|---|---|---|---|
+| AC-1 | `history.test.tsx` | `AC-1: every visit and no-show, newest first…` | Rows and lines from mixed statuses; other statuses left out; year rule | unit |
+| AC-1 | `history.test.tsx` | `AC-1: the owner opens a customer's record…` | Header, number, counts, history lines, note shown; axe clean | screen |
+| AC-1 | `history.test.tsx` | `AC-1: she saves a private note…` | `saveNote(uid, text)` called; "Note saved"; error path keeps the text | screen |
+| AC-1 | `history.test.tsx` | loading, error with retry, not found, no visits yet | States | screen |
+| AC-1 | `history.test.tsx` | list row and booking page link to the record | Ways in | screen |
+| AC-1 | `customer-history.test.ts` | `AC-1: the owner reads a customer, her bookings and her note, and saves the note` | Owner allowed | rules |
+| V-1 | `customer-history.test.ts` | `V-1: no customer, guest or visitor can read or write owner notes, not even her own` | All other identities denied (get, set) on their own uid's note and another's | rules |
+| V-1 | `customer-history.test.ts` | `V-1: a note must be text up to 1000 characters with the server's time` | Extra keys, too long, client time: denied | rules |
+| AC-1 | `customer-history.spec.ts` | `AC-1: the owner opens a customer from the list and sees every visit, no-show and her private note` | Seeded Done/No-show/cancelled; history lines; note saved survives reload | e2e |
+| V-1 | `customer-history.spec.ts` | `V-1: the customer cannot read her owner note` | Her ID token: GET and write `customerNotes/{her uid}` → 403 | e2e |
+
+### States
+- **Loading:** skeleton, "Loading customer".
+- **Error:** "Couldn't load this customer." with Try again.
+- **Not found:** "Customer not found" with the back link.
+- **No visits:** "No visits yet" in History.
+- **Note:** save shows "Note saved" (polite status); a failed save shows an alert and keeps the text.
+
+### Risks
+- The note reaching a customer: own collection, owner-only rules, rules tests for all six identities, and an e2e test
+  with a real customer token (V-1).
+- Counting a cancelled or upcoming booking as a visit: a unit test with every status.
+- Reads grow with one customer's history: small (one customer), no index needed.
+
+### Out of scope
+- Editing visits or bookings (BKG stories).
+- Earnings (ADM-005).
+- Translating the screen (LNG-003).
+
+## Implementation log
+
+### 2026-12-28 evening: tests first, then the build
+- **Tests written first**:
+  - `history.test.tsx`: 1 unit and 5 screen tests;
+  - `booking.test.tsx`: the "Customer history" link;
+  - `tests/rules/customer-history.test.ts`: 3 rules tests;
+  - `e2e/customer-history.spec.ts`: AC-1 and V-1;
+  - `default-deny.test.ts`: `customerNotes/c1` removed from "not opened yet".
+- **Seen failing, against stubs and the old rules**:
+```
+vitest  history.test.tsx + booking.test.tsx: 7 failed | 13 passed   (every new test failed; the old ones passed)
+rules   customer-history + default-deny (rules unchanged): 3 failed | 1 passed
+        "owner: expected allowed, was denied" in each of the 3 new tests
+```
+- **Built**:
+  - `history.ts`, `customerRecordStore.ts`, `firebaseCustomerRecordStore.ts` and `OwnerCustomer.tsx`;
+  - the route `customers/:uid` and its `pages.tsx` export;
+  - list rows are now links (with a "›");
+  - "Customer history" on the booking page;
+  - the `customerNotes` rule;
+  - C-087;
+  - ADM-003's day wording moved into a shared `dayLabel()`.
+  - ADM-003's row expectations gained the "›" (an intended change: rows are links now).
+- **After**: `history` + `customers` + `booking` tests 14 + 15 passed; rules (customer-history, default-deny,
+  customers) 10 passed.
+- **Mutation check** (break the code on purpose, then restore it):
+```
+rules  read: if signedIn()        → AC-1, V-1 fail ("guest/customer…: expected denied, was allowed")
+rules  no 1000-character limit    → V-1 size test fails ("owner: expected denied, was allowed")
+app    cancelled counted as visit → 2 history tests fail
+restored: rules 10/10, history 6/6
+```

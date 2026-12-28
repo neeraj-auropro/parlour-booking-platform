@@ -64,6 +64,83 @@ for (const scheme of ['light', 'dark'] as const) {
       for (const path of made) await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
     }
   })
+  test(`ADM-004 customer history (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ADM-004', 'EVIDENCE_STORY=ADM-004')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const made: string[] = []
+    const str = (v: string) => ({ stringValue: v })
+    const put = async (path: string, fields: object) => {
+      made.push(path)
+      const res = await fetch(`${DOCS}/${path}`, {
+        method: 'PATCH',
+        headers: ADMIN,
+        body: JSON.stringify({ fields }),
+      })
+      expect(res.ok).toBe(true)
+    }
+    const items = (...names: string[]) => ({
+      arrayValue: {
+        values: names.map((name) => ({
+          mapValue: {
+            fields: {
+              kind: str('service'),
+              id: str(name),
+              name: str(name),
+              price: { integerValue: '300' },
+              minutes: { integerValue: '30' },
+            },
+          },
+        })),
+      },
+    })
+    await put('customers/ev4-priya', { name: str('Priya'), phone: str('9876543210') })
+    await put('customers/ev4-new', { name: str('Ananya'), phone: str('9988776655') })
+    await put('customerNotes/ev4-priya', {
+      text: str('Sensitive skin — use honey wax.'),
+      updatedAt: { timestampValue: new Date().toISOString() },
+    })
+    const visits = [
+      ['2026-11-15', 'done', ['Threading', 'Fruit facial']],
+      ['2026-10-18', 'done', ['Threading']],
+      ['2026-09-20', 'no-show', ['Waxing']],
+      ['2026-08-02', 'done', ['Hair spa']],
+    ] as const
+    for (const [i, [date, status, names]] of visits.entries())
+      await put(`bookings/ev4-priya-${String(i)}`, {
+        customerId: str('ev4-priya'),
+        status: str(status),
+        date: str(date),
+        start: str('10:00'),
+        items: items(...names),
+      })
+    try {
+      await page.goto('/owner/customers/ev4-priya')
+      await page.getByLabel('Email').fill(OWNER.email)
+      await page.getByLabel('Password').fill(OWNER.password)
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('list', { name: 'History' })).toBeVisible()
+      await shot('1-record')
+      await page.getByRole('button', { name: 'Save note' }).click()
+      await expect(page.getByText('Note saved.')).toBeVisible()
+      await shot('2-note-saved')
+      await page.goto('/owner/customers/ev4-new')
+      await expect(page.getByText('No visits yet', { exact: true })).toBeVisible()
+      await shot('3-no-visits')
+      if (info.project.name === 'android' && scheme === 'light') {
+        // C-013: the owner also uses tablets and laptops.
+        await page.goto('/owner/customers/ev4-priya')
+        await expect(page.getByRole('list', { name: 'History' })).toBeVisible()
+        await page.setViewportSize({ width: 820, height: 1180 })
+        await shot('4-tablet')
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await shot('5-laptop')
+      }
+    } finally {
+      for (const path of made) await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
+    }
+  })
   test(`CX-013 install banner, iPhone steps, offline notice (${scheme})`, async ({ page, context }, info) => {
     test.skip(STORY !== 'CX-013', 'EVIDENCE_STORY=CX-013')
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })

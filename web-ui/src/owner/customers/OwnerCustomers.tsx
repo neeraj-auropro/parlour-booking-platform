@@ -8,7 +8,7 @@ import { firebaseCustomerStore } from './firebaseCustomerStore'
 
 /**
  * Prototype `#owner-customers` (ADM-003): search by name or number; each customer with her visit count and last
- * visit (C-086). Her history (tapping a row) is ADM-004.
+ * visit (C-086). Tapping a row opens her record (ADM-004).
  */
 export function OwnerCustomers() {
   const injected = useContext(CustomerStoreContext)
@@ -67,20 +67,25 @@ export function OwnerCustomers() {
         </p>
         <ul aria-label="Customers" className="flex flex-col gap-2">
           {shown.map((r) => (
-            <li
-              key={r.id}
-              className="flex min-h-tap items-center gap-3 rounded-card border border-line bg-surface px-4 py-3"
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-tap shrink-0 items-center justify-center rounded-round bg-primary-soft font-semibold text-primary"
+            <li key={r.id}>
+              <Link
+                to={`/owner/customers/${r.id}`}
+                className="flex min-h-tap items-center gap-3 rounded-card border border-line bg-surface px-4 py-3"
               >
-                {r.name.trim().charAt(0).toUpperCase() || '?'}
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{r.name}</span>
-                <span className="block text-small text-muted">{visitLine(r, today)}</span>
-              </span>
+                <span
+                  aria-hidden="true"
+                  className="flex size-tap shrink-0 items-center justify-center rounded-round bg-primary-soft font-semibold text-primary"
+                >
+                  {r.name.trim().charAt(0).toUpperCase() || '?'}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{r.name}</span>
+                  <span className="block text-small text-muted">{visitLine(r, today)}</span>
+                </span>
+                <span aria-hidden="true" className="ml-auto text-muted">
+                  ›
+                </span>
+              </Link>
             </li>
           ))}
         </ul>

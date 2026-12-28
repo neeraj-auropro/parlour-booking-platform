@@ -248,3 +248,13 @@ describe('status chip labels', () => {
     }
   })
 })
+
+describe('customer history link', () => {
+  it("AC-1: the booking page links to the customer's history (ADM-004, prototype #owner-booking)", async () => {
+    setup(memoryStore(BEFORE))
+    expect(await screen.findByRole('link', { name: 'Customer history' })).toHaveAttribute(
+      'href',
+      '/owner/customers/c1',
+    )
+  })
+})

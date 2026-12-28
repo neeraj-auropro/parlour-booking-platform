@@ -20,6 +20,7 @@ export { OwnerPackages } from './packages/OwnerPackages'
 export { OwnerOffers } from './offers/OwnerOffers'
 export { OwnerRules } from './rules/OwnerRules'
 export { OwnerCustomers } from './customers/OwnerCustomers'
+export { OwnerCustomer } from './customers/OwnerCustomer'
 export { OwnerReviews } from './reviews/OwnerReviews'
 
 /** Settings hub: one row per area (SET stories add theirs), then the account (ACC-002). */
