@@ -1,6 +1,6 @@
 # Implementation review: ADM-002 Week calendar
-**Status**: In progress
-**Branch**: story/ADM-002-calendar-view  ·  **Issue**: #62  ·  **PR**: —
+**Status**: Done
+**Branch**: story/ADM-002-calendar-view  ·  **Issue**: #62  ·  **PR**: #151
 
 ## Plan
 
@@ -100,9 +100,30 @@ Second window (2026-12-28, 15:33–16:20), merged dev 7bcaf0b:
     rules for `blocks` and `settings/parlour` are covered by the SET-008 and SET-006 rules tests.
 - Calendar tests 20/20, shell test 7/7; lint and typecheck clean.
 
-## Where I stopped (2026-12-28, 16:20)
+Third window (2026-12-28, 19:15 onwards): dev had not moved (7bcaf0b). Evidence spec block added; slot-2 run a8:
+- **Touched spec** `owner-calendar.spec.ts`: 2 passed (both phones). **Evidence**: 4 passed, 10 screenshots.
+- **Full suite** (`PARLOUR_PORT_BASE=auto`, ports 22700–): `npm run check` exit 0 (unit 609/609, lint, typecheck,
+  format); build exit 0; worker 60/60; plan (generate no diff, lint-plan, test-tools) exit 0; rules 144/144.
+- **e2e**: 196 passed, 6 failed, all on iPhone and all in specs this story does not touch (double-booking,
+  hide-service, owner-sign-in, packages ×2, profile). Re-run alone: double-booking 2/2, hide-service 2/2,
+  packages 4/4, profile 4/4; owner-sign-in AC-1 on iPhone is the known local Windows WebKit failure (data-stream
+  rewind), as on dev.
+- The loading screenshot is best effort and was not caught this run (the week arrived too fast); the loading
+  skeleton is proven by the unit tests.
 
-Pushed; draft PR. All three emulator slots were taken this window. Still to do:
-1. Evidence screenshots via `e2e/evidence.spec.ts` (light and dark, both phones; loading, empty, success).
-2. The full local suite with `PARLOUR_PORT_BASE=auto` in an emulator slot (e2e both phones, rules).
-3. Status Done with a Verified table, the full checklist in the PR, mark ready, 5/5 green and CLEAN, then report.
+## Verified
+
+| Item | Evidence |
+|---|---|
+| AC-1 | `week.test.ts` AC-1 (day contents; status filter) and review tests; `calendar.test.tsx` AC-1 (seven day regions, order and chips, declined left out, Weekly off, holiday, block link to Days off, No bookings, axe, tapping opens the booking) and week navigation; `tests/rules/calendar.test.ts` AC-1 (owner lists a week, five roles refused); `e2e/owner-calendar.spec.ts` AC-1 on both phones. Mutations caught: rules `allow list: if signedIn()`; declined on the calendar (e2e); store `<=`→`<`, `parts.forget`, `WITH_METADATA`. |
+| ui: prototype `#owner-calendar` | `screenshots/`: heading with month(s), week buttons, one card per day with closed chip, blocked time and booking rows with chips; Day toggle left to Today (C-086) |
+| ui: states | loading skeleton, empty week, error with Try again (bookings, blocks or hours failing), offline (CX-013) for bookings and blocks, a failed week never marks another: unit tests; empty and success screenshots |
+| ui: 360 px Android + iPhone, light + dark | e2e on both projects; screenshots for each phone and theme; tablet 820×1180 and laptop 1280×800 (C-013) |
+| ui: console, layout shift | rows wait for every name; the week waits for bookings, blocks and hours, so nothing pops in; each block keeps its own key |
+| ui: keyboard, names, contrast | axe in the AC-1 unit test; every row and block is a link with its text as name; each day is a region named by its h2; buttons are `Button`; token colours, reduced motion in evidence |
+| data | no rules change: owner list on `bookings` (range on `date`, no composite index), owner get on `customers`, `blocks` and `settings/parlour` (SET-008, SET-006 rules tests); rules test for all roles; read only, so no transactions or timestamps; no personal data made public |
+| process | READY at start; branch from dev 9131b56, dev 7bcaf0b merged; plan approved (D-007); tests seen failing first (store test proven by mutations); independent review, fixes tests first; run a8 above |
+
+## Final state
+
+Pushed as `story/ADM-002-calendar-view`, PR #151 into dev (`Closes #62`).
