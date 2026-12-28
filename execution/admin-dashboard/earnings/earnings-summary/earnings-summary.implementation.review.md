@@ -190,3 +190,10 @@ the full unit run while e2e shared the machine; alone it takes 60 ms, and a full
   `findByRole('heading')` and saw "Number of calls: 0", because the heading commits before the subscribing
   effect runs. The AC-1 check and the midnight test's last-call check now wait for the call (`waitFor`); the
   India-time check stays direct, since its region appears only after `watch` has delivered data.
+
+## Final full suite (28 Dec, 21:03–21:49)
+On bc299e7 (dev b8405da, ADM-003, merged), own ports, in a slot: check 614/614 (without .env, `--maxWorkers=2`),
+build, test-tools, generate (no diff), lint-plan PASS; rules 147/147; e2e 205 passed, 5 failed, all iPhone and
+none in this story: double-booking, google-sign-in (2 tests) and pending-requests passed alone on iPhone
+(21:44–21:49); owner-sign-in is the known Windows-WebKit failure that passes in CI. Earnings passed on both
+phones.
