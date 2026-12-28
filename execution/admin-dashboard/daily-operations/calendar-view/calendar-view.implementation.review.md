@@ -17,7 +17,7 @@ Approved under standing approval D-007 (parent session, 2026-12-28).
   - the day's bookings in time order (time, customer name, services, status chip), each a link to
     `/owner/booking/:id`;
   - nothing booked: "No bookings".
-- **Which bookings (C-086, market practice):** as Today (C-076), confirmed, done and no-show, plus **requested**
+- **Which bookings (C-088, market practice):** as Today (C-076), confirmed, done and no-show, plus **requested**
   ones with their "Requested" chip: salon calendars show pending bookings as tentative, so she can plan around them.
   Suggested, declined, expired and cancelled ones don't show.
 - **Pure helper** `owner/calendar/week.ts`: `weekOf(date)` (Monday–Sunday dates) and
@@ -26,7 +26,7 @@ Approved under standing approval D-007 (parent session, 2026-12-28).
   (single field, no composite index), statuses checked on the phone, names from `customers/{uid}`, as Today.
   Blocks come from `firebaseBlockStore().watch` and hours from `firebaseHoursStore().watch`, as they are.
 - **Offline (CX-013):** the same `serverGate` rule as Today: an empty week from the cache is not an answer.
-- **The Day / Week toggle** in the prototype: Day is the Today tab (ADM-001), so the screen is the week only (C-086).
+- **The Day / Week toggle** in the prototype: Day is the Today tab (ADM-001), so the screen is the week only (C-088).
 
 ### Files
 | File | Change |
@@ -40,7 +40,7 @@ Approved under standing approval D-007 (parent session, 2026-12-28).
 | `web-ui/src/owner/pages.tsx` | `OwnerCalendar` from `calendar/` |
 | `web-ui/tests/rules/calendar.test.ts` (new) | the owner may list a week's bookings; others may not |
 | `web-ui/e2e/owner-calendar.spec.ts` (new) | AC-1 on both phones |
-| `knowledge/clarification-index.md` | C-086 |
+| `knowledge/clarification-index.md` | C-088 |
 
 ### Data & rules
 - Reads `bookings` (owner list), `customers/{uid}`, `blocks`, `settings` hours: all already allowed for the owner.
@@ -71,7 +71,7 @@ Approved under standing approval D-007 (parent session, 2026-12-28).
 - `owner/calendar/week.ts` (`weekOf`, `calendarDays`, `onCalendar`), `calendarStore.ts`, `firebaseCalendarStore.ts`
   (one range query on `date`, names as Today) and `OwnerCalendar.tsx`, as planned. `/owner/calendar` shows it.
 - The shell test now opens the Settings hub, because the calendar loads data.
-- C-086 recorded in `knowledge/clarification-index.md`.
+- C-088 recorded in `knowledge/clarification-index.md`.
 
 Tests first:
 - `week.test.ts` failed (module missing) and `calendar.test.tsx` failed against the placeholder (2/2). Both pass
@@ -111,12 +111,15 @@ Third window (2026-12-28, 19:15 onwards): dev had not moved (7bcaf0b). Evidence 
 - The loading screenshot is best effort and was not caught this run (the week arrived too fast); the loading
   skeleton is proven by the unit tests.
 
+Merged dev b8405da (#142 ADM-003). It had recorded its own decision as C-086 first, so this story's decision is
+renumbered **C-088** (claimed in the shared claims file).
+
 ## Verified
 
 | Item | Evidence |
 |---|---|
 | AC-1 | `week.test.ts` AC-1 (day contents; status filter) and review tests; `calendar.test.tsx` AC-1 (seven day regions, order and chips, declined left out, Weekly off, holiday, block link to Days off, No bookings, axe, tapping opens the booking) and week navigation; `tests/rules/calendar.test.ts` AC-1 (owner lists a week, five roles refused); `e2e/owner-calendar.spec.ts` AC-1 on both phones. Mutations caught: rules `allow list: if signedIn()`; declined on the calendar (e2e); store `<=`→`<`, `parts.forget`, `WITH_METADATA`. |
-| ui: prototype `#owner-calendar` | `screenshots/`: heading with month(s), week buttons, one card per day with closed chip, blocked time and booking rows with chips; Day toggle left to Today (C-086) |
+| ui: prototype `#owner-calendar` | `screenshots/`: heading with month(s), week buttons, one card per day with closed chip, blocked time and booking rows with chips; Day toggle left to Today (C-088) |
 | ui: states | loading skeleton, empty week, error with Try again (bookings, blocks or hours failing), offline (CX-013) for bookings and blocks, a failed week never marks another: unit tests; empty and success screenshots |
 | ui: 360 px Android + iPhone, light + dark | e2e on both projects; screenshots for each phone and theme; tablet 820×1180 and laptop 1280×800 (C-013) |
 | ui: console, layout shift | rows wait for every name; the week waits for bookings, blocks and hours, so nothing pops in; each block keeps its own key |

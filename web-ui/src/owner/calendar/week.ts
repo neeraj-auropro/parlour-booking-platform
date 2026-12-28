@@ -32,7 +32,7 @@ export interface CalendarDay {
   bookings: CalendarBooking[]
 }
 
-/** Statuses on the calendar: the day's appointments (C-076) and requests still waiting, as tentative (C-086). */
+/** Statuses on the calendar: the day's appointments (C-076) and requests still waiting, as tentative (C-088). */
 export const CALENDAR_STATUSES = ['confirmed', 'requested', 'done', 'no-show'] as const
 
 export function onCalendar(status: unknown): boolean {
