@@ -25,6 +25,7 @@ const HOME: ParlourHome = {
   breaks: [{ start: '13:30', end: '14:30' }],
   blocks: [],
   offers: [],
+  reviews: [],
 }
 // Monday 21 Dec 2026, 11:00 in the parlour (+05:30).
 const MON_11 = new Date('2026-12-21T11:00:00+05:30')
@@ -211,11 +212,12 @@ describe('home data', () => {
       settings: Promise.resolve(body('Early')),
       blocks: Promise.resolve(new Response('{}')),
       offers: Promise.resolve(new Response('[]')),
+      reviews: Promise.resolve(new Response('[]')),
     }))
     expect((await store.load())?.name).toBe('Early')
     expect(get).not.toHaveBeenCalled()
     expect((await store.load())?.name).toBe('Fresh')
-    expect(get).toHaveBeenCalledTimes(3) // settings, blocks and offers (CX-004), afresh
+    expect(get).toHaveBeenCalledTimes(4) // settings, blocks, offers (CX-004) and reviews (CX-008), afresh
   })
 
   it('AC-1: an early read is used only on a fresh page load, never one left over from minutes ago', () => {
@@ -490,6 +492,7 @@ describe('offers on the home page (CX-004)', () => {
     const early = {
       settings: Promise.resolve(new Response(JSON.stringify({ fields: { name: { stringValue: 'Early' } } }))),
       blocks: Promise.resolve(new Response('[]')),
+      reviews: Promise.resolve(new Response('[]')),
       offers: Promise.resolve(
         new Response(
           JSON.stringify([

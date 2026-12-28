@@ -79,7 +79,9 @@ describe('leave a review (CX-012)', () => {
     })
     expect(await screen.findByRole('heading', { name: 'Thank you!' })).toBeInTheDocument()
     expect(
-      screen.getByText("Your review shows on the parlour's page once she approves it."),
+      screen.getByText(
+        "Your review shows on the parlour's page, with your first name, once she approves it.",
+      ),
     ).toBeInTheDocument()
     expect(screen.getByLabelText('4 out of 5 stars')).toBeInTheDocument()
     expect(screen.getByText('Lovely, very gentle.')).toBeInTheDocument()

@@ -133,4 +133,13 @@ describe('firebaseReviewAdminStore', () => {
     await firebaseReviewAdminStore().setShown('w1', true)
     expect(updates).toEqual([{ path: 'reviews/w1', data: { approved: true, decidedAt: 'server-time' } }])
   })
+
+  it('AC-1 (CX-008): showing with a first name writes it with the approval; hiding never adds one', async () => {
+    await firebaseReviewAdminStore().setShown('w1', true, 'Meena')
+    await firebaseReviewAdminStore().setShown('s1', false, 'Asha')
+    expect(updates).toEqual([
+      { path: 'reviews/w1', data: { approved: true, decidedAt: 'server-time', firstName: 'Meena' } },
+      { path: 'reviews/s1', data: { approved: false, decidedAt: 'server-time' } },
+    ])
+  })
 })
