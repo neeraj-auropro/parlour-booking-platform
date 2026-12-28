@@ -73,13 +73,16 @@ describe('earnings screen', () => {
     const store = memoryStore()
     setup(store)
     expect(await screen.findByRole('heading', { name: 'Earnings', level: 1 })).toBeInTheDocument()
-    // From the earlier of Monday 21 Dec and 1 Dec, up to today: future bookings are not read.
-    expect(store.watch).toHaveBeenCalledWith(
-      '2026-12-01',
-      '2026-12-23',
-      expect.any(Function),
-      expect.any(Function),
-    )
+    // From the earlier of Monday 21 Dec and 1 Dec, up to today: future bookings are not read. The heading can
+    // show before React runs the effect that subscribes, so wait for the call rather than expect it at once.
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenCalledWith(
+        '2026-12-01',
+        '2026-12-23',
+        expect.any(Function),
+        expect.any(Function),
+      )
+    })
     expect(await screen.findByRole('button', { name: /^Today/ })).toHaveAccessibleName('Today ₹900')
     expect(period(/^This week/)).toHaveAccessibleName('This week ₹1,550')
     expect(period(/^This month/)).toHaveAccessibleName('This month ₹3,050')
@@ -205,11 +208,14 @@ describe('earnings screen', () => {
       document.dispatchEvent(new Event('visibilitychange'))
     })
     expect(await screen.findByRole('button', { name: 'Today ₹0' })).toBeInTheDocument()
-    expect(store.watch).toHaveBeenLastCalledWith(
-      '2026-12-01',
-      '2026-12-24',
-      expect.any(Function),
-      expect.any(Function),
-    )
+    // The new day can render (from the bookings already read) before the effect re-subscribes for it.
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenLastCalledWith(
+        '2026-12-01',
+        '2026-12-24',
+        expect.any(Function),
+        expect.any(Function),
+      )
+    })
   })
 })
