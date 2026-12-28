@@ -1,6 +1,6 @@
-// The booking store's watchParlour, with Firestore mocked: a missing settings document is passed on as null (not as
+// The booking store's watchParlour and watch, with Firestore mocked: a missing document is passed on as null (not as
 // default values), with whether the answer came from the phone's cache, so her status page can tell an empty cache
-// from a parlour that has set nothing (CX-013).
+// from a parlour that has set nothing, or a booking that is gone (CX-013).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnswerMeta } from '../firebase/serverAnswer'
 import type { ParlourContact } from './bookingStore'
@@ -10,6 +10,10 @@ const listeners = new Map<string, Listener>()
 
 vi.mock('../firebase', () => ({ getFirebase: () => ({ db: {} }) }))
 vi.mock('firebase/firestore', () => ({
+  // readBooking checks `instanceof Timestamp`; nothing in these snapshots is one.
+  Timestamp: function Timestamp() {
+    return {}
+  },
   doc: (_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` }),
   onSnapshot: (ref: { path: string }, ...args: unknown[]) => {
     const options = typeof args[0] === 'function' ? undefined : args[0]
@@ -72,6 +76,47 @@ describe('firebaseBookingStore.watchParlour', () => {
   it('a failed read is passed on as an error', () => {
     const { failed } = watch()
     listeners.get('settings/parlour')?.error()
+    expect(failed).toHaveBeenCalledOnce()
+  })
+})
+
+describe('firebaseBookingStore.watch (her booking)', () => {
+  const booking = (data: Record<string, unknown> | undefined, fromCache: boolean) => {
+    listeners.get('bookings/b1')?.next({
+      exists: () => data !== undefined,
+      data: () => data,
+      get: (f: string) => data?.[f],
+      metadata: { fromCache },
+    })
+  }
+  function watchBooking() {
+    const seen: [string | null, AnswerMeta | undefined][] = []
+    const failed = vi.fn()
+    firebaseBookingStore().watch('b1', (b, meta) => seen.push([b ? b.status : null, meta]), failed)
+    return { seen, failed }
+  }
+
+  it('listens with metadata changes', () => {
+    watchBooking()
+    expect(listeners.get('bookings/b1')?.options).toEqual({ includeMetadataChanges: true })
+  })
+
+  it('passes on whether the answer came from the cache, for a missing booking and for hers', () => {
+    const { seen } = watchBooking()
+    booking(undefined, true)
+    booking({ status: 'confirmed', date: '2026-12-16', start: '16:00' }, false)
+    expect(seen).toEqual([
+      [null, { fromCache: true }],
+      ['confirmed', { fromCache: false }],
+    ])
+  })
+
+  it('the server refusing (not hers) is a server answer of null; other errors are errors', () => {
+    const { seen, failed } = watchBooking()
+    const l = listeners.get('bookings/b1') as unknown as { error: (e: unknown) => void }
+    l.error({ code: 'permission-denied' })
+    expect(seen).toEqual([[null, { fromCache: false }]])
+    l.error({ code: 'unavailable' })
     expect(failed).toHaveBeenCalledOnce()
   })
 })

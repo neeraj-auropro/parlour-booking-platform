@@ -16,7 +16,8 @@ import { rulesForCustomers } from './requestRules'
 import { formatMinutes } from './packages'
 import { FULL_NOTE, MAX_ITEMS, readSelection, rupees, selectionTotals, writeSelection } from './selection'
 import { SlotTaken } from './requestBooking'
-import { readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
+import { mayBeEmptyCache, readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
+import { serverGate } from '../firebase/serverAnswer'
 
 const CARD = 'flex flex-col gap-2 rounded-card border border-line bg-surface p-4'
 const EYEBROW = 'text-small font-semibold text-muted uppercase'
@@ -99,25 +100,44 @@ export default function ConfirmPage() {
       live = false
     }
   }, [customers, uid, attempt])
-  useEffect(
-    () =>
-      slots.watch(setData, () => {
-        setLoadFailed(true)
-      }),
-    [slots, attempt],
-  )
-  const slotDate = slot?.date ?? null
+  // An empty answer from the phone's cache (settings, blocks, menu or the day's holds) is not an answer (CX-013): a
+  // request made on it could carry the default expiry hours or a time already held. Wait for the server, or fail.
   useEffect(() => {
-    if (!slotDate) return
-    return slots.watchHeld(
-      slotDate,
-      (h) => {
-        setHeld({ date: slotDate, held: h })
+    const gate = serverGate(() => {
+      setLoadFailed(true)
+    })
+    const stop = slots.watch(
+      (next, meta) => {
+        if (gate.shows(mayBeEmptyCache(next), meta)) setData(next)
       },
       () => {
         setLoadFailed(true)
       },
     )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [slots, attempt])
+  const slotDate = slot?.date ?? null
+  useEffect(() => {
+    if (!slotDate) return
+    const gate = serverGate(() => {
+      setLoadFailed(true)
+    })
+    const stop = slots.watchHeld(
+      slotDate,
+      (h, meta) => {
+        if (gate.shows(Object.keys(h).length === 0, meta)) setHeld({ date: slotDate, held: h })
+      },
+      () => {
+        setLoadFailed(true)
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
   }, [slots, slotDate, attempt])
 
   const totals = data ? selectionTotals(readSelection(), data.menu) : null

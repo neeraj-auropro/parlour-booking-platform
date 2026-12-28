@@ -246,11 +246,13 @@ export function firebaseBookingStore(): BookingStore {
     watch: (id, cb, onError) =>
       onSnapshot(
         doc(db, 'bookings', id),
+        WITH_METADATA,
         (snap) => {
-          cb(readBooking(snap))
+          cb(readBooking(snap), { fromCache: snap.metadata.fromCache })
         },
         (e) => {
-          if (refused(e)) cb(null)
+          // Refused by the server: not hers (or gone) — a real answer.
+          if (refused(e)) cb(null, { fromCache: false })
           else onError()
         },
       ),

@@ -9,24 +9,12 @@ import { formatMinutes } from './packages'
 import { rulesForCustomers } from './requestRules'
 import { leftOutNote, type RebookState } from './rebook'
 import { readSelection, selectionTotals } from './selection'
-import { readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
+import { mayBeEmptyCache, readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
 
 const PRIMARY =
   'inline-flex min-h-tap items-center rounded-round bg-primary px-5 font-semibold text-primary-ink'
 
 type Slot = { date: string; time: string }
-
-/**
- * What the phone's empty cache looks like: no hours (a missing settings document reads as closed every day), no
- * blocks, or no menu. From the cache that is not an answer — times could show as free, or the day as closed (CX-013).
- */
-function mayBeEmptyCache(d: SlotData) {
-  return (
-    !d.blocks.length ||
-    Object.values(d.settings.hours).every((h) => !h) ||
-    (!d.menu.services.length && !d.menu.packages.length)
-  )
-}
 
 /**
  * Prototype `#book-slots` (BKG-002): a strip of days and the free start times that fit the chosen services;

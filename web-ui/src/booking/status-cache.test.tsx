@@ -196,3 +196,80 @@ describe("booking status page: the parlour's settings are not known yet", () => 
     expect(screen.queryByRole('status', { name: "Loading the parlour's details" })).not.toBeInTheDocument()
   })
 })
+
+/** Her booking arrives through `pushBooking`; calling it before the screen has subscribed throws. */
+function bookingLater() {
+  const s = store()
+  let send: (b: SavedBooking | null, meta?: AnswerMeta) => void = () => {
+    throw new Error('pushBooking() before the screen called watch()')
+  }
+  const watch = vi.fn((_id: string, cb: (b: SavedBooking | null, meta?: AnswerMeta) => void) => {
+    send = cb
+    return () => undefined
+  })
+  return Object.assign(s, {
+    watch,
+    pushBooking: (b: SavedBooking | null, meta?: AnswerMeta) => {
+      act(() => {
+        send(b, meta)
+      })
+    },
+  })
+}
+
+async function open(s: ReturnType<typeof bookingLater>) {
+  const router = createMemoryRouter(routes, { initialEntries: ['/booking/b1'] })
+  render(
+    <BookingStoreContext.Provider value={s}>
+      <RouterProvider router={router} />
+    </BookingStoreContext.Provider>,
+  )
+  expect(await screen.findByRole('status', { name: 'Loading your booking' })).toBeInTheDocument()
+  await waitFor(() => {
+    expect(s.watch).toHaveBeenCalled()
+  })
+}
+
+const COULD_NOT_BOOKING = /Couldn't load this booking/
+
+describe('booking status page: her booking is not kept on this phone', () => {
+  it('offline, an empty cache is not "Booking not found": it says it couldn\'t load, then the server\'s answer shows', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const s = bookingLater()
+    await open(s)
+    s.pushBooking(null, { fromCache: true })
+    expect(screen.queryByRole('heading', { name: 'Booking not found' })).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(COULD_NOT_BOOKING)
+    s.pushBooking(BOOKING, { fromCache: false })
+    expect(screen.getByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
+  })
+
+  it("'online' with no answer from the server: keeps loading, then after 10 s says it couldn't load", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    const s = bookingLater()
+    await open(s)
+    s.pushBooking(null, { fromCache: true })
+    expect(screen.getByRole('status', { name: 'Loading your booking' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Booking not found' })).not.toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(COULD_NOT_BOOKING)
+  })
+
+  it('the server saying there is no such booking shows "Booking not found"', async () => {
+    const s = bookingLater()
+    await open(s)
+    s.pushBooking(null, { fromCache: false })
+    expect(screen.getByRole('heading', { name: 'Booking not found' })).toBeInTheDocument()
+  })
+
+  it('her booking kept on the phone shows offline', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const s = bookingLater()
+    await open(s)
+    s.pushBooking(BOOKING, { fromCache: true })
+    expect(screen.getByRole('heading', { name: "You're booked!" })).toBeInTheDocument()
+  })
+})

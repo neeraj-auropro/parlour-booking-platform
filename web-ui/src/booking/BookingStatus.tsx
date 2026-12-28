@@ -115,19 +115,27 @@ export default function BookingStatus() {
     }
   }
 
-  useEffect(
-    () =>
-      store.watch(
-        id,
-        (b) => {
-          setBooking({ id, b })
-        },
-        () => {
-          setFailed(true)
-        },
-      ),
-    [store, id, attempt],
-  )
+  useEffect(() => {
+    // "Not found" from the phone's empty cache is not an answer (CX-013): wait for the server, or say it couldn't load.
+    const gate = serverGate(() => {
+      setFailed(true)
+    })
+    const stop = store.watch(
+      id,
+      (b, meta) => {
+        if (!gate.shows(b === null, meta)) return
+        setFailed(false)
+        setBooking({ id, b })
+      },
+      () => {
+        setFailed(true)
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, id, attempt])
 
   if (failed)
     return (
@@ -366,7 +374,7 @@ export default function BookingStatus() {
         ['requested', 'suggested', 'confirmed'].includes(b.status) &&
         (parlourUnreachable ? (
           <ErrorState
-            message="Couldn't load the parlour's details, so cancelling, changing the time and messaging must wait. Check your connection."
+            message="Couldn't load the parlour's details, so some actions must wait. Check your connection."
             onRetry={() => {
               setParlourUnreachable(false)
               setParlourAttempt((n) => n + 1)
