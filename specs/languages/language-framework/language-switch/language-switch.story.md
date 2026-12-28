@@ -120,7 +120,7 @@ Defects that pass casual review. Each needs its own test.
 | [ADM-004](../../../admin-dashboard/customer-records/customer-history/customer-history.story.md) | Customer visit history | Cross-module | S5 |
 | [ADM-005](../../../admin-dashboard/earnings/earnings-summary/earnings-summary.story.md) | Earnings summary | Cross-module | S5 |
 
-**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`, `admin-dashboard`
+**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`
 
 **This story unblocks:**
 

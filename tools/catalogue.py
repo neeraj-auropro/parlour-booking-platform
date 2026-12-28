@@ -828,13 +828,48 @@ Then she sees today's, this week's and this month's totals, plus top services by
                          after=[]),
                 ],
             },
+            {
+                # C-013 (answered 2026-12-29): on tablets and laptops the owner screens use the wider space.
+                "slug": "owner-layout", "name": "Owner Layout",
+                "purpose": "Owner screens that suit her phone, tablet and laptop alike (C-013).",
+                "stories": [
+                    dict(slug="owner-wide-layout", title="Owner screens use the wider space on tablet and laptop", p="P1",
+                         who=OWNER,
+                         want="the owner screens to use the whole screen on my tablet and laptop, not a narrow phone column",
+                         so="I can see more of my day at once and work comfortably on any device",
+                         ac="""Given the owner is signed in on a screen 768 px wide or wider (tablet or laptop),
+When she opens any route under `/owner` in `web-ui/src/app/routes.tsx`,
+Then a side navigation with the same destinations as the phone's bottom tab bar sits on the left, marks the current page, and the bottom tab bar is not shown.
+
+Given a laptop 1280 px wide,
+When she opens any owner screen,
+Then the content fills the space beside the side navigation up to a readable maximum width, instead of a 400 px phone column, with nothing cut off and no sideways scroll.
+
+Given her lists (pending requests, today, week calendar, customers and a customer's history, services, packages, offers, reviews, earnings),
+When they show at 768 px and at 1280 px,
+Then each row shows its details side by side where the width allows, or the cards flow into more than one column, and every action button (Confirm, Decline, Suggest another time, Done, No-show) stays visible with a 44 × 44 px target.
+
+Given a phone, or any width below 768 px,
+When she uses the owner screens,
+Then they look and work exactly as before: the bottom tab bar, the same layout and the same tests.""",
+                         verify=["Playwright `tablet` (768 × 1024) and `laptop` (1280 × 800) projects run every owner e2e spec (customer specs stay phone-only); if LNG-001 merged first, its projects of the same names are reused, not duplicated.",
+                                 "Customer screens are unchanged at every width (the person, 2026-12-29: customer screens stay as they are), proved by screenshots at 768 and 1280 px before and after.",
+                                 "The layout switches with CSS (one breakpoint from the design tokens), never by reading the window width in JavaScript, so nothing shifts while loading; no raw pixel values in components.",
+                                 "The side navigation works by keyboard, has an accessible name, marks the current page with `aria-current=\"page\"`, keeps focus visible and 44 × 44 px targets, and meets AA contrast in light and dark themes.",
+                                 "Dialogs (decline reason, suggest a time) stay a readable width and centred on wide screens, never stretched across the laptop.",
+                                 "The prototype gains the wide owner layout (owner screens at 1280 px) in the same PR, before the screen code (AI-RULES 8)."],
+                         after=[]),
+                ],
+            },
         ],
     },
     {
         # C-078 (answered 2026-12-27, changed 2026-12-28): English and Telugu; Hindi dropped. Choices in C-082, C-083, C-084.
         "slug": "languages", "name": "Languages", "tier": "S6",
         "purpose": "The whole app, and every message it sends, in English or Telugu (C-078).",
-        "depends": ["accounts-access", "notifications", "customer-experience", "admin-dashboard"],
+        # Admin Dashboard is not a module prerequisite: its screen stories are named story by story in NEEDS
+        # (language-switch), and ADM-006 (C-013, layout only) blocks only LNG-003, so LNG-001 never waits for it.
+        "depends": ["accounts-access", "notifications", "customer-experience"],
         "features": [
             {
                 "slug": "language-framework", "name": "Language Framework",
@@ -992,6 +1027,7 @@ FEATURE_META = {
     "daily-operations": dict(kind=["ui", "data"], screen="owner-today"),
     "customer-records": dict(kind=["ui", "data"], screen="owner-customers"),
     "earnings": dict(kind=["ui", "data"], screen="owner-earnings"),
+    "owner-layout": dict(kind=["ui"], screen="owner-today"),
     "language-framework": dict(kind=["ui", "data"], screen="profile"),
     "translated-app": dict(kind=["ui"], screen="home"),
 }
@@ -1059,7 +1095,10 @@ NEEDS = {
                         "reviews-carousel", "today-view", "calendar-view", "customer-list", "customer-history",
                         "earnings-summary"],
     "translate-customer-screens": ["language-switch"],
-    "translate-owner-screens": ["language-switch"],
+    # C-013 (2026-12-29): every owner screen is laid out for tablets and laptops first, so LNG-003 translates the final
+    # layout once and checks Telugu for cut-off text at 768 and 1280 px too, instead of moving the owner strings twice.
+    "owner-wide-layout": ["today-view", "calendar-view", "customer-list", "customer-history", "earnings-summary"],
+    "translate-owner-screens": ["language-switch", "owner-wide-layout"],
     "messages-in-language": ["translate-customer-screens", "translate-owner-screens", "notification-bell",
                              "push-booking-events", "customer-reminders", "owner-morning-summary", "whatsapp-buttons"],
 }

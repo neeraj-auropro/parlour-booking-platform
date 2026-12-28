@@ -84,8 +84,9 @@ Defects that pass casual review. Each needs its own test.
 | Key | Story | Type | Tier |
 |---|---|---|:--:|
 | [LNG-001](../../../languages/language-framework/language-switch/language-switch.story.md) | Language framework and switch | Same module | S6 |
+| [ADM-006](../../../admin-dashboard/owner-layout/owner-wide-layout/owner-wide-layout.story.md) | Owner screens use the wider space on tablet and laptop | Cross-module | S5 |
 
-**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`, `admin-dashboard`
+**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`
 
 **This story unblocks:**
 
