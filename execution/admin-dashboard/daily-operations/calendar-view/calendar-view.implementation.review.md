@@ -118,6 +118,12 @@ Full suite on the merged result (run a9, slot-2, `PARLOUR_PORT_BASE=auto`): chec
 worker 60/60, plan exit 0, rules **145/145**; e2e 201 passed, 3 failed, all iPhone and untouched: hide-service
 (alone 2/2), pending-requests (alone 6/6), owner-sign-in AC-1 (the known local Windows WebKit failure).
 
+Merged dev d2fb1fd (#149 ADM-005); only the generated board conflicted (regenerated). Full suite (run a10, slot-2):
+build, worker 60/60, plan, rules **148/148** exit 0; `npm run check` had one timeout in the untouched
+`slots-page.test.tsx` (CX-013 10 s test) under load, then passed in full when re-run: unit **634/634**, exit 0.
+e2e 207 passed, 5 failed, all untouched: home-speed (Android; alone 1/1), double-booking (alone 2/2), hide-service
+(alone 2/2), pending-requests (alone 6/6), owner-sign-in AC-1 on iPhone (the known local Windows WebKit failure).
+
 ## Verified
 
 | Item | Evidence |
