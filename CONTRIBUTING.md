@@ -97,7 +97,8 @@ websocket, the e2e app (5174), the speed and install previews (5175, 5176), `npm
 `npm run emulators`, `test:rules` and `test:e2e` go through `scripts/emulators.mjs`: with a base it
 checks every port is free, writes a git-ignored `firebase.<base>.local.json` with the moved ports
 (UI off) and hands the number on to the seed, Playwright and the rules tests. So two worktrees, each
-with `auto`, run the full suite at the same time without sharing anything:
+with `auto`, run their emulator tests at the same time without sharing anything (at most two at
+once: see §2c):
 
 ```powershell
 python tools/run.py fe-rules --port-base auto
@@ -113,6 +114,37 @@ dev server reads the moved emulator addresses; `npm run build` and the unit test
 Runs on the default ports still share 8080/9099, so only one of them can run at a time. Two worktrees
 whose paths land on the same block and start in the same second can still clash; the second then
 stops with "port … already in use" (or the emulator's own error) — run it again and it moves on.
+
+## 2c. Before every push
+
+Test, then push at once. Locally, run what proves your change; **GitHub CI runs the full suite** on
+every push to a PR (Linux: unit, rules, every e2e spec on Android Chrome and iPhone WebKit, scaffold,
+Worker). A PR merges only when all **5 checks are green and the PR is CLEAN** (WORKFLOW → *Merging*).
+
+1. **Always** — no emulators needed:
+
+   ```powershell
+   cd web-ui; npm run check; npm run build; cd ..
+   python tools/run.py generate; git diff --exit-code   # generated files up to date: no diff
+   python tools/run.py lint-plan
+   ```
+
+   **If `firestore.rules` or `web-ui/tests/rules/` changed**, also the rules tests:
+   `python tools/run.py fe-rules --port-base auto`.
+2. **The story's own e2e specs, plus every spec you touched**, on both phones (Android and iPhone run
+   by default), in one emulator run:
+
+   ```powershell
+   python tools/run.py fe-e2e --port-base auto e2e/<story>.spec.ts e2e/<touched>.spec.ts
+   ```
+
+**At most two emulator runs at once** on one machine (a 4-core laptop): rules and e2e runs from
+parallel worktrees slow each other until tests time out. Take a slot before an emulator run by
+creating a folder next to the repository, `.emu-slot-1` or `.emu-slot-2` (`mkdir` fails if it
+exists: then wait and try again), and remove it as soon as the run ends. Each run uses
+`--port-base auto` (§2b).
+
+A failure in CI that you did not see locally is fixed on the same branch, like any other failure.
 
 ## 3. Tests
 
