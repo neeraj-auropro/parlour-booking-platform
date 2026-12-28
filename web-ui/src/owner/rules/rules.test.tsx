@@ -7,6 +7,7 @@ import { AuthBackendContext } from '../../auth/backend'
 import { axeViolations } from '../../test/axe'
 import { signedInOwner } from '../../test/fakeAuth'
 import type { Service } from '../services/serviceStore'
+import type { AnswerMeta } from '../../firebase/serverAnswer'
 import { RulesStoreContext, type BookingRules, type RulesData, type RulesStore } from './rulesStore'
 
 const svc = (id: string, name: string, minutes: number): Service => ({
@@ -32,24 +33,25 @@ function memoryStore(
     rules,
     capacity: 1,
     services: [svc('s1', 'Upper lip', 15), svc('s2', 'Fruit facial', 60), svc('s3', 'Full legs', 45)],
+    saved: true,
   }
-  let listener: ((d: RulesData) => void) | undefined
+  let listener: ((d: RulesData, meta?: AnswerMeta) => void) | undefined
   const store: RulesStore = {
-    watch: vi.fn((cb: (d: RulesData) => void) => {
+    watch: vi.fn((cb: (d: RulesData, meta?: AnswerMeta) => void) => {
       listener = cb
-      cb(data)
+      cb(data, { fromCache: false })
       return () => {
         listener = undefined
       }
     }),
     saveCapacity: vi.fn((n: number) => {
       data = { ...data, capacity: n }
-      listener?.(data)
+      listener?.(data, { fromCache: false })
       return Promise.resolve()
     }),
-    save: vi.fn((next: BookingRules) => {
-      data = { ...data, rules: next }
-      listener?.(data)
+    save: vi.fn((change: Partial<BookingRules>) => {
+      data = { ...data, rules: { ...data.rules, ...change } }
+      listener?.(data, { fromCache: false })
       return Promise.resolve()
     }),
   }
@@ -86,14 +88,8 @@ describe('booking window', () => {
     await user.clear(screen.getByLabelText('Days ahead'))
     await user.type(screen.getByLabelText('Days ahead'), '30')
     await user.click(screen.getByRole('button', { name: 'Save book up to' }))
-    // The three window settings are written together, so a broken saved value is repaired, never stuck.
-    expect(store.save).toHaveBeenLastCalledWith({
-      windowDays: 30,
-      minNoticeHours: 2,
-      slotStepMinutes: 15,
-      requestExpiryHours: 4,
-      cancelCutoffHours: 3,
-    })
+    // Only the rule she changed is written, so a value from the phone's cache never overwrites another (audit 1).
+    expect(store.save).toHaveBeenLastCalledWith({ windowDays: 30 })
     await waitFor(() => {
       expect(within(card('Book up to')).getByText('30 days ahead')).toBeInTheDocument()
     })
@@ -104,13 +100,7 @@ describe('booking window', () => {
     await user.clear(screen.getByLabelText('Hours of notice'))
     await user.type(screen.getByLabelText('Hours of notice'), '0')
     await user.click(screen.getByRole('button', { name: 'Save minimum notice' }))
-    expect(store.save).toHaveBeenLastCalledWith({
-      windowDays: 30,
-      minNoticeHours: 0,
-      slotStepMinutes: 15,
-      requestExpiryHours: 4,
-      cancelCutoffHours: 3,
-    })
+    expect(store.save).toHaveBeenLastCalledWith({ minNoticeHours: 0 })
     await waitFor(() => {
       expect(within(card('Minimum notice')).getByText('No notice needed')).toBeInTheDocument()
     })
@@ -124,13 +114,14 @@ describe('booking window', () => {
     await user.type(screen.getByLabelText('Days ahead'), '0')
     await user.click(screen.getByRole('button', { name: 'Save book up to' }))
     expect(screen.getByLabelText('Days ahead')).toHaveAccessibleDescription(
-      'Enter a whole number of days from 1 to 365.',
+      'Enter a whole number of days from 1 to 60.',
     )
     await user.clear(screen.getByLabelText('Days ahead'))
-    await user.type(screen.getByLabelText('Days ahead'), '400')
+    // 60 days is the most customers are ever offered (availability.ts), so she cannot set more (audit 12).
+    await user.type(screen.getByLabelText('Days ahead'), '61')
     await user.click(screen.getByRole('button', { name: 'Save book up to' }))
     expect(screen.getByLabelText('Days ahead')).toHaveAccessibleDescription(
-      'Enter a whole number of days from 1 to 365.',
+      'Enter a whole number of days from 1 to 60.',
     )
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('button', { name: 'Change book up to' })).toHaveFocus()
@@ -152,13 +143,7 @@ describe('booking window', () => {
     await user.click(screen.getByRole('button', { name: 'Change start times every' }))
     await user.selectOptions(screen.getByLabelText('Minutes between start times'), '30')
     await user.click(screen.getByRole('button', { name: 'Save start times every' }))
-    expect(store.save).toHaveBeenLastCalledWith({
-      windowDays: 14,
-      minNoticeHours: 2,
-      slotStepMinutes: 30,
-      requestExpiryHours: 4,
-      cancelCutoffHours: 3,
-    })
+    expect(store.save).toHaveBeenLastCalledWith({ slotStepMinutes: 30 })
     await waitFor(() => {
       expect(card('Start times every')).toHaveTextContent(
         "These don't fit 30-minute steps: Upper lip (15 min), Full legs (45 min). Change their durations in Services.",
@@ -181,19 +166,13 @@ describe('booking window', () => {
     await user.clear(screen.getByLabelText('Hours to answer'))
     await user.type(screen.getByLabelText('Hours to answer'), '3')
     await user.click(screen.getByRole('button', { name: 'Save answer requests within' }))
-    expect(store.save).toHaveBeenLastCalledWith(expect.objectContaining({ requestExpiryHours: 3 }))
+    expect(store.save).toHaveBeenLastCalledWith({ requestExpiryHours: 3 })
     expect(screen.getByRole('status')).toHaveTextContent('Requests not answered within 3 hours are declined.')
     await user.click(screen.getByRole('button', { name: 'Change customers can cancel until' }))
     await user.clear(screen.getByLabelText('Hours before'))
     await user.type(screen.getByLabelText('Hours before'), '4')
     await user.click(screen.getByRole('button', { name: 'Save customers can cancel until' }))
-    expect(store.save).toHaveBeenLastCalledWith({
-      windowDays: 14,
-      minNoticeHours: 2,
-      slotStepMinutes: 15,
-      requestExpiryHours: 3,
-      cancelCutoffHours: 4,
-    })
+    expect(store.save).toHaveBeenLastCalledWith({ cancelCutoffHours: 4 })
     await waitFor(() => {
       expect(within(card('Customers can cancel until')).getByText('4 hours before')).toBeInTheDocument()
     })
@@ -291,5 +270,85 @@ describe('customers at the same time (BKG-014)', () => {
         'Lowering it never cancels bookings already made; it only affects new requests.',
       ),
     ).toBeInTheDocument()
+  })
+})
+
+describe('offline: the booking rules are never guessed (audit 2026-12-29, finding 1)', () => {
+  const real: BookingRules = {
+    windowDays: 30,
+    minNoticeHours: 6,
+    slotStepMinutes: 30,
+    requestExpiryHours: 8,
+    cancelCutoffHours: 12,
+  }
+  /** A store whose first answer is from the phone's cache; `server()` then sends the server's answer. */
+  function cachedStore(cached: RulesData) {
+    const store = memoryStore(real)
+    let listener: ((d: RulesData, meta?: AnswerMeta) => void) | undefined
+    store.watch = vi.fn((cb: (d: RulesData, meta?: AnswerMeta) => void) => {
+      listener = cb
+      cb(cached, { fromCache: true })
+      return () => {
+        listener = undefined
+      }
+    })
+    const server = () => {
+      listener?.({ ...cached, rules: real, saved: true }, { fromCache: false })
+    }
+    return { store, server }
+  }
+  const defaults: RulesData = {
+    rules: {
+      windowDays: 14,
+      minNoticeHours: 2,
+      slotStepMinutes: 15,
+      requestExpiryHours: 4,
+      cancelCutoffHours: 3,
+    },
+    capacity: 1,
+    services: [],
+    saved: false,
+  }
+
+  it('offline with nothing kept on this phone: says it could not load, never shows the defaults or lets her save them', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { store, server } = cachedStore(defaults)
+    setup(store)
+    expect(await screen.findByText("Couldn't load the booking rules.")).toBeInTheDocument()
+    expect(screen.queryByText('14 days ahead')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Change / })).toBeNull()
+    server()
+    expect(await screen.findByText('30 days ahead')).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load the booking rules.")).toBeNull()
+    vi.restoreAllMocks()
+  })
+
+  it('online but the server has not answered yet: keeps loading, never shows the defaults', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    const { store, server } = cachedStore(defaults)
+    setup(store)
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenCalled()
+    })
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument()
+    expect(screen.queryByText('14 days ahead')).toBeNull()
+    server()
+    expect(await screen.findByText('30 days ahead')).toBeInTheDocument()
+    vi.restoreAllMocks()
+  })
+
+  it('saved rules kept on this phone show offline, and saving one rule writes only that rule', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { store } = cachedStore({ ...defaults, rules: real, saved: true })
+    setup(store)
+    const user = userEvent.setup()
+    expect(await screen.findByText('30 days ahead')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Change minimum notice' }))
+    await user.clear(screen.getByLabelText('Hours of notice'))
+    await user.type(screen.getByLabelText('Hours of notice'), '5')
+    await user.click(screen.getByRole('button', { name: 'Save minimum notice' }))
+    expect(store.save).toHaveBeenCalledTimes(1)
+    expect(store.save).toHaveBeenLastCalledWith({ minNoticeHours: 5 })
+    vi.restoreAllMocks()
   })
 })

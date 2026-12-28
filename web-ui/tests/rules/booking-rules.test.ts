@@ -42,6 +42,7 @@ describe('booking window rules', () => {
   it('AC-1: the window, notice and step must be sensible whole numbers', async () => {
     const bad: Record<string, unknown>[] = [
       { 'rules.windowDays': 0 },
+      { 'rules.windowDays': 61 },
       { 'rules.windowDays': 366 },
       { 'rules.windowDays': 7.5 },
       { 'rules.windowDays': '30' },
@@ -61,7 +62,7 @@ describe('booking window rules', () => {
       await h.allowed('owner', (db) => db.doc('settings/parlour').update({ 'rules.slotStepMinutes': step }))
     }
     await h.allowed('owner', (db) =>
-      db.doc('settings/parlour').update({ 'rules.windowDays': 365, 'rules.minNoticeHours': 0 }),
+      db.doc('settings/parlour').update({ 'rules.windowDays': 60, 'rules.minNoticeHours': 0 }),
     )
     // Other settings changes are not blocked by the rules map.
     await h.allowed('owner', (db) => db.doc('settings/parlour').update({ name: 'Parlour 2' }))
@@ -79,6 +80,16 @@ describe('booking window rules', () => {
     await h.allowed('owner', (db) => db.doc('settings/parlour').update({ 'rules.slotStepMinutes': 15 }))
     await h.seed((db) =>
       db.doc('settings/parlour').set({ name: 'Parlour', rules: { ...RULES, requestExpiryHours: '4' } }),
+    )
+    await h.allowed('owner', (db) => db.doc('settings/parlour').update({ 'rules.minNoticeHours': 3 }))
+    await h.seed((db) => db.doc('settings/parlour').set({ name: 'Parlour', rules: RULES }))
+  })
+
+  it('audit 12: the window is at most 60 days, the most customers are offered; a longer one saved earlier never blocks another rule', async () => {
+    await h.allowed('owner', (db) => db.doc('settings/parlour').update({ 'rules.windowDays': 60 }))
+    await h.denied('owner', (db) => db.doc('settings/parlour').update({ 'rules.windowDays': 61 }))
+    await h.seed((db) =>
+      db.doc('settings/parlour').set({ name: 'Parlour', rules: { ...RULES, windowDays: 90 } }),
     )
     await h.allowed('owner', (db) => db.doc('settings/parlour').update({ 'rules.minNoticeHours': 3 }))
     await h.seed((db) => db.doc('settings/parlour').set({ name: 'Parlour', rules: RULES }))

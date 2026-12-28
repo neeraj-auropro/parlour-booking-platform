@@ -410,7 +410,7 @@ service cloud.firestore {
         || (resource != null && 'breaks' in resource.data && request.resource.data.breaks == resource.data.breaks)
         || validBreaks(request.resource.data.breaks);
     }
-    // SET-010: booking rules — window 1–365 days, notice 0–72 hours, slot step 5/10/15/20/30/60 minutes.
+    // SET-010: booking rules — window 1–60 days (the most customers are offered, C-089), notice 0–72 hours, slot step 5/10/15/20/30/60 minutes.
     // SET-011: request expiry 1–72 hours, cancellation cut-off 0–72 hours. Absent keys use the defaults.
     // Only keys that change are checked, so a broken value saved elsewhere never blocks saving another rule.
     function wholeIn(r, k, lo, hi) {
@@ -423,7 +423,7 @@ service cloud.firestore {
     function validRules(r) {
       return r is map
         && r.keys().hasOnly(['windowDays', 'minNoticeHours', 'slotStepMinutes', 'requestExpiryHours', 'cancelCutoffHours'])
-        && (ruleKept(r, 'windowDays') || wholeIn(r, 'windowDays', 1, 365))
+        && (ruleKept(r, 'windowDays') || wholeIn(r, 'windowDays', 1, 60))
         && (ruleKept(r, 'minNoticeHours') || wholeIn(r, 'minNoticeHours', 0, 72))
         && (ruleKept(r, 'slotStepMinutes') || !('slotStepMinutes' in r) || r.slotStepMinutes in slotSteps())
         && (ruleKept(r, 'requestExpiryHours') || wholeIn(r, 'requestExpiryHours', 1, 72))
