@@ -157,3 +157,29 @@ The approve-reviews spec rewrote CX-007's screenshots during e2e; they were rest
 - Accessibility: axe clean in the screen test; the search field and list are named; the result count is announced;
   the back link is named; everything is a native link or input (keyboard), focus ring from the shared field style.
 - Data: read-only screen, no rules change (both lists owner-only, proved for all six identities).
+
+### Merges of #148 (ADM-001) and #150 (CX-008), and the full suite on `a6e99b1` (slot 1, PARLOUR_PORT_BASE=auto → 22210, 2026-12-28 19:36–20:26)
+- #148 replaced the placeholder Today. The Customers link is now in Today's "More" row, before Reviews, in the
+  prototype's order (`owner/today/OwnerToday.tsx`). The customer tests use the shared `QuietOwnerToday` helper.
+- #150 also took C-085, so this story's clarification is now **C-086** (index row and this story's files only).
+- A first run at 19:18 failed throughout because `npm ci` stopped partway (exit 127) and left `node_modules`
+  incomplete. `npm ci` alone then passed, and the suite was run again:
+```
+npm ci            exit 0
+npm run check     596 passed, 1 failed: slots-page "after 10 s without one it says so" (#144, not this story)
+                  timed out at 5 s under load; that file alone passes (3/3 earlier). Owner files that timed out
+                  in an earlier loaded run passed alone (5 files, 64/64).
+npm run build     exit 0
+test:scaffold     8 passed; fresh-clone failed on the same slots-page timeout inside its check run
+generate          no diff · lint-plan: 68 stories, no cycles · test-tools OK
+test:rules        50 files, 144 tests passed                                                    exit 0
+test:e2e          196 passed, 6 failed (all iPhone, none touch this story); re-run alone:
+  hide-service, pending-requests, request-booking   passed → load flakes
+  owner-sign-in AC-1   fails again: known local Windows-WebKit issue, also on dev, green on CI
+  double-booking AC-1  fails again. Cause: a race the spec itself describes. When one screen's live update removes
+                       "Request booking" before its tap, that page shows neither "Waiting…" nor "was just taken",
+                       so `toBeVisible` fails. It is a customer booking flow ADM-003 does not touch; earlier runs
+                       passed it alone. It is reported to dev as a follow-up.
+  customer-list AC-1 passed on Android and iPhone
+evidence (EVIDENCE_STORY=ADM-003): 4 passed → screenshots/
+```
