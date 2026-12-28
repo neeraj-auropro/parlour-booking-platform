@@ -114,6 +114,10 @@ Third window (2026-12-28, 19:15 onwards): dev had not moved (7bcaf0b). Evidence 
 Merged dev b8405da (#142 ADM-003). It had recorded its own decision as C-086 first, so this story's decision is
 renumbered **C-088** (claimed in the shared claims file).
 
+Full suite on the merged result (run a9, slot-2, `PARLOUR_PORT_BASE=auto`): check exit 0 (unit **617/617**), build,
+worker 60/60, plan exit 0, rules **145/145**; e2e 201 passed, 3 failed, all iPhone and untouched: hide-service
+(alone 2/2), pending-requests (alone 6/6), owner-sign-in AC-1 (the known local Windows WebKit failure).
+
 ## Verified
 
 | Item | Evidence |
