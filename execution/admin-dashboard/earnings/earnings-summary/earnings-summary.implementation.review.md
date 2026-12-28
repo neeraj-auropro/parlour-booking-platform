@@ -169,7 +169,9 @@ The review found nothing that breaks AC-1, V-1 or V-2. To fix before merge:
 - 4: `break-words` on amounts.
 Unit and screen tests 17/17; eslint, prettier and `tsc -b` clean.
 
-## Where I stopped (28 Dec, 04:56; full suite started, window ends 05:30)
-Next: full local suite in a slot on auto ports (merge origin/dev first if it moved), push, update PR #149's
-evidence, set `**Status**: Done` (and `generate`), tick the review boxes, wait for CI 5/5 green and CLEAN,
-then message the parent. Do not merge.
+## Where I stopped (28 Dec, 15:58; window ends 16:20)
+dev 7bcaf0b (CX-008) merged (6573769, board regenerated). Full suite on 6573769: the unit step failed twice,
+both times on this story's own screen test "shows loading first, and a load error offers Try again": it timed
+out at 5 s in the full run (605/606 passed; the file took 9.7 s) but takes 60 ms alone (file 10/10). The
+cause is not found yet, so nothing was pushed. Rules: Tests  146 passed (146). Next: find why that test hangs in the full
+run (fix the test or the screen, tests first), then the full suite, push, update #149, Status Done, report.
