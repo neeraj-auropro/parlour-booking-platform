@@ -220,7 +220,7 @@ export default function MenuPage() {
                 const on = selection.services.includes(s.id)
                 return (
                   <li key={s.id}>
-                    {/* CX-002 (C-085): the whole row is the toggle, with Add to booking / Added ✓ on it. */}
+                    {/* CX-002 (C-087): the whole row is the toggle, with Add to booking / Added ✓ on it. */}
                     <button
                       type="button"
                       aria-pressed={on}

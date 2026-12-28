@@ -10,7 +10,7 @@ duration and price, packages, the sticky "Pick a time" bar. CX-002 adds what C-0
 **description** per service, which the owner sets in her Services screen, and an explicit **Add to booking**
 control on every service.
 
-- **Menu row (AC-1, C-085 market practice)**: each service stays one large tap target (the whole row is the
+- **Menu row (AC-1, C-087 market practice)**: each service stays one large tap target (the whole row is the
   toggle button, as now and as salon apps do). Inside it: name, then "1 hr" duration, then the description (muted,
   wraps, shown only when there is one), and on the right the price over an **Add to booking** pill. Once picked,
   the pill reads **Added ✓** and `aria-pressed` is true. The tick circle is replaced by the pill. The button's
@@ -36,7 +36,7 @@ control on every service.
 | `web-ui/src/booking/firebaseMenuStore.ts` | read `description` (text only) |
 | `web-ui/src/booking/MenuPage.tsx` | description line and the Add to booking / Added ✓ pill in each service row |
 | `web-ui/scripts/sample-data.mjs` | short descriptions on some seeded services (others keep none, to show the no-empty-line case) |
-| tests (below), `knowledge/clarification-index.md` (C-085) | |
+| tests (below), `knowledge/clarification-index.md` (C-087) | |
 
 ### Data & rules
 Reads `services` (public), `categories` and `packages` as now. The owner writes `services/{id}.description`
@@ -116,7 +116,7 @@ parlour-data tests); e2e `18 passed` (service-menu, menu, services and edit-serv
 |---|---|---|
 | AC-1 proved by a named test | ✅ | `e2e/service-menu.spec.ts` (Android 360 px + iPhone): "AC-1: services are grouped by category with price, duration and description, and Add to booking on each" (category regions, Fruit facial 1 hr ₹900 with its description, Add to booking on every row, tap → Added ✓ and "1 selected"). Unit `menu.test.tsx` "AC-1:" (grouping, price, duration, description, pressed state, accessible name, axe). Rules `service-menu.test.ts` "AC-1:" (all six identities read) |
 | V-1 owner-only description of at most 120 characters; no empty line | ✅ | Rules "V-1: only the owner adds, edits or removes a description" and "V-1: a description is text of at most 120 characters, never empty or another type" (121 chars, `''`, spaces only, number, boolean, list, map refused). Unit `services.test.tsx` "V-1:" (add, edit, remove; 121 refused, nothing saved) and `menu.test.tsx` "V-1:" ×2 (no description element; spaces only → none). e2e "V-1: the owner adds and removes a short description…" on both phones |
-| Matches the prototype screen | ✅ | `#menu` rows with the description and the pill (C-079, C-085). Screenshots `screenshots/*-{1-menu,2-descriptions,3-added,4-owner-field,5-owner-too-long}.webp`, both phones, light and dark |
+| Matches the prototype screen | ✅ | `#menu` rows with the description and the pill (C-079, C-087). Screenshots `screenshots/*-{1-menu,2-descriptions,3-added,4-owner-field,5-owner-too-long}.webp`, both phones, light and dark |
 | Loading, empty, error, success states | ✅ | unchanged from BKG-001/CX-013 (skeleton, "Couldn't load the menu." + Try again, "No services yet"; their tests pass); success with and without a description (screenshots, unit); owner field error (screenshot 5, unit, e2e) |
 | 360 px Android Chrome and iPhone Safari | ✅ | both Playwright projects pass `service-menu.spec.ts`, `menu.spec.ts`, `services.spec.ts`, `edit-service.spec.ts`; screenshots for both |
 | No console errors; no layout shift | ✅ | the description is part of the row from the first render (no late insert); no console errors from the menu in the runs |
@@ -132,7 +132,7 @@ parlour-data tests); e2e `18 passed` (service-menu, menu, services and edit-serv
 | Plan written and approved before coding | ✅ | Plan above, approved under D-007 (design C-079) |
 | Every AC/V has a test seen failing | ✅ | Proved → red runs (unit 3, rules 1, e2e 4 on both phones) |
 | `npm run check` + build pass locally, rules tests | ✅ | Full suite below |
-| No changes outside scope | ✅ | decision C-085; packages keep the tick (noted) |
+| No changes outside scope | ✅ | decision C-087; packages keep the tick (noted) |
 | Review complete, Status Done | ✅ | this file |
 | PR template, Closes #49, CI green | see PR | |
 | Reviewed with /review-pr | see PR | |

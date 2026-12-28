@@ -12,6 +12,58 @@ test.skip(!DIR, 'set EVIDENCE_DIR to capture screenshots')
 const STORY = process.env.EVIDENCE_STORY ?? ''
 
 for (const scheme of ['light', 'dark'] as const) {
+  test(`ADM-003 customer list (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ADM-003', 'EVIDENCE_STORY=ADM-003')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const made: string[] = []
+    const put = async (path: string, fields: Record<string, string>) => {
+      made.push(path)
+      const res = await fetch(`${DOCS}/${path}`, {
+        method: 'PATCH',
+        headers: ADMIN,
+        body: JSON.stringify({
+          fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { stringValue: v }])),
+        }),
+      })
+      expect(res.ok).toBe(true)
+    }
+    const people = [
+      ['ev-priya', 'Priya', '9876543210', ['2026-11-15', '2026-10-18', '2026-09-20']],
+      ['ev-sneha', 'Sneha', '9123456789', ['2026-12-02']],
+      ['ev-ananya', 'Ananya', '9988776655', []],
+    ] as const
+    for (const [id, name, phone, visits] of people) {
+      await put(`customers/${id}`, { name, phone })
+      for (const [i, date] of visits.entries())
+        await put(`bookings/${id}-${String(i)}`, { customerId: id, status: 'done', date, start: '10:00' })
+    }
+    try {
+      await page.goto('/owner/customers')
+      await page.getByLabel('Email').fill(OWNER.email)
+      await page.getByLabel('Password').fill(OWNER.password)
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('list', { name: 'Customers' })).toBeVisible()
+      await shot('1-list')
+      await page.getByRole('searchbox', { name: 'Search' }).fill('priya')
+      await shot('2-search-name')
+      await page.getByRole('searchbox', { name: 'Search' }).fill('+91 91234')
+      await shot('3-search-number')
+      await page.getByRole('searchbox', { name: 'Search' }).fill('zz')
+      await shot('4-no-match')
+      if (info.project.name === 'android' && scheme === 'light') {
+        // C-013: the owner also uses tablets and laptops.
+        await page.getByRole('searchbox', { name: 'Search' }).fill('')
+        await page.setViewportSize({ width: 820, height: 1180 })
+        await shot('5-tablet')
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await shot('6-laptop')
+      }
+    } finally {
+      for (const path of made) await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
+    }
+  })
   test(`CX-013 install banner, iPhone steps, offline notice (${scheme})`, async ({ page, context }, info) => {
     test.skip(STORY !== 'CX-013', 'EVIDENCE_STORY=CX-013')
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
