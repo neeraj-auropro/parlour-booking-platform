@@ -373,3 +373,65 @@ describe('choose services', () => {
     expect(within(bar()).getByText('4 selected')).toBeInTheDocument()
   })
 })
+
+describe('CX-002 service menu', () => {
+  const WITH_TEXT: MenuData = {
+    ...DATA,
+    services: DATA.services.map((s) =>
+      s.id === 'facial' ? { ...s, description: 'Cleanses and brightens; for all skin types.' } : s,
+    ),
+  }
+  const service = (name: RegExp) => screen.getByRole('button', { name })
+
+  it('AC-1: services are grouped by category with price, duration and description, and Add to booking on each', async () => {
+    setup(memoryStore(WITH_TEXT))
+    const facial = await screen.findByRole('region', { name: 'Facial' })
+    const threading = screen.getByRole('region', { name: 'Threading' })
+    const fruit = within(facial).getByRole('button', { name: /^Fruit facial/ })
+    expect(fruit).toHaveTextContent('1 hr')
+    expect(fruit).toHaveTextContent('₹800')
+    expect(fruit).toHaveTextContent('Cleanses and brightens; for all skin types.')
+    expect(within(threading).getByRole('button', { name: /^Eyebrow threading/ })).toHaveTextContent('15 min')
+    // Every service on the menu has its own Add to booking, and only services are in the category groups.
+    for (const region of [facial, threading])
+      for (const b of within(region).getAllByRole('button')) {
+        expect(b).toHaveTextContent('Add to booking')
+        expect(b).toHaveAttribute('aria-pressed', 'false')
+      }
+    await userEvent.click(fruit)
+    expect(service(/^Fruit facial/)).toHaveAttribute('aria-pressed', 'true')
+    expect(within(service(/^Fruit facial/)).getByText('Added ✓')).toHaveAttribute('aria-hidden', 'true')
+    // A toggle keeps one name: the pressed state says it was added, so the name is not changed to "Added".
+    expect(service(/^Fruit facial/)).toHaveAccessibleName(/Add to booking$/)
+    expect(service(/^Fruit facial/)).not.toHaveAccessibleName(/Added/)
+    expect(within(bar()).getByText('1 selected')).toBeInTheDocument()
+    expect(await axeViolations(document.body)).toEqual([])
+  })
+
+  it('V-1: a service without a description shows no empty line', async () => {
+    setup(memoryStore(WITH_TEXT))
+    const fruit = await screen.findByRole('button', { name: /^Fruit facial/ })
+    expect(within(fruit).getByTestId('service-description')).toHaveTextContent('Cleanses and brightens')
+    expect(within(service(/^Eyebrow threading/)).queryByTestId('service-description')).toBeNull()
+  })
+
+  it('V-1: a description of spaces only is no description either', async () => {
+    setup(
+      memoryStore({
+        ...DATA,
+        services: DATA.services.map((s) =>
+          s.id === 'thread'
+            ? { ...s, description: '   ' }
+            : s.id === 'facial'
+              ? { ...s, description: 'Cleanses and brightens.' }
+              : s,
+        ),
+      }),
+    )
+    // A real description shows, so the blank one is hidden by the guard, not because none are rendered.
+    const fruit = await screen.findByRole('button', { name: /^Fruit facial/ })
+    expect(within(fruit).getByTestId('service-description')).toHaveTextContent('Cleanses and brightens.')
+    const thread = screen.getByRole('button', { name: /^Eyebrow threading/ })
+    expect(within(thread).queryByTestId('service-description')).toBeNull()
+  })
+})

@@ -294,6 +294,66 @@ describe('add a service', () => {
   })
 })
 
+describe('CX-002 service description', () => {
+  it('V-1: she adds, edits and removes a short optional description; more than 120 characters is refused', async () => {
+    const user = userEvent.setup()
+    const store = setup()
+    await user.click(await screen.findByRole('button', { name: 'Add a service' }))
+    const form = screen.getByRole('form', { name: 'New service' })
+    expect(within(form).getByLabelText('Description (optional)')).toHaveAccessibleDescription(
+      'Up to 120 characters, shown on the menu.',
+    )
+    await user.type(within(form).getByLabelText('Name'), 'Gold facial')
+    await user.selectOptions(within(form).getByLabelText('Category'), 'Facial')
+    await user.type(within(form).getByLabelText('Price (₹)'), '1500')
+    await user.type(within(form).getByLabelText('Duration (minutes)'), '75')
+    await user.type(within(form).getByLabelText('Description (optional)'), 'x'.repeat(121))
+    await user.click(screen.getByRole('button', { name: 'Save service' }))
+    expect(screen.getByLabelText('Description (optional)')).toHaveAccessibleDescription(
+      /Keep it to 120 characters or fewer\./,
+    )
+    expect(store.add).not.toHaveBeenCalled()
+    await user.clear(screen.getByLabelText('Description (optional)'))
+    await user.type(screen.getByLabelText('Description (optional)'), '  With a gold mask.  ')
+    await user.click(screen.getByRole('button', { name: 'Save service' }))
+    expect(store.add).toHaveBeenCalledWith({
+      name: 'Gold facial',
+      categoryId: 'facial',
+      price: 1500,
+      minutes: 75,
+      description: 'With a gold mask.',
+      order: 1,
+      visible: true,
+    })
+    // She sees it in her list, as customers will.
+    expect(
+      within(await screen.findByRole('list', { name: 'Facial' })).getByText('With a gold mask.'),
+    ).toBeInTheDocument()
+
+    // Editing shows it; emptying the field removes it (sent as '' so the store deletes the field).
+    await user.click(screen.getByRole('button', { name: 'Edit Gold facial' }))
+    expect(screen.getByLabelText('Description (optional)')).toHaveValue('With a gold mask.')
+    await user.clear(screen.getByLabelText('Description (optional)'))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(store.update).toHaveBeenLastCalledWith(
+      'new-1',
+      expect.objectContaining({ name: 'Gold facial', description: '' }),
+    )
+    await waitFor(() => {
+      expect(screen.queryByText('With a gold mask.')).toBeNull()
+    })
+    // An edit that does not touch an empty description does not send one.
+    await user.click(screen.getByRole('button', { name: 'Edit Eyebrow threading' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(store.update).toHaveBeenLastCalledWith('s1', {
+      name: 'Eyebrow threading',
+      categoryId: 'threading',
+      price: 60,
+      minutes: 15,
+    })
+  })
+})
+
 describe('offline: an empty service list from the phone cache is not an answer (CX-013)', () => {
   afterEach(() => {
     vi.restoreAllMocks()

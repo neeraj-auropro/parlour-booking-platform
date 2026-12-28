@@ -37,13 +37,38 @@ export const categories = [
   { id: 'bridal', name: 'Bridal', order: 5 },
 ]
 
+// CX-002 (C-079): some services carry the owner's short description (at most 120 characters); others have none.
 export const services = [
-  { id: 's1', categoryId: 'threading', name: 'Eyebrow threading', minutes: 15, price: 60, order: 1 },
+  {
+    id: 's1',
+    categoryId: 'threading',
+    name: 'Eyebrow threading',
+    minutes: 15,
+    price: 60,
+    order: 1,
+    description: 'Clean, defined brows shaped to suit your face.',
+  },
   { id: 's2', categoryId: 'threading', name: 'Upper lip', minutes: 15, price: 40, order: 2 },
   { id: 's3', categoryId: 'waxing', name: 'Full arms (honey wax)', minutes: 30, price: 350, order: 1 },
   { id: 's4', categoryId: 'waxing', name: 'Full legs (honey wax)', minutes: 45, price: 550, order: 2 },
-  { id: 's5', categoryId: 'facial', name: 'Fruit facial', minutes: 60, price: 900, order: 1 },
-  { id: 's6', categoryId: 'facial', name: 'Gold facial', minutes: 75, price: 1500, order: 2 },
+  {
+    id: 's5',
+    categoryId: 'facial',
+    name: 'Fruit facial',
+    minutes: 60,
+    price: 900,
+    order: 1,
+    description: 'Fresh fruit cleanse and massage for a natural glow.',
+  },
+  {
+    id: 's6',
+    categoryId: 'facial',
+    name: 'Gold facial',
+    minutes: 75,
+    price: 1500,
+    order: 2,
+    description: 'Gold-leaf pack for a festive glow.',
+  },
   { id: 's7', categoryId: 'hair', name: 'Hair spa', minutes: 60, price: 1200, order: 1 },
   { id: 's8', categoryId: 'hair', name: 'Haircut (trim)', minutes: 30, price: 400, order: 2 },
 ].map((s) => ({ ...s, visible: true }))
