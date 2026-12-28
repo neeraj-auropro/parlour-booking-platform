@@ -155,3 +155,23 @@ An independent review subagent read the story, the prototype, C-087, the plan an
 
 The 3 new or changed screen tests were run against the previous code and failed (3 failed, 5 passed), then passed
 (customers + booking: 30/30).
+
+### 2026-12-28 night: full suite
+First full run on `a9562dc` (slot 2, `PARLOUR_PORT_BASE=auto`, 21:47–22:38):
+```
+CI exit=0 · check: 66 files, 606 tests passed · build exit=0 · scaffold 9 passed · generate: no diff
+lint-plan passed (68 stories) · tools OK · rules: 51 files, 147 tests passed (the Telugu cases included)
+e2e: 200 passed, 6 failed; re-run alone:
+  customer-list (android, iphone)   failed again: real, see below
+  double-booking AC-1 (iphone)      failed again: the known race named in that spec's own comment
+  owner-sign-in (iphone)            failed again: the known WebKit-on-Windows "Send failed since rewinding…"
+  hide-service, pending-requests V-1 (iphone): passed alone (load flakes)
+evidence (ADM-004) exit=0
+```
+- **customer-list was broken by this story.** The ADM-003 spec found the avatar as the row's only `aria-hidden`
+  element. The new "›" is a second one, so Playwright's strict mode refused the locator. The spec now takes the first
+  (the avatar). No app change.
+- **Seen in the screenshots:** on Android the header broke "1 no-show" at its hyphen. Each part of the line now
+  stays whole (the text is unchanged), and the screen tests match the whole line.
+- origin/dev moved (ADM-005, `d2fb1fd`). It merged cleanly, and `generate` gives no diff. The full suite is re-run on
+  the merged branch below.
