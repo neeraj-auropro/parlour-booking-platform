@@ -81,7 +81,7 @@ test.describe('speed', () => {
   test('AC-1: usable within 2 seconds on a mid-range phone over 4G', async ({ page }) => {
     const DB = `https://firestore.googleapis.com/v1/projects/${SPEED_PROJECT}/databases/(default)/documents`
     // Exactly the requests the app must make, each answered from the emulator: GET settings/parlour (CX-001), and
-    // POST :runQuery for today's blocks (CX-003) and for the offers still running (CX-004). Anything else is a 404,
+    // POST :runQuery for today's blocks (CX-003), the offers still running (CX-004) and the approved reviews (CX-008). Anything else is a 404,
     // so a typo in index.html or homeData.ts fails here. A query's JSON body needs a CORS preflight first: answered
     // after the same 450 ms, so each query costs two round trips here (conservative; real browsers keep the
     // connection). Queries share one URL, so each is told apart by the collection it reads.
@@ -164,6 +164,7 @@ test.describe('speed', () => {
         `GET ${DB}/settings/parlour?key=speed-key`,
         `POST ${DB}:runQuery?key=speed-key blocks`,
         `POST ${DB}:runQuery?key=speed-key offers`,
+        `POST ${DB}:runQuery?key=speed-key reviews`,
       ].sort(),
     )
   })

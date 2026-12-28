@@ -10,7 +10,7 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
-import type { OwnerReview, ReviewAdminStore } from './reviewAdminStore'
+import { UNKNOWN_CUSTOMER, type OwnerReview, type ReviewAdminStore } from './reviewAdminStore'
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const indiaDate = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
@@ -24,10 +24,10 @@ export function firebaseReviewAdminStore(): ReviewAdminStore {
     let name = names.get(uid)
     if (!name) {
       name = getDoc(doc(db, 'customers', uid)).then(
-        (c) => str(c.get('name')) || 'Customer',
+        (c) => str(c.get('name')) || UNKNOWN_CUSTOMER,
         () => {
           names.delete(uid) // a failed read (no signal) is tried again with the next snapshot
-          return 'Customer'
+          return UNKNOWN_CUSTOMER
         },
       )
       names.set(uid, name)
@@ -70,8 +70,9 @@ export function firebaseReviewAdminStore(): ReviewAdminStore {
         onError,
       )
     },
-    async setShown(id, shown) {
-      await updateDoc(doc(db, 'reviews', id), { approved: shown, decidedAt: serverTimestamp() })
+    async setShown(id, shown, firstName) {
+      const name = shown && firstName ? { firstName } : {}
+      await updateDoc(doc(db, 'reviews', id), { approved: shown, decidedAt: serverTimestamp(), ...name })
     },
   }
 }

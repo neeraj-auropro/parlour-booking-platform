@@ -2,7 +2,12 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { shortDate } from '../../booking/blocks'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
 import { firebaseReviewAdminStore } from './firebaseReviewAdminStore'
-import { ReviewAdminStoreContext, type OwnerReview } from './reviewAdminStore'
+import { firstNameOf } from '../../home/reviews'
+import { ReviewAdminStoreContext, UNKNOWN_CUSTOMER, type OwnerReview } from './reviewAdminStore'
+
+/** The first name a review is published with (C-085); none when her name is unknown. */
+const publicName = (r: OwnerReview) =>
+  r.customerName === UNKNOWN_CUSTOMER ? '' : firstNameOf(r.customerName)
 
 type Group = 'waiting' | 'shown' | 'hidden'
 const GROUPS: { key: Group; title: string }[] = [
@@ -48,7 +53,7 @@ export function OwnerReviews() {
   }, [store, attempt])
 
   /** `next` is the neighbouring review in the same group: where her focus goes once this card moves away. */
-  async function decide(id: string, shown: boolean, next: string | undefined) {
+  async function decide(id: string, shown: boolean, next: string | undefined, firstName = '') {
     if (!store || busy.has(id)) return
     setBusy((b) => new Set(b).add(id))
     setMessage('Saving…')
@@ -58,7 +63,7 @@ export function OwnerReviews() {
     const target = next ? pageRef.current?.querySelector<HTMLElement>(`[data-review="${next}"] button`) : null
     ;(target ?? statusRef.current)?.focus()
     try {
-      await store.setShown(id, shown)
+      await (shown ? store.setShown(id, true, firstName) : store.setShown(id, false))
       setMessage(shown ? 'Shown on your page.' : 'Hidden.')
     } catch {
       setMessage('')
@@ -109,7 +114,7 @@ export function OwnerReviews() {
                   key={r.id}
                   review={r}
                   busy={busy.has(r.id)}
-                  onShow={() => void decide(r.id, true, next)}
+                  onShow={() => void decide(r.id, true, next, publicName(r))}
                   onHide={() => void decide(r.id, false, next)}
                 />
               )
@@ -181,6 +186,9 @@ function ReviewCard({
         id={`review-${r.id}-by`}
         className="text-small text-muted"
       >{`— ${r.customerName} · ${shortDate(r.sentDate)}`}</p>
+      {group !== 'shown' && publicName(r) && (
+        <p className="text-small text-muted">{`Shows on your page as “${publicName(r)}”.`}</p>
+      )}
       {group === 'waiting' ? (
         <div className="grid grid-cols-2 gap-2">
           <Button variant="success" aria-describedby={about} disabled={busy} onClick={onShow}>
