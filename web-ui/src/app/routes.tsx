@@ -19,6 +19,7 @@ const ownerPage =
       | 'OwnerPackages'
       | 'OwnerOffers'
       | 'OwnerRules'
+      | 'OwnerEarnings'
       | 'OwnerBooking'
       | 'OwnerNotifications'
       | 'OwnerCustomers'
@@ -109,6 +110,7 @@ export const routes: RouteObject[] = [
       { path: 'settings/packages', lazy: ownerPage('OwnerPackages') },
       { path: 'settings/offers', lazy: ownerPage('OwnerOffers') },
       { path: 'settings/rules', lazy: ownerPage('OwnerRules') },
+      { path: 'earnings', lazy: ownerPage('OwnerEarnings') },
       { path: 'settings/hours', lazy: ownerPage('OwnerHours') },
       { path: 'settings/days-off', lazy: ownerPage('OwnerBlocks') },
       { path: '*', element: <NotFound /> },
