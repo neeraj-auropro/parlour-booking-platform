@@ -9,6 +9,7 @@ import { shortDate } from './blocks'
 import { BookingStoreContext, type ParlourContact, type SavedBooking } from './bookingStore'
 import { firebaseBookingStore } from './firebaseBookingStore'
 import { answerBy } from './answerBy'
+import { serverGate } from '../firebase/serverAnswer'
 import { ItemList } from './ItemList'
 import { RescheduleDialog } from './RescheduleDialog'
 import { formatMinutes } from './packages'
@@ -27,7 +28,11 @@ export default function BookingStatus() {
   const [booking, setBooking] = useState<{ id: string; b: SavedBooking | null } | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  // The parlour's settings (cut-off, WhatsApp number): null until known. An empty answer from the phone's cache is not
+  // an answer, so no action is offered on default values (CX-013): she sees loading, or "couldn't load" with Try again.
   const [parlour, setParlour] = useState<ParlourContact | null>(null)
+  const [parlourUnreachable, setParlourUnreachable] = useState(false)
+  const [parlourAttempt, setParlourAttempt] = useState(0)
   const [asking, setAsking] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [cancelFailed, setCancelFailed] = useState(false)
@@ -45,13 +50,25 @@ export default function BookingStatus() {
     }
   }, [])
 
-  useEffect(
-    () =>
-      store.watchParlour(setParlour, () => {
-        setParlour({ cancelCutoffHours: 3, phone: '', name: '' })
-      }),
-    [store],
-  )
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setParlourUnreachable(true)
+    })
+    const stop = store.watchParlour(
+      (p, meta) => {
+        if (!gate.shows(p === null, meta)) return
+        // No settings document on the server: the parlour has not set any, so the defaults are the rules (SET-011).
+        setParlour(p ?? { cancelCutoffHours: 3, phone: '', name: '' })
+      },
+      () => {
+        setParlourUnreachable(true)
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, parlourAttempt])
 
   const [moving, setMoving] = useState(false)
   const [sendingMove, setSendingMove] = useState(false)
@@ -345,6 +362,19 @@ export default function BookingStatus() {
           )}
         </div>
       )}
+      {!parlour &&
+        ['requested', 'suggested', 'confirmed'].includes(b.status) &&
+        (parlourUnreachable ? (
+          <ErrorState
+            message="Couldn't load the parlour's details, so cancelling, changing the time and messaging must wait. Check your connection."
+            onRetry={() => {
+              setParlourUnreachable(false)
+              setParlourAttempt((n) => n + 1)
+            }}
+          />
+        ) : (
+          <Skeleton label="Loading the parlour's details" />
+        ))}
       {parlour && (
         <CancelArea
           booking={b}

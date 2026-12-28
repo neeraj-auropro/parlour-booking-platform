@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { AnswerMeta } from '../firebase/serverAnswer'
 import type { Held } from './availability'
 import type { SelectedItem } from './selection'
 
@@ -54,7 +55,11 @@ export interface BookingStore {
   find: (id: string) => Promise<SavedBooking | null>
   /** Her own booking, live; null if it doesn't exist (or isn't hers). */
   watch: (id: string, cb: (b: SavedBooking | null) => void, onError: () => void) => () => void
-  watchParlour: (cb: (p: ParlourContact) => void, onError: () => void) => () => void
+  /**
+   * The parlour's settings, live; null when there is no settings document. `fromCache`: the answer came from the phone's
+   * cache, where null only means nothing was kept on this phone — not that the parlour has no settings (CX-013).
+   */
+  watchParlour: (cb: (p: ParlourContact | null, meta?: AnswerMeta) => void, onError: () => void) => () => void
   /** BKG-012: cancels her booking and frees its time, in one transaction. Rejects if refused or offline. */
   cancel: (id: string) => Promise<void>
   /** BKG-013: the days she may move to, and the free times on `date` that fit her booking (its own time ignored). */
