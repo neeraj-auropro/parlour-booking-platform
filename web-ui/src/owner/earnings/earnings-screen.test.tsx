@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -29,7 +29,10 @@ const BOOKINGS: EarningBooking[] = [
 ]
 
 function memoryStore(list: EarningBooking[] | 'never' | 'fail' = BOOKINGS, at: Date = NOW) {
-  let push: (l: EarningBooking[]) => void = () => undefined
+  // Pushing before the screen has subscribed would be lost; fail loudly instead of waiting for data that never comes.
+  let push: (l: EarningBooking[]) => void = () => {
+    throw new Error('push() before the screen called watch()')
+  }
   let clock = at
   const store = {
     now: () => clock,
@@ -128,6 +131,11 @@ describe('earnings screen', () => {
     const never = memoryStore('never')
     setup(never)
     expect(await screen.findByRole('status', { name: 'Loading earnings' })).toBeInTheDocument()
+    // The skeleton can show before React has run the effect that subscribes (under load the scheduler splits the
+    // work), so wait for the subscription before pushing data through it.
+    await waitFor(() => {
+      expect(never.watch).toHaveBeenCalled()
+    })
     never.push(BOOKINGS)
     expect(await screen.findByRole('button', { name: 'Today ₹900' })).toBeInTheDocument()
   })

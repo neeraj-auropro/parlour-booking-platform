@@ -150,7 +150,7 @@ standing approval D-007; record it and carry on"). Open points are decided by ma
 The review found nothing that breaks AC-1, V-1 or V-2. To fix before merge:
 1. **Must-fix:** no test exercises the India time zone on this screen (the plan's "at 23:30 IST" test was not
    written; the screen tests use a time that is the same day in UTC and IST). Add a screen test at
-   2026-12-31T19:00Z (00:30 IST on 1 Jan): the query starts at Monday 29 Dec and the month reads January.
+   2026-12-31T19:00Z (00:30 IST on 1 Jan): the query starts at Monday 28 Dec and the month reads January.
 2. **Must-fix:** "today" is fixed when the screen opens. Left open past midnight (an installed app), Today and
    This month keep showing the old day. Recompute it when the app becomes visible again and once a minute.
 3. Nit: the query has no upper bound and also streams future bookings; add `where('date', '<=', today)`, which
@@ -160,7 +160,7 @@ The review found nothing that breaks AC-1, V-1 or V-2. To fix before merge:
    name; the menu does not use the same name for both). The dummy phone number in the tests is the one dev's
    specs already use.
 
-### Fixed locally (28 Dec, 04:55), tests first, not yet pushed
+### Fixed (28 Dec, 04:55), tests first
 - 1: screen test "counts days in India's time: at 00:30 on 1 January (IST) it is already January, in the week
   from Monday 28 Dec" (failed before the fix, as every screen test did once `watch` took the upper bound).
 - 2: screen test "left open past midnight, Today moves on to the new day when the app is shown again"; the screen
@@ -169,9 +169,20 @@ The review found nothing that breaks AC-1, V-1 or V-2. To fix before merge:
 - 4: `break-words` on amounts.
 Unit and screen tests 17/17; eslint, prettier and `tsc -b` clean.
 
-## Where I stopped (28 Dec, 15:58; window ends 16:20)
-dev 7bcaf0b (CX-008) merged (6573769, board regenerated). Full suite on 6573769: the unit step failed twice,
-both times on this story's own screen test "shows loading first, and a load error offers Try again": it timed
-out at 5 s in the full run (605/606 passed; the file took 9.7 s) but takes 60 ms alone (file 10/10). The
-cause is not found yet, so nothing was pushed. Rules: Tests  146 passed (146). Next: find why that test hangs in the full
-run (fix the test or the screen, tests first), then the full suite, push, update #149, Status Done, report.
+## Full-run timeout in the loading test: cause and fix (28 Dec, 19:40)
+On 28 Dec the screen test "shows loading first, and a load error offers Try again" timed out at 5 s twice in
+the full unit run while e2e shared the machine; alone it takes 60 ms, and a full run on a quiet machine passed
+606/606 (45 ms).
+- Why 5 s: `src/test/setup.ts` sets Testing Library's `asyncUtilTimeout` to 5 s, the same as the test timeout,
+  so a `findBy…` that never finds its element shows as a test timeout rather than "Unable to find".
+- Cause (a test bug, not a slow screen): the test pushed data into the fake store as soon as the loading
+  skeleton showed. While `findBy…` waits, Testing Library turns React's act environment off, so React renders
+  the lazily loaded screen through its scheduler, which yields every few ms; under CPU load the skeleton is
+  committed before the effect that calls `store.watch()` has run. `findBy` then returns after one
+  `setTimeout(0)`, the push went to the store's silent no-op default and was lost, and the next
+  `findBy('Today ₹900')` waited out the 5 s.
+- Seen failing: a throw-away test that pushes before the screen subscribes reproduced the same
+  `TestTimeoutError … 5000ms` (5066 ms) with the old no-op default; with the new guard it fails at once with
+  "push() before the screen called watch()" (64 ms).
+- Fix: the test waits until the screen has called `watch()` before pushing, and the fake store's `push` throws
+  if called before that. The timeout was not raised. Unit and screen tests 17/17; prettier and eslint clean.
