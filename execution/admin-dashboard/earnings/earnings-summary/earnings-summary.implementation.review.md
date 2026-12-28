@@ -1,5 +1,5 @@
 # Implementation review: ADM-005 Earnings summary
-**Status**: In progress
+**Status**: Done
 **Branch**: story/ADM-005-earnings-summary  ·  **Issue**: #65  ·  **PR**: —
 
 ## Plan
@@ -186,3 +186,10 @@ the full unit run while e2e shared the machine; alone it takes 60 ms, and a full
   "push() before the screen called watch()" (64 ms).
 - Fix: the test waits until the screen has called `watch()` before pushing, and the fake store's `push` throws
   if called before that. The timeout was not raised. Unit and screen tests 17/17; prettier and eslint clean.
+
+## Final full suite (28 Dec, 19:26–20:30)
+On 5928d42 / 5199182 (dev 7bcaf0b merged), own ports, in a slot: check 606/606 (without .env, `--maxWorkers=2`),
+build, test-tools, generate (no diff), lint-plan PASS; rules 146/146; e2e 203 passed, 5 failed, all iPhone and
+none in this story: double-booking, google-sign-in, hide-service and pending-requests passed alone on iPhone
+(20:26–20:30); owner-sign-in is the known Windows-WebKit failure that passes in CI. Earnings passed on both
+phones.
