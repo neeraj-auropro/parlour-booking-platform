@@ -19,6 +19,7 @@ export { OwnerBlocks } from './blocks/OwnerBlocks'
 export { OwnerPackages } from './packages/OwnerPackages'
 export { OwnerOffers } from './offers/OwnerOffers'
 export { OwnerRules } from './rules/OwnerRules'
+export { OwnerCustomers } from './customers/OwnerCustomers'
 export { OwnerReviews } from './reviews/OwnerReviews'
 export { OwnerEarnings } from './earnings/OwnerEarnings'
 
