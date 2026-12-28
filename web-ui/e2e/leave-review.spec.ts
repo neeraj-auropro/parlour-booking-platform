@@ -135,7 +135,9 @@ test("AC-1: after a Done visit she leaves a review and it waits for the owner's 
   await page.getByRole('button', { name: 'Send review' }).click()
 
   await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible()
-  await expect(page.getByText("Your review shows on the parlour's page once she approves it.")).toBeVisible()
+  await expect(
+    page.getByText("Your review shows on the parlour's page, with your first name, once she approves it."),
+  ).toBeVisible()
   await page.screenshot({ path: `test-results/evidence/CX-012-sent-${tag}.png`, fullPage: true })
   // It went to the owner for approval: saved, waiting, with no name or phone in it.
   expect(await stored(visit)).toEqual({
