@@ -108,7 +108,10 @@ describe('leave a review (CX-012)', () => {
   })
 
   it('AC-1: loading, then a failed load can be retried', async () => {
-    let fail: (e: Error) => void = () => undefined
+    // Failing before the screen has asked would be lost; fail loudly instead of waiting for an answer that never comes.
+    let fail: (e: Error) => void = () => {
+      throw new Error('fail() before the screen called load()')
+    }
     const store = reviewStore({ booking: done, review: null })
     store.load.mockImplementationOnce(
       () =>
@@ -118,6 +121,10 @@ describe('leave a review (CX-012)', () => {
     )
     setup(store)
     expect(await screen.findByLabelText('Loading your visit')).toBeInTheDocument()
+    // The loading state can show before React has run the effect that loads, so wait for the call first.
+    await waitFor(() => {
+      expect(store.load).toHaveBeenCalled()
+    })
     fail(new Error('offline'))
     expect(await screen.findByText("Couldn't load your visit. Check your connection.")).toBeInTheDocument()
     expect(await axeViolations(document.body, { page: true })).toEqual([])
