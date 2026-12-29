@@ -18,6 +18,7 @@ import { bookingDays, daySlots, type Held } from '../../booking/availability'
 import type { Block } from '../../booking/blocks'
 import { readSettings } from '../../booking/readSettings'
 import { readHolds } from '../../booking/holds'
+import { parlourDate } from '../../booking/slots'
 import { upcomingBlocks } from '../../booking/upcomingBlocks'
 import { firebaseMenuStore } from '../../booking/firebaseMenuStore'
 import type { MenuData, SelectedItem } from '../../booking/selection'
@@ -25,8 +26,8 @@ import { getFirebase } from '../../firebase'
 import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
 import { writeNotice } from '../../notifications/writeNotice'
 import { requestPush } from '../../notifications/pushClient'
-import { confirmProblem, type DayBooking } from './confirm'
-import { expiresAt, type PendingRequest, type RequestStore } from './requestStore'
+import { closureProblem, confirmProblem, rescheduleHolds, type DayBooking } from './confirm'
+import { expiresAt, rescheduleEnds, type PendingRequest, type RequestStore } from './requestStore'
 
 /** The day's holds without this request's own. */
 const without = (held: Held, id: string): Held =>
@@ -61,14 +62,10 @@ const told = (bookingId: string, b: { get: (f: string) => unknown }) => ({
 
 export function firebaseRequestStore(): RequestStore {
   const { db } = getFirebase()
-  /** Settings, blocks and that day's holds, read once (BKG-009). */
-  async function dayData(date: string) {
-    const [settings, blockSnap, slot] = await Promise.all([
-      getDoc(doc(db, 'settings', 'parlour')),
-      getDocs(upcomingBlocks(db, date)),
-      getDoc(doc(db, 'slots', date)),
-    ])
-    const blocks: Block[] = blockSnap.docs.map((d) => ({
+  /** Closed days and closed hours (C-032) ending on `from` or later: past blocks are never read (audit finding 7). */
+  async function readBlocks(from: string): Promise<Block[]> {
+    const blockSnap = await getDocs(upcomingBlocks(db, from))
+    return blockSnap.docs.map((d) => ({
       id: d.id,
       from: str(d.get('from')),
       to: str(d.get('to')),
@@ -76,6 +73,19 @@ export function firebaseRequestStore(): RequestStore {
       end: typeof d.get('end') === 'string' ? str(d.get('end')) : null,
       reason: str(d.get('reason')),
     }))
+  }
+  /** A customer's name for the owner, or "a customer" if it cannot be read. */
+  const nameOf = (customerId: string) =>
+    getDoc(doc(db, 'customers', customerId))
+      .then((c) => str(c.get('name')) || 'a customer')
+      .catch(() => 'a customer')
+  /** Settings, blocks and that day's holds, read once (BKG-009). */
+  async function dayData(date: string) {
+    const [settings, blocks, slot] = await Promise.all([
+      getDoc(doc(db, 'settings', 'parlour')),
+      readBlocks(date),
+      getDoc(doc(db, 'slots', date)),
+    ])
     return {
       settings: readSettings((f) => settings.get(f) as unknown),
       blocks,
@@ -87,31 +97,31 @@ export function firebaseRequestStore(): RequestStore {
     // BKG-007: read what the decision needs once, then confirm in a transaction that re-reads the booking, so a
     // request cancelled or answered meanwhile is refused with the reason. The rules re-check status and expiry.
     async confirm(r) {
-      const [settings, blockSnap, daySnap] = await Promise.all([
+      const [settings, blocks, daySnap, slot] = await Promise.all([
         getDoc(doc(db, 'settings', 'parlour')),
-        getDocs(upcomingBlocks(db, r.date)),
+        readBlocks(r.date),
         getDocs(query(collection(db, 'bookings'), where('date', '==', r.date))),
+        getDoc(doc(db, 'slots', r.date)),
       ])
-      const blocks: Block[] = blockSnap.docs.map((d) => ({
-        id: d.id,
-        from: str(d.get('from')),
-        to: str(d.get('to')),
-        start: typeof d.get('start') === 'string' ? str(d.get('start')) : null,
-        end: typeof d.get('end') === 'string' ? str(d.get('end')) : null,
-        reason: str(d.get('reason')),
-      }))
       const confirmedThatDay = daySnap.docs.filter((d) => d.id !== r.id && d.get('status') === 'confirmed')
-      const sameDay: DayBooking[] = await Promise.all(
-        confirmedThatDay.map(async (d) => ({
+      // Confirmed bookings asking to move into this day hold a seat at the asked time too (audit finding 10).
+      const moves = rescheduleHolds(readHolds(slot.get('holds')))
+      const sameDay: DayBooking[] = await Promise.all([
+        ...confirmedThatDay.map(async (d) => ({
           id: d.id,
           start: str(d.get('start')),
           minutes: num(d.get('minutes')),
           status: 'confirmed',
-          customerName: await getDoc(doc(db, 'customers', str(d.get('customerId'))))
-            .then((c) => str(c.get('name')) || 'a customer')
+          customerName: await nameOf(str(d.get('customerId'))),
+        })),
+        ...moves.map(async (m) => ({
+          ...m,
+          status: 'confirmed',
+          customerName: await getDoc(doc(db, 'bookings', m.id))
+            .then((b) => nameOf(str(b.get('customerId'))))
             .catch(() => 'a customer'),
         })),
-      )
+      ])
       const raw: unknown = settings.get('capacity')
       const capacity = typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 20 ? raw : 1
       const ref = doc(db, 'bookings', r.id)
@@ -155,16 +165,21 @@ export function firebaseRequestStore(): RequestStore {
       if (!problem) requestPush(r.id, 'declined') // NTF-004
       return problem
     },
-    // BKG-013: the booking moves to the asked time; its hold moves with it, in one transaction.
+    // BKG-013: the booking moves to the asked time; its hold moves with it, in one transaction. A day off or closed
+    // hours added there since she asked refuse it (audit finding 11).
     async approveReschedule(r) {
       const ref = doc(db, 'bookings', r.id)
-      await runTransaction(db, async (tx) => {
+      // The day she asked for is only known inside the transaction, and it is never in the past: today's onwards.
+      const blocks = await readBlocks(parlourDate(new Date()))
+      const attempt = runTransaction(db, async (tx) => {
         const b = await tx.get(ref)
         const to: unknown = b.get('reschedule')
         if (!to || typeof to !== 'object' || b.get('status') !== 'confirmed') throw new Error('changed')
         const date = str((to as Record<string, unknown>).date)
         const start = str((to as Record<string, unknown>).start)
         const minutes = num(b.get('minutes'))
+        const closed = closureProblem(date, start, minutes, blocks)
+        if (closed) return closed
         tx.update(ref, { date, start, reschedule: deleteField(), rescheduledAt: serverTimestamp() })
         writeNotice(tx, db, { ...told(r.id, b), kind: 'reschedule-approved', date, start })
         const from = str(b.get('date'))
@@ -178,6 +193,13 @@ export function firebaseRequestStore(): RequestStore {
           'lastHold',
           r.id,
         )
+        return null
+      })
+      // The rules judge its expiry by the server's clock: a refusal means it expired meanwhile (finding 9).
+      return attempt.catch((e: unknown) => {
+        if ((e as { code?: unknown }).code === 'permission-denied')
+          return { kind: 'expired' as const, at: rescheduleEnds(r) }
+        throw e
       })
     },
     // BKG-013 V-1: the booking stays exactly as it was; only the request and its hold go.
@@ -309,6 +331,10 @@ export function firebaseRequestStore(): RequestStore {
               ? {
                   date: str((r as Record<string, unknown>).date),
                   start: str((r as Record<string, unknown>).start),
+                  requestedAt:
+                    (r as Record<string, unknown>).requestedAt instanceof Timestamp
+                      ? ((r as Record<string, unknown>).requestedAt as Timestamp).toDate()
+                      : null,
                 }
               : null,
         }

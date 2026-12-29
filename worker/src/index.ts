@@ -303,7 +303,9 @@ export default {
         .then((r) => {
           if (r === 'not configured') console.log('expiry: not configured')
           else {
-            console.log(`expiry: ${String(r.expired.length)} expired`)
+            console.log(
+              `expiry: ${String(r.expired.length)} expired, ${String(r.movesExpired.length)} reschedule requests withdrawn`,
+            )
             for (const f of r.failed) console.error(`expiry failed for ${f.id}: ${f.error}`)
           }
         })

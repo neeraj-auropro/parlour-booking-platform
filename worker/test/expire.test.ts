@@ -111,7 +111,7 @@ describe('expire unanswered requests', () => {
         : new Response('{}')
     }) as typeof fetch
     const fs = firestoreRest({ base: BASE, token: () => Promise.resolve('t'), fetch: fetcher })
-    expect(await expireRequests(fs, now)).toEqual({ expired: ['b'], failed: [] })
+    expect(await expireRequests(fs, now)).toEqual({ expired: ['b'], movesExpired: [], failed: [] })
     expect(calls).toHaveLength(2)
   })
 
@@ -152,8 +152,10 @@ describe('expire unanswered requests', () => {
         { FIREBASE_PROJECT_ID: 'demo-parlour', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' },
         fetcher,
       ),
-    ).toEqual({ expired: [], failed: [] })
+    ).toEqual({ expired: [], movesExpired: [], failed: [] })
+    // Waiting requests, then reschedule requests (audit 2026-12-29, finding 9).
     expect(seen).toEqual([
+      'http://127.0.0.1:8080/v1/projects/demo-parlour/databases/(default)/documents:runQuery Bearer owner',
       'http://127.0.0.1:8080/v1/projects/demo-parlour/databases/(default)/documents:runQuery Bearer owner',
     ])
   })
@@ -177,6 +179,7 @@ describe('expire unanswered requests', () => {
     const fs = firestoreRest({ base: BASE, token: () => Promise.resolve('t'), fetch: fetcher })
     expect(await expireRequests(fs, now)).toEqual({
       expired: ['b'],
+      movesExpired: [],
       failed: [{ id: 'a', error: 'commit failed: 403' }],
     })
   })
