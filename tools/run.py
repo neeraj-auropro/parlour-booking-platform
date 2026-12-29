@@ -11,6 +11,9 @@
   python tools/run.py test-tools        unit tests for tools/ (tools/tests/)
   python tools/run.py gallery           gallery photos -> compressed WebP sizes (CX-005, needs Pillow)
   python tools/run.py gallery-samples   placeholder gallery originals (C-008)
+  python tools/run.py deploy-web [--project ID]
+                                        build web-ui/ for the real project and PRINT the deploy command
+                                        (docs/GO-LIVE.md). It never deploys and never signs in.
 
 Frontend (web-ui/) — copied from auropro-hyd/predictive-maint-platform (D-006):
 
@@ -75,6 +78,10 @@ FE_TASKS = {
     "ports": ["npm", "run", "--silent", "ports"],
 }
 PORT_SLOT = 10  # ports per base (web-ui/scripts/ports.mjs)
+# The same pinned firebase-tools as the emulators (web-ui/scripts/emulators.mjs; a test keeps them equal).
+FIREBASE_TOOLS = "firebase-tools@15.38.1"
+# The files `vite build` reads, lowest priority first; a variable already in the shell wins over all of them.
+BUILD_ENV_FILES = [".env", ".env.local", ".env.production", ".env.production.local"]
 
 
 def split_port_base(argv):
@@ -118,6 +125,57 @@ def fe(task, extra):
     return run_cmd(FE_TASKS[task] + extra, WEB)
 
 
+def build_project_id(web, environ):
+    """The Firebase project ID `vite build` will put into the app ("" if none)."""
+    key = "VITE_FIREBASE_PROJECT_ID"
+    if environ.get(key):
+        return environ[key].strip()
+    value = ""
+    for name in BUILD_ENV_FILES:
+        f = web / name
+        if not f.is_file():
+            continue
+        for line in f.read_text(encoding="utf-8").splitlines():
+            k, sep, v = line.partition("=")
+            if sep and k.strip() == key:
+                value = v.strip().strip("'\"")
+    return value
+
+
+def deploy_command(project):
+    """What the person runs, signed in with their own `firebase login`: hosting, rules and indexes."""
+    return ["npx", "--yes", FIREBASE_TOOLS, "deploy", "--only", "hosting,firestore", "--project", project]
+
+
+def deploy_web(argv):
+    """Go-live P5: build for the real project, then print the deploy command. Never deploys, never signs in."""
+    asked = None
+    if argv[:1] == ["--project"] and len(argv) == 2:
+        asked = argv[1]
+    elif argv:
+        print("usage: python tools/run.py deploy-web [--project ID]")
+        return 2
+    project = build_project_id(WEB, os.environ)
+    if not project or project.startswith("demo-"):
+        print(f"deploy-web: the build would use project {project or '(none)'!r}. Put the real project's web app "
+              "config into web-ui/.env.production (git-ignored; docs/GO-LIVE.md) first.")
+        return 1
+    if asked is not None and asked != project:
+        print(f"deploy-web: --project {asked} differs from the build's project {project} (web-ui/.env.production).")
+        return 1
+    if not (WEB / "package.json").exists():
+        print("deploy-web: web-ui/ not present")
+        return 1
+    print(f"deploy-web: building web-ui/ for project {project}")
+    code = run_cmd(["npm", "run", "build"], WEB)
+    if code:
+        return code
+    print("\nBuilt web-ui/dist. Nothing was deployed. To deploy hosting, rules and indexes, run from the repo root")
+    print("(after `npx --yes " + FIREBASE_TOOLS + " login` with the parlour's Google account):\n")
+    print("  " + " ".join(deploy_command(project)) + "\n")
+    return 0
+
+
 def pre_commit_install():
     r = subprocess.run([sys.executable, "-m", "pre_commit", "--version"], capture_output=True)
     if r.returncode:
@@ -135,6 +193,8 @@ def main():
     extra = argv[1:]
     if task in FE_TASKS or task == "fe-install":
         sys.exit(fe(task, extra))
+    if task == "deploy-web":
+        sys.exit(deploy_web(extra))
     if task == "pre-commit-install":
         sys.exit(pre_commit_install())
     if task not in TASKS:
