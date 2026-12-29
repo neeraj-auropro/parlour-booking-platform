@@ -67,7 +67,7 @@ function requestStore(initial: PendingRequest[]): RequestStore {
     },
     confirm: vi.fn(() => Promise.resolve(null)),
     decline: vi.fn(() => Promise.resolve(null)),
-    approveReschedule: vi.fn(() => Promise.resolve()),
+    approveReschedule: vi.fn(() => Promise.resolve(null)),
     declineReschedule: vi.fn(() => Promise.resolve()),
     suggestTimes: vi.fn(() => Promise.resolve({ days: [], times: [] })),
     suggest: vi.fn(() => Promise.resolve(null)),

@@ -140,6 +140,16 @@ describe('request a booking', () => {
       await h.seed((db) => db.doc('settings/parlour').set({ rules: { minNoticeHours: 2 } }, { merge: true }))
     }
     await h.denied('customer', (db) => request(db, 'r-x', booking(UID.customer, [BROW], ahead(15))))
+    // Audit 12 (C-089): a window longer than 60 days saved before the limit still stops at 60 on the server.
+    const open = (from: number) =>
+      [0, 1, 2].map((i) => ahead(from + i)).find((d) => weekday(d) !== 2) ?? ahead(from)
+    await h.seed((db) => db.doc('settings/parlour').set({ rules: { windowDays: 90 } }, { merge: true }))
+    try {
+      await h.allowed('customer', (db) => request(db, 'w-ok', booking(UID.customer, [BROW], open(56))))
+      await h.denied('customer', (db) => request(db, 'w-bad', booking(UID.customer, [BROW], open(62))))
+    } finally {
+      await h.seed((db) => db.doc('settings/parlour').set({ rules: { windowDays: 14 } }, { merge: true }))
+    }
     // The owner books through her own screens later; as a customer request she is held to the same checks.
     await h.denied('owner', (db) => request(db, 'r-x', booking(UID.customer)))
   })

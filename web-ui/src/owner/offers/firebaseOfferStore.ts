@@ -10,6 +10,7 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
+import { WITH_METADATA } from '../../firebase/serverAnswer'
 import type { Offer } from '../../home/offers'
 import type { OfferStore } from './offerStore'
 
@@ -20,6 +21,7 @@ export function firebaseOfferStore(): OfferStore {
       // `estimate`: an offer just ended (End now) shows the phone's guess of the server time until it is written.
       return onSnapshot(
         query(collection(db, 'offers'), orderBy('endsAt', 'desc')),
+        WITH_METADATA,
         (snap) => {
           cb(
             snap.docs.flatMap((d): Offer[] => {
@@ -29,6 +31,7 @@ export function firebaseOfferStore(): OfferStore {
                 ? [{ id: d.id, title, endsAt: endsAt.toDate() }]
                 : []
             }),
+            { fromCache: snap.metadata.fromCache },
           )
         },
         onError,

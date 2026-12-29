@@ -16,7 +16,8 @@ import { rulesForCustomers } from './requestRules'
 import { formatMinutes } from './packages'
 import { FULL_NOTE, MAX_ITEMS, readSelection, rupees, selectionTotals, writeSelection } from './selection'
 import { SlotTaken } from './requestBooking'
-import { readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
+import { mayBeEmptyCache, readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
+import { serverGate } from '../firebase/serverAnswer'
 
 const CARD = 'flex flex-col gap-2 rounded-card border border-line bg-surface p-4'
 const EYEBROW = 'text-small font-semibold text-muted uppercase'
@@ -63,6 +64,11 @@ export default function ConfirmPage() {
   const [data, setData] = useState<SlotData | null>(null)
   const [held, setHeld] = useState<{ date: string; held: Held } | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // No answer from the server yet for the slot data or the day's holds (CX-013); each clears when its answer comes.
+  const [unreachable, setUnreachable] = useState({ data: false, held: false })
+  const mark = (part: 'data' | 'held', on: boolean) => {
+    setUnreachable((u) => (u[part] === on ? u : { ...u, [part]: on }))
+  }
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<'offline' | 'changed' | null>(null)
@@ -99,37 +105,61 @@ export default function ConfirmPage() {
       live = false
     }
   }, [customers, uid, attempt])
-  useEffect(
-    () =>
-      slots.watch(setData, () => {
+  // An empty answer from the phone's cache (settings, blocks, menu or the day's holds) is not an answer (CX-013): a
+  // request made on it could carry the default expiry hours or a time already held. Wait for the server, or fail.
+  useEffect(() => {
+    const gate = serverGate(() => {
+      mark('data', true)
+    })
+    const stop = slots.watch(
+      (next, meta) => {
+        if (!gate.shows(mayBeEmptyCache(next), meta)) return
+        mark('data', false)
+        setData(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [slots, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [slots, attempt])
   const slotDate = slot?.date ?? null
   useEffect(() => {
     if (!slotDate) return
-    return slots.watchHeld(
+    const gate = serverGate(() => {
+      mark('held', true)
+    })
+    const stop = slots.watchHeld(
       slotDate,
-      (h) => {
+      (h, meta) => {
+        if (!gate.shows(Object.keys(h).length === 0, meta)) return
+        mark('held', false)
         setHeld({ date: slotDate, held: h })
       },
       () => {
         setLoadFailed(true)
       },
     )
+    return () => {
+      gate.stop()
+      stop()
+    }
   }, [slots, slotDate, attempt])
 
   const totals = data ? selectionTotals(readSelection(), data.menu) : null
   const mine = details?.uid === uid ? details : null
 
   let body: ReactNode
-  if (loadFailed || (mine && 'failed' in mine))
+  if (loadFailed || unreachable.data || unreachable.held || (mine && 'failed' in mine))
     body = (
       <ErrorState
         message="Couldn't load your booking. Check your connection."
         onRetry={() => {
           setLoadFailed(false)
+          setUnreachable({ data: false, held: false })
           setDetails(null)
           setAttempt((n) => n + 1)
         }}

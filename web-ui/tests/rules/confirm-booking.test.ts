@@ -5,9 +5,11 @@ import { rulesHarness, UID, type Harness } from './harness'
 
 let h: Harness
 const HOUR = 3_600_000
+// A visit three days ahead: a request also expires when its own time starts (audit 2026-12-29, finding 2).
+const DAY = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 const request = (createdAt: Date, status = 'requested') => ({
   customerId: UID.customer,
-  date: '2026-12-16',
+  date: DAY,
   start: '16:00',
   minutes: 60,
   items: [{ kind: 'service', id: 's5', name: 'Fruit facial', minutes: 60, price: 900 }],

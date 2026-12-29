@@ -13,6 +13,7 @@ import {
   type OfferField,
 } from '../../home/offers'
 import { useOfferClock } from '../../home/useOfferClock'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, Dialog, EmptyState, ErrorState, Skeleton, TextField } from '../../ui'
 import { firebaseOfferStore } from './firebaseOfferStore'
 import { OfferStoreContext } from './offerStore'
@@ -32,6 +33,8 @@ export function OwnerOffers() {
   const now = store.now ?? systemNow
   const [offers, setOffers] = useState<Offer[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // The phone could not reach the server, with nothing kept on it; a later answer clears it (CX-013, audit 4).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   // null = no form; 'new' = adding; otherwise the id of the offer being edited
   const [editing, setEditing] = useState<string | null>(null)
@@ -46,13 +49,27 @@ export function OwnerOffers() {
   const [returnFocus, setReturnFocus] = useState(0)
   const at = useOfferClock(now, offers)
 
-  useEffect(
-    () =>
-      store.watch(setOffers, () => {
+  // No offers from the phone's cache is not an answer: never "No offers yet" before the server says so; offline (or
+  // "online" with no internet, after a while) the error state instead (CX-013, audit 4).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setOffline(true)
+    })
+    const stop = store.watch(
+      (list, meta) => {
+        if (!gate.shows(!list.length, meta)) return
+        setOffline(false)
+        setOffers(list)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
   // After saving or cancelling, focus goes back to Add an offer.
   useEffect(() => {
@@ -64,13 +81,14 @@ export function OwnerOffers() {
     if (focusError) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [focusError])
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load offers."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setOffline(false)
           setAttempt((n) => n + 1)
         }}
       />

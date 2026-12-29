@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { shortDate } from '../../booking/blocks'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../ui'
 import { firebaseReviewAdminStore } from './firebaseReviewAdminStore'
 import { firstNameOf } from '../../home/reviews'
@@ -32,6 +33,8 @@ export function OwnerReviews() {
   }, [injected])
   const [reviews, setReviews] = useState<OwnerReview[] | null>(null)
   const [failed, setFailed] = useState(false)
+  // The phone could not reach the server, with nothing kept on it; a later answer clears it (CX-013, audit 4).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   // Saves run per review: one waiting for the network never blocks deciding another.
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
@@ -47,9 +50,25 @@ export function OwnerReviews() {
       })
       return
     }
-    return store.watch(setReviews, () => {
-      setFailed(true)
+    // No reviews from the phone's cache is not an answer: never "No reviews yet" before the server says so; offline
+    // (or "online" with no internet, after a while) the error state instead (CX-013, audit 4).
+    const gate = serverGate(() => {
+      setOffline(true)
     })
+    const stop = store.watch(
+      (list, meta) => {
+        if (!gate.shows(!list.length, meta)) return
+        setOffline(false)
+        setReviews(list)
+      },
+      () => {
+        setFailed(true)
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
   }, [store, attempt])
 
   /** `next` is the neighbouring review in the same group: where her focus goes once this card moves away. */
@@ -78,12 +97,13 @@ export function OwnerReviews() {
   }
 
   let body
-  if (failed)
+  if (failed || offline)
     body = (
       <ErrorState
         message="Couldn't load reviews."
         onRetry={() => {
           setFailed(false)
+          setOffline(false)
           setReviews(null)
           setAttempt((n) => n + 1)
         }}

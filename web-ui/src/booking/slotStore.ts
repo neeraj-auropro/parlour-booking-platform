@@ -23,6 +23,18 @@ export interface SlotStore {
 
 export const SlotStoreContext = createContext<SlotStore | null>(null)
 
+/**
+ * What the phone's empty cache looks like: no hours (a missing settings document reads as closed every day), no
+ * blocks, or no menu. From the cache that is not an answer — times could show as free, or the day as closed (CX-013).
+ */
+export function mayBeEmptyCache(d: SlotData) {
+  return (
+    !d.blocks.length ||
+    Object.values(d.settings.hours).every((h) => !h) ||
+    (!d.menu.services.length && !d.menu.packages.length)
+  )
+}
+
 const KEY = 'parlour.slot'
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/

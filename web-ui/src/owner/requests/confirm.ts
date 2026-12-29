@@ -1,4 +1,4 @@
-import { timeLabel } from '../../booking/availability'
+import { timeLabel, type Held } from '../../booking/availability'
 import { dayClosure, shortDate, timeClosures, type Block } from '../../booking/blocks'
 import { expiresAt, type PendingRequest } from './requestStore'
 
@@ -24,6 +24,31 @@ export type Problem =
   | { kind: 'taken' }
 
 /**
+ * BKG-013 holds (`<bookingId>_new`) of confirmed bookings asking to move into this day: each fills a seat at its
+ * asked time until the owner answers or it expires (audit 2026-12-29, finding 10). A waiting request has none.
+ */
+export function rescheduleHolds(held: Held): { id: string; start: string; minutes: number }[] {
+  return Object.entries(held)
+    .filter(([key]) => key.endsWith('_new'))
+    .map(([key, h]) => ({ id: key.slice(0, -'_new'.length), start: h.start, minutes: h.minutes }))
+}
+
+/** A day off (C-032) or closed hours on `date` over [start, start + minutes), as a problem; else null. */
+export function closureProblem(
+  date: string,
+  start: string,
+  minutes: number,
+  blocks: readonly Block[],
+): Problem | null {
+  const from = toMinutes(start)
+  const to = from + minutes
+  const day = dayClosure(date, blocks)
+  if (day) return { kind: 'blocked', reason: day.reason }
+  const closed = timeClosures(date, blocks).find((c) => toMinutes(c.start) < to && toMinutes(c.end) > from)
+  return closed ? { kind: 'blocked', reason: closed.reason } : null
+}
+
+/**
  * Why a request cannot be confirmed now, or null (BKG-007). Expired, cancelled and already-answered requests are
  * refused (V-1); so are times inside a day off (C-032) and times that would put more confirmed bookings at one
  * moment than the capacity allows (C-040). The rules re-check status and expiry with the server's clock.
@@ -43,14 +68,11 @@ export function confirmProblem(
   const at = expiresAt(r, ctx.now)
   if (at <= ctx.now) return { kind: 'expired', at }
 
+  const closed = closureProblem(r.date, r.start, r.minutes, ctx.blocks)
+  if (closed) return closed
+
   const start = toMinutes(r.start)
   const end = start + r.minutes
-  const day = dayClosure(r.date, ctx.blocks)
-  if (day) return { kind: 'blocked', reason: day.reason }
-  const closed = timeClosures(r.date, ctx.blocks).find(
-    (c) => toMinutes(c.start) < end && toMinutes(c.end) > start,
-  )
-  if (closed) return { kind: 'blocked', reason: closed.reason }
 
   const others = ctx.sameDay
     .filter((b) => b.id !== r.id && b.status === 'confirmed')

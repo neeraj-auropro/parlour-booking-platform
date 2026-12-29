@@ -244,11 +244,11 @@ describe('pick a time', () => {
       let data: ((d: SlotData, meta?: AnswerMeta) => void) | undefined
       const store: SlotStore & { server: (d: SlotData) => void } = {
         now: () => NOW,
-        watch: (cb: (d: SlotData, meta?: AnswerMeta) => void) => {
+        watch: vi.fn((cb: (d: SlotData, meta?: AnswerMeta) => void) => {
           data = cb
           cb(cached, { fromCache: true })
           return () => undefined
-        },
+        }),
         watchHeld: (_date: string, cb: (h: Held, meta?: AnswerMeta) => void) => {
           cb({}, heldMeta)
           return () => undefined
@@ -309,8 +309,14 @@ describe('pick a time', () => {
     it('online: keeps loading until the server answers; after 10 s without one it says so', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
-      setup(cachedStore(CLOSED))
+      const store = cachedStore(CLOSED)
+      setup(store)
       expect(await screen.findByLabelText('Loading free times')).toBeInTheDocument()
+      // The skeleton can show before React has run the effect that subscribes (and starts the 10 s wait), so wait for
+      // the subscription before moving the clock on; moved earlier, the wait would start after it and never end.
+      await waitFor(() => {
+        expect(store.watch).toHaveBeenCalled()
+      })
       act(() => {
         vi.advanceTimersByTime(10_000)
       })
