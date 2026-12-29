@@ -61,6 +61,17 @@ test('AC-1: the owner opens a customer from the list and sees every visit, no-sh
   // The seeded visits are in 2026 and the lines leave out this year, so the phone's clock is fixed in Dec 2026:
   // from 1 Jan 2027 they would read "15 Nov 2026".
   await page.clock.setFixedTime(new Date('2026-12-20T12:00:00+05:30'))
+  const problems: string[] = []
+  // WebKit on Windows (local runs only) drops a request now and then and retries it: the browser logs "Send failed
+  // since rewinding…" and Firestore logs that its stream "transport errored". Only there are these two not counted;
+  // on CI (Linux) every error and warning counts.
+  const windowsWebKit = process.platform === 'win32' && info.project.name === 'iphone'
+  const transportRetry = /Send failed since rewinding of the data stream failed|transport errored/
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return
+    if (windowsWebKit && transportRetry.test(m.text())) return
+    problems.push(m.text())
+  })
   await page.goto('/owner')
   await page.getByLabel('Email').fill(OWNER.email)
   await page.getByLabel('Password').fill(OWNER.password)
@@ -87,6 +98,8 @@ test('AC-1: the owner opens a customer from the list and sees every visit, no-sh
   )
   // Phone width: nothing scrolls sideways.
   expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+  // No console errors or warnings through sign-in, list, record, save and reload.
+  expect(problems).toEqual([])
 })
 
 test('V-1: the customer cannot read her owner note, or write one', async () => {

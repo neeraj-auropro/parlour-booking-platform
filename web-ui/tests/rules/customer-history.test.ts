@@ -62,7 +62,7 @@ describe('customer history rules', () => {
 
   it('V-1: no customer, guest or visitor can read or write owner notes, not even her own', async () => {
     // Each identity's own note and someone else's: only the owner, ever.
-    for (const uid of [UID.customer, UID.guest, UID.otherCustomer]) {
+    for (const uid of [UID.customer, UID.guest, UID.otherGuest, UID.otherCustomer]) {
       await h.expect((db) => db.doc(`customerNotes/${uid}`).get(), ONLY_OWNER)
       await h.expect(
         (db) => db.doc(`customerNotes/${uid}`).set({ text: 'mine now', updatedAt: serverTimestamp() }),

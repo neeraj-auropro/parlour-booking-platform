@@ -211,3 +211,19 @@ An independent review (subagent, `/review-pr` procedure) was posted on the PR. I
 
 Checks before pushing these fixes: `npm run check` (maxWorkers=2) 629/629 passed · build exit 0 · generate: no diff ·
 lint-plan passed · e2e customer-history + customer-list, android + iphone: 6 passed (slot 1).
+
+### 2026-12-29 night: second `/review-pr` on PR #155 at `86c41eb` and fixes
+A fresh independent review subagent read the story file, the demo page and the prototype first, then the diff, and the
+`customerNotes` rules line by line for every identity. Its review is posted on the PR. It found nothing blocking, and
+it checked the first review's fixes.
+
+| # | Finding | Done |
+|---|---|---|
+| 1 should | Three §9 ticks had no ADM-004 evidence: console, keyboard/focus, reduced motion/contrast | **Console:** the AC-1 e2e now fails on any console error or warning from sign-in to reload. A copy that logs one planted error failed. Only on local Windows WebKit are its known transport retries ("Send failed since rewinding…" and Firestore's "transport errored") not counted; CI counts everything. **Keyboard and focus:** every control is a native button, link or textarea, found by role and name in the tests; the global `:focus-visible` outline is in `src/styles/index.css`. **Motion and contrast:** the motion token is 0 ms under reduced motion (`tokens.css`); the screen adds no animation; the evidence runs with `reducedMotion: 'reduce'`; it uses only tokens (FND-003 V-1), and token pairs meet AA in light and dark (FND-003 V-2, `tests/unit/tokens.test.ts`) |
+| 2 should | The PR's evidence block was from an older commit; "all CI checks are green" can't be true while PR policy waits for the Reviewer boxes | The evidence block now cites the CI run on the head commit; the Reviewer section records this review |
+| note 7 | V-1 didn't check the other guest's own note | Added: all four non-owner identities are refused their own note |
+| notes | Two devices saving at once can overwrite each other's note; a customer with bookings but no record shows "Customer not found"; Back clears the list's search; the evidence spec doesn't fix the clock; the header can wrap after a "·"; an empty name; same-day order not tested | Not changed. One owner makes two devices saving at once unlikely. The app always creates the customer record before a booking (ACC-003). The evidence spec is for screenshots only and is not run by CI. The rest are cosmetic or out of reach through the app; recorded for later polish |
+
+Checks before pushing these fixes: `npm run check` (maxWorkers=2) 629/629 · build exit 0 · generate: no diff · lint-plan passed
+· rules customer-history 3/3 · e2e customer-history + customer-list, android + iphone: 6 passed · planted console
+error: the AC-1 copy failed, as it should.
