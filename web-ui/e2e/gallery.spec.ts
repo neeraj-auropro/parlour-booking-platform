@@ -61,10 +61,16 @@ test('AC-1: photos load progressively, open full-screen on tap and can be swiped
   for (let i = 0; i < 4; i++) await expect(tiles(page).nth(i)).toHaveAttribute('data-state', 'loaded')
   expect(await boxes(page, 4)).toEqual(before)
   if (browserName === 'chromium') {
+    // Every layout shift so far (buffered), summed; none at all is 0 (the observer never calls back then).
     const shift = await page.evaluate<number>(
-      `new Promise((resolve) => new PerformanceObserver((list) => resolve(list.getEntries()
-         .filter((e) => !e.hadRecentInput).reduce((s, e) => s + e.value, 0)))
-         .observe({ type: 'layout-shift', buffered: true })) `,
+      `new Promise((resolve) => {
+         let sum = 0
+         const o = new PerformanceObserver((list) => {
+           for (const e of list.getEntries()) if (!e.hadRecentInput) sum += e.value
+         })
+         o.observe({ type: 'layout-shift', buffered: true })
+         setTimeout(() => { o.disconnect(); resolve(sum) }, 500)
+       })`,
     )
     expect(shift).toBeLessThan(0.01)
   }

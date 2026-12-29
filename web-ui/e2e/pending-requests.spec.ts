@@ -93,10 +93,13 @@ test('AC-2: a new request appears in the list without a refresh', async ({ page 
 test('V-1: requests that have expired or been cancelled leave the list within one minute', async ({
   page,
 }, info) => {
-  test.slow()
+  test.setTimeout(150_000)
   const tag = info.project.name
-  // Expires 20 seconds from now; another is cancelled while the list is open.
-  await request(`expiring-${tag}`, 'Asha', 4 * 60 - 20 / 60)
+  const LEAD = 45 // seconds until Asha's request expires
+  const expiresAt = Date.now() + LEAD * 1000
+  // Expires 45 seconds from now: room for her sign-in (slow on WebKit under load; with 20 s it could expire before
+  // the list was first counted). Another is cancelled while the list is open.
+  await request(`expiring-${tag}`, 'Asha', 4 * 60 - LEAD / 60)
   await request(`cancelled-${tag}`, 'Kavya', 30)
   await request(`stays-${tag}`, 'Ritu', 30, '14:00')
   await signIn(page)
@@ -107,6 +110,9 @@ test('V-1: requests that have expired or been cancelled leave the list within on
     body: JSON.stringify({ fields: { status: { stringValue: 'cancelled' } } }),
   })
   await expect(page.getByRole('article').filter({ hasText: 'Kavya' })).toHaveCount(0)
-  await expect(page.getByRole('article').filter({ hasText: 'Asha' })).toHaveCount(0, { timeout: 60_000 })
+  // Gone within one minute of its expiry.
+  await expect(page.getByRole('article').filter({ hasText: 'Asha' })).toHaveCount(0, {
+    timeout: expiresAt + 60_000 - Date.now(),
+  })
   await expect(page.getByRole('article').filter({ hasText: 'Ritu' })).toBeVisible()
 })
