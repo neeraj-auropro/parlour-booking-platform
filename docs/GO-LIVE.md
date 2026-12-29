@@ -92,6 +92,13 @@ so the first owner is made by hand, once.
 
 ## 4. Parlour details
 
+- [ ] **4.0 Or all at once: the launch seed** (go-live P1) — *person*, instead of typing 4.1 and 4.2 by hand.
+      Copy the details form into `web-ui/scripts/launch-data.mjs` and set `READY = true`, then from `web-ui`:
+      `node scripts/launch-seed.mjs --project <id> --dry-run` (checks the data; no sign-in), then
+      `npx firebase-tools@15.38.1 login` (she or the developer signs in), then
+      `node scripts/launch-seed.mjs --project <id>`. It writes settings, categories, services, packages and
+      offers once, and refuses if the project already has any of them (`--force` replaces only its own).
+      *Evidence:* it prints "Wrote <id>: …", and the home page and menu show the details.
 - [ ] **4.1 Contact details** — *person*. These have no owner screen yet (go-live P6), so they are typed in
       the console: Firestore → collection `settings` → document `parlour` (create it if missing), string
       fields as in the details form:
