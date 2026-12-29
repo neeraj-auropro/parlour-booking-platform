@@ -14,20 +14,25 @@ const COLOURS = ['themeColor', 'backgroundColor']
 const ICON_COLOURS = ['iconFrom', 'iconTo', 'iconCentre']
 
 /** The branding, checked: a name, a short name of at most 12 characters (it sits under the icon), six-digit colours. */
+const letters = (v) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(v)].length
+
 export function checkBranding(b) {
   const text = (k, max) => {
     const v = b?.[k]
-    if (typeof v !== 'string' || v.trim() === '' || v.length > max || /[<>"&]/.test(v))
-      throw new Error(`branding.json: "${k}" must be 1–${String(max)} characters, without < > " &`)
+    // Visible characters, so a Telugu name counts as it reads (C-078); % would be read by Vite's %ENV% in index.html.
+    if (typeof v !== 'string' || v.trim() !== v || v === '' || letters(v) > max || /[<>"&%]/.test(v))
+      throw new Error(
+        `branding.json: "${k}" must be 1–${String(max)} characters, without spaces at the ends or < > " & %`,
+      )
   }
   text('name', 45)
   text('shortName', 12)
   for (const k of COLOURS)
     if (typeof b[k] !== 'string' || !HEX.test(b[k]))
-      throw new Error(`branding.json: "${k}" must be a colour like #9c3d5e`)
+      throw new Error(`branding.json: "${k}" must be a lower-case colour like #9c3d5e`)
   for (const k of ICON_COLOURS)
     if (b[k] !== undefined && (typeof b[k] !== 'string' || !HEX.test(b[k])))
-      throw new Error(`branding.json: "${k}" must be a colour like #9c3d5e, or left out`)
+      throw new Error(`branding.json: "${k}" must be a lower-case colour like #9c3d5e, or left out`)
   return b
 }
 
@@ -115,6 +120,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (after !== before) {
       writeFileSync(file, after)
       console.log(`branding: updated ${rel}`)
+      // The installed icons are PNGs drawn from icon.svg, not part of the build (review).
+      if (rel === 'scripts/icon.svg')
+        console.warn(
+          'branding: the icon colours changed; run `node scripts/make-icons.mjs` to redraw public/icons/',
+        )
     }
   }
 }

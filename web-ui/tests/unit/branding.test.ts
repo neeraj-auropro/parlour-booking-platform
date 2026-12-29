@@ -82,6 +82,9 @@ describe('branding in one file (go-live P2)', () => {
     ['a short name too long for under the icon', { ...OTHER, shortName: 'Rose Beauty Studio' }],
     ['markup in the name', { ...OTHER, name: 'A <b>B</b>' }],
     ['a colour that is not #rrggbb', { ...OTHER, themeColor: 'rose' }],
+    ['an icon colour that is not #rrggbb', { ...OTHER, iconCentre: 'gold' }],
+    ['spaces at the ends of the name', { ...OTHER, name: ' Rose ' }],
+    ['% (Vite would read %…% in index.html)', { ...OTHER, name: 'Rose %DEV%' }],
   ])('refuses %s, so the build stops', (_what, b) => {
     expect(() => checkBranding(b)).toThrow(/branding\.json/)
   })
@@ -92,6 +95,12 @@ describe('branding in one file (go-live P2)', () => {
     expect([iconFrom, iconTo, iconCentre]).toHaveLength(3)
     expect(brandIcon(logo, checkBranding(noIcon))).toBe(logo)
     expect(() => brandIcon(logo, OTHER)).toThrow(/a new logo: remove iconFrom from branding\.json/)
+  })
+
+  it('a Telugu short name counts visible characters, not code units (C-078)', () => {
+    const telugu = 'బ్యూటీ పార్లర్' // "Beauty Parlour": 14 code units, 6 characters as it reads
+    expect(telugu.length).toBeGreaterThan(12)
+    expect(checkBranding({ ...OTHER, shortName: telugu }).shortName).toBe(telugu)
   })
 
   it('a file whose title line was removed stops the build instead of being left unbranded', () => {
