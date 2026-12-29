@@ -19,6 +19,7 @@ interface RestValue {
   stringValue?: string
   integerValue?: string
   timestampValue?: string
+  mapValue?: { fields?: Record<string, RestValue | undefined> }
 }
 export interface RestDoc {
   name: string
@@ -74,13 +75,21 @@ const HOUR = 3_600_000
 
 export interface ExpiryResult {
   expired: string[]
+  /** BKG-013: confirmed bookings whose reschedule request expired (the booking stands; its `<id>_new` hold is freed). */
+  movesExpired: string[]
   /** Requests that could not be expired this run (permissions, quota, network): retried next run, and logged. */
   failed: { id: string; error: string }[]
 }
 
+/** The moment a parlour date and HH:MM begins, in ms; +Infinity if malformed (so it never caps a deadline). */
+function startMs(date: string | undefined, start: string | undefined): number {
+  const ms = Date.parse(`${date ?? ''}T${start ?? ''}:00+05:30`)
+  return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY
+}
+
 /**
- * Expires every request whose `createdAt + expiryHours` has passed (an unanswered suggestion: `suggestedAt + expiryHours`
- * or its suggested start, whichever is first) by `now` — the Worker's clock, a server's
+ * Expires every request whose `createdAt + expiryHours` or visit start (whichever is first, audit finding 2) has passed
+ * (an unanswered suggestion: `suggestedAt + expiryHours` or its suggested start, whichever is first) by `now` — the Worker's clock, a server's
  * (V-1). Each one is its own commit: the booking becomes Expired (only if it hasn't changed since it was read,
  * so an answer that just arrived wins) and its hold is removed, reopening the time (C-040). One failure never
  * stops the others.
@@ -105,15 +114,11 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<ExpiryRe
     const created = Date.parse((suggested ? d.fields.suggestedAt : d.fields.createdAt)?.timestampValue ?? '')
     const hours = Number(d.fields.expiryHours?.integerValue ?? '4')
     // A suggestion also ends when its suggested time starts, whichever comes first (BKG-009).
+    // A request also ends when its own time starts (audit finding 2).
     const startsAt = suggested
-      ? Date.parse(
-          `${d.fields.suggestedDate?.stringValue ?? ''}T${d.fields.suggestedStart?.stringValue ?? ''}:00+05:30`,
-        )
-      : Number.POSITIVE_INFINITY
-    const deadline = Math.min(
-      created + hours * HOUR,
-      Number.isFinite(startsAt) ? startsAt : Number.POSITIVE_INFINITY,
-    )
+      ? startMs(d.fields.suggestedDate?.stringValue, d.fields.suggestedStart?.stringValue)
+      : startMs(d.fields.date?.stringValue, d.fields.start?.stringValue)
+    const deadline = Math.min(created + hours * HOUR, startsAt)
     if (!Number.isFinite(created) || deadline > now.getTime()) continue
     const id = d.name.split('/').pop() ?? ''
     const date = (suggested ? d.fields.suggestedDate : d.fields.date)?.stringValue ?? ''
@@ -154,5 +159,61 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<ExpiryRe
       failed.push({ id, error: e instanceof Error ? e.message : 'unknown' })
     }
   }
-  return { expired, failed }
+  const movesExpired = await expireReschedules(fs, now, failed)
+  return { expired, movesExpired, failed }
+}
+
+/**
+ * BKG-013 (audit finding 9): a reschedule request the owner did not answer by `requestedAt + expiryHours`, or by the
+ * booking's own start, whichever is first, is withdrawn: the booking stays confirmed at its time, `reschedule` goes and
+ * the asked time's `<id>_new` hold is freed — so the time reopens and Done / No-show are allowed again.
+ */
+async function expireReschedules(
+  fs: Firestore,
+  now: Date,
+  failed: ExpiryResult['failed'],
+): Promise<string[]> {
+  const asking = await fs.runQuery({
+    from: [{ collectionId: 'bookings' }],
+    // A single-field range on the nested date, as the owner's Requests screen watches them (no composite index).
+    where: {
+      fieldFilter: {
+        field: { fieldPath: 'reschedule.date' },
+        op: 'GREATER_THAN',
+        value: { stringValue: '' },
+      },
+    },
+  })
+  const done: string[] = []
+  for (const d of asking) {
+    if (d.fields.status?.stringValue !== 'confirmed') continue
+    const move = d.fields.reschedule?.mapValue?.fields ?? {}
+    const asked = Date.parse(move.requestedAt?.timestampValue ?? '')
+    const hours = Number(d.fields.expiryHours?.integerValue ?? '4')
+    const deadline = Math.min(
+      asked + hours * HOUR,
+      startMs(d.fields.date?.stringValue, d.fields.start?.stringValue),
+    )
+    if (!Number.isFinite(asked) || deadline > now.getTime()) continue
+    const id = d.name.split('/').pop() ?? ''
+    const writes: unknown[] = [
+      {
+        update: { name: d.name, fields: {} },
+        updateMask: { fieldPaths: ['reschedule'] },
+        currentDocument: { updateTime: d.updateTime },
+      },
+    ]
+    const date = move.date?.stringValue ?? ''
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date))
+      writes.push({
+        update: { name: `${fs.root}/slots/${date}`, fields: {} },
+        updateMask: { fieldPaths: [`holds.\`${id}_new\``] },
+      })
+    try {
+      if (await fs.commit(writes)) done.push(id)
+    } catch (e) {
+      failed.push({ id, error: e instanceof Error ? e.message : 'unknown' })
+    }
+  }
+  return done
 }

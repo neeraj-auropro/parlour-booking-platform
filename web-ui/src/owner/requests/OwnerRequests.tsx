@@ -86,8 +86,15 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
     setRefused((m) => ({ ...m, [r.id]: undefined }))
     const to = r.reschedule ?? { date: r.date, start: r.start }
     try {
-      if (approve) await store.approveReschedule(r)
+      let problem = null
+      if (approve) problem = await store.approveReschedule(r)
       else await store.declineReschedule(r)
+      if (problem) {
+        // About the asked time, which a closure now covers (audit finding 11).
+        const text = problemText(problem, { ...r, date: to.date, start: to.start })
+        setRefused((m) => ({ ...m, [r.id]: { text, at: store.now().getTime() } }))
+        return
+      }
       setToast(
         approve
           ? `Moved: ${r.customerName}, ${shortDate(to.date)} · ${timeLabel(to.start)}`

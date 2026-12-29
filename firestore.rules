@@ -156,13 +156,17 @@ service cloud.firestore {
         && (after.diff(before).affectedKeys().hasOnly(['reschedule'])
           || (after.diff(before).affectedKeys().hasOnly(['reschedule', 'date', 'start', 'rescheduledAt'])
               && after.date == r.date && after.start == r.start && after.rescheduledAt == request.time
-              && request.time < startOf(before) && request.time < startOf(r)));
+              && request.time < startOf(before) && request.time < startOf(r)
+              // Not once it has expired: `requestedAt + expiryHours` (audit 2026-12-29, finding 9).
+              && request.time < r.requestedAt + duration.value(before.expiryHours, 'h')));
     }
     // BKG-009: the owner suggests another day and time for a waiting request (C-045).
     function suggesting(before, after) {
       return before.status == 'requested' && after.status == 'suggested'
-        // Not a request that has already expired (by the server's clock).
+        // Not a request that has already expired (by the server's clock): its expiry hours, or its own start if
+        // that comes first (audit 2026-12-29, finding 2).
         && request.time < before.createdAt + duration.value(before.expiryHours, 'h')
+        && request.time < startOf(before)
         && after.diff(before).affectedKeys().hasOnly(['status', 'suggestedDate', 'suggestedStart', 'suggestedAt'])
         && after.suggestedAt == request.time
         && after.suggestedDate is string
@@ -192,7 +196,9 @@ service cloud.firestore {
       return before.status == 'requested' && after.status == 'confirmed'
         && after.diff(before).affectedKeys().hasOnly(['status', 'confirmedAt'])
         && after.confirmedAt == request.time
-        && request.time < before.createdAt + duration.value(before.expiryHours, 'h');
+        // Expiry hours, or the visit start if that comes first (audit 2026-12-29, finding 2).
+        && request.time < before.createdAt + duration.value(before.expiryHours, 'h')
+        && request.time < startOf(before);
     }
 
     // BKG-003 request checks. Everything is decided by the server: its clock (C-030, C-031) and the live menu

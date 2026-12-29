@@ -70,7 +70,7 @@ function memoryStore(initial: PendingRequest[]) {
     },
     confirm: vi.fn(() => Promise.resolve(null)),
     decline: vi.fn(() => Promise.resolve(null)),
-    approveReschedule: vi.fn(() => Promise.resolve()),
+    approveReschedule: vi.fn(() => Promise.resolve(null)),
     declineReschedule: vi.fn(() => Promise.resolve()),
     suggestTimes: vi.fn((_r: PendingRequest, date: string) =>
       Promise.resolve({
