@@ -83,7 +83,7 @@ Defects that pass casual review. Each needs its own test.
 |---|---|---|:--:|
 | [LNG-001](../../../languages/language-framework/language-switch/language-switch.story.md) | Language framework and switch | Same module | S6 |
 
-**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`, `admin-dashboard`
+**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`
 
 **This story unblocks:**
 

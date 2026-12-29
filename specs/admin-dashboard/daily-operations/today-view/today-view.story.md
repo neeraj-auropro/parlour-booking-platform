@@ -73,6 +73,7 @@ Defects that pass casual review. Each needs its own test.
 | Key | Story | Tier |
 |---|---|:--:|
 | [ADM-002](../../../admin-dashboard/daily-operations/calendar-view/calendar-view.story.md) | Week calendar | S5 |
+| [ADM-006](../../../admin-dashboard/owner-layout/owner-wide-layout/owner-wide-layout.story.md) | Owner screens use the wider space on tablet and laptop | S5 |
 | [LNG-001](../../../languages/language-framework/language-switch/language-switch.story.md) | Language framework and switch | S6 |
 
 Check readiness: `make check-deps TIER=S5` — must show `READY` for `ADM-001`.

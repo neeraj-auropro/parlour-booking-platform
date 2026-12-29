@@ -12,10 +12,10 @@
 | S3 | [Booking](booking/booking.brd.md) | Availability, request, hold, pending list, confirm/decline/suggest, done/no-show, expiry, cancel/reschedule |
 | S4 | [Notifications](notifications/notifications.brd.md) | In-app bell, push, reminders, WhatsApp fallback |
 | S4 | [Customer Experience](customer-experience/customer-experience.brd.md) | Home, menu, offers, showcase, reviews, my bookings, installable app |
-| S5 | [Admin Dashboard](admin-dashboard/admin-dashboard.brd.md) | Today view, calendar, customers, earnings |
+| S5 | [Admin Dashboard](admin-dashboard/admin-dashboard.brd.md) | Today view, calendar, customers, earnings, wider owner layout on tablet and laptop (C-013) |
 | S6 | [Languages](languages/languages.brd.md) | English and Telugu: language switch, every screen and every message (C-078) |
 
-All 68 stories, their keys, dependencies and branch names: [STORY-INDEX.md](STORY-INDEX.md).
+All 69 stories, their keys, dependencies and branch names: [STORY-INDEX.md](STORY-INDEX.md).
 
 ## Build Order
 

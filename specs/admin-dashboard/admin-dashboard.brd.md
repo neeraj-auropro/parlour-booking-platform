@@ -14,3 +14,4 @@ The owner's daily workspace: appointments, customers and earnings.
 | [Daily Operations](daily-operations/daily-operations.frd.md) | Running today. | 2 |
 | [Customer Records](customer-records/customer-records.frd.md) | Who the customers are and how often they come. | 2 |
 | [Earnings](earnings/earnings.frd.md) | Simple money summaries from completed bookings. | 1 |
+| [Owner Layout](owner-layout/owner-layout.frd.md) | Owner screens that suit her phone, tablet and laptop alike (C-013). | 1 |
