@@ -130,7 +130,8 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(stored.fields.text.stringValue).toBe('Sensitive skin — use honey wax.')
       await shot('2-note-saved')
       await page.goto('/owner/customers/ev4-new')
-      await expect(page.getByText('No visits yet', { exact: true })).toBeVisible()
+      // History's own line (the header also ends in "No visits yet", in its own span).
+      await expect(page.locator('p', { hasText: /^No visits yet$/ })).toBeVisible()
       await shot('3-no-visits')
       if (info.project.name === 'android' && scheme === 'light') {
         // C-013: the owner also uses tablets and laptops.

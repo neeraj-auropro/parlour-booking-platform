@@ -1,6 +1,6 @@
 # Implementation review: ADM-004 Customer visit history
 
-**Status**: In progress
+**Status**: Done
 
 Story: `specs/admin-dashboard/customer-records/customer-history/customer-history.story.md` · Issue #64 ·
 Branch `story/ADM-004-customer-history`, cut from `dev` at `b8405da` (ADM-003 merged).
@@ -175,3 +175,25 @@ evidence (ADM-004) exit=0
   stays whole (the text is unchanged), and the screen tests match the whole line.
 - origin/dev moved (ADM-005, `d2fb1fd`). It merged cleanly, and `generate` gives no diff. The full suite is re-run on
   the merged branch below.
+
+### 2026-12-29 night: checks on the merged branch (new test rule)
+dev moved again (CX-002, `2385825`). It merged with one conflict in the clarification index: CX-002 had taken C-087.
+ADM-004's decision is now **C-088** everywhere it is cited. One local full suite was spoiled by a failed `npm ci`
+(exit 127, a broken `node_modules`). A lone `npm ci` fixed it.
+
+From 00:10 on 29 Dec the full suite runs on GitHub CI (user's decision, relayed by the parent session). The local
+checks before the push, on `fffa5bf`:
+```
+npm run check (maxWorkers=2)  lint, format, typecheck passed; tests 620–622 of 628 passed, with the CPU at 100%
+                              (other sessions). The 11 files that failed across two runs (a different set each time,
+                              all but one at the 5 s timeout) passed when re-run with one worker: 113/113
+build exit=0 · generate: no diff · lint-plan passed (68 stories)
+rules   customer-history + default-deny + customer-list: 5 passed            (slot 2, PARLOUR_PORT_BASE=auto)
+e2e     customer-history + customer-list, android + iphone: 6 passed
+```
+The evidence run showed that "No visits yet" was now matched twice on the no-visits screen: the header's parts sit in
+their own spans. The evidence spec now matches History's own line.
+```
+evidence (ADM-004)  4 passed: android and iphone, light and dark, plus tablet and laptop   (slot 1, 00:45–00:49)
+```
+The full suite runs on GitHub CI for this PR.
