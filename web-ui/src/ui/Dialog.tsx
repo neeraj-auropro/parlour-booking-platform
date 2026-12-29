@@ -55,7 +55,7 @@ export function Dialog({ open, title, onClose, children, variant = 'dialog' }: D
         // The page behind doesn't scroll while a dialog is open, so a panel taller than the screen (long time
         // grids, a short phone) scrolls itself and its last item and buttons stay reachable; the scroll never
         // reaches the page. A sheet keeps the content width on a wide screen (an iPad), like the page above it.
-        className={`flex max-h-[90dvh] w-full max-w-content flex-col gap-4 overflow-y-auto overscroll-contain bg-surface p-5 text-ink shadow-card ${
+        className={`flex max-h-dialog w-full max-w-content flex-col gap-4 overflow-y-auto overscroll-contain bg-surface p-5 text-ink shadow-card ${
           sheet ? 'rounded-t-sheet' : 'rounded-card'
         }`}
       >
