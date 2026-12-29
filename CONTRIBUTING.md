@@ -46,7 +46,8 @@ with the story that needs it, and CI runs a step only once what it needs exists:
 | Script | Does | From |
 |---|---|---|
 | `npm run check` | ESLint (zero warnings) + Prettier check + `tsc --noEmit` + unit/component tests | FND-001 |
-| `npm run build` | Production build | FND-001 |
+| `npm run build` | Production build, for deploying: **refuses** a missing or `demo-` Firebase project (put the real config in git-ignored `web-ui/.env.production`; go-live P3) | FND-001 |
+| `npm run build:check` | The same production bundle with `--mode check`, which never refuses: what CI and the local checks run. Never deploy it | go-live P3 |
 | `npm run test:scaffold` | FND-001's scaffold checks (fresh clone, broken files, strictness, pinning, hooks). Slow (~1.5 min, runs `npm ci`); not part of `check`. CI runs it from FND-002 — in full only when the setup changes (`tools/scaffold-changed.py`) and for releases (PRs into and pushes to `main`); otherwise the check runs just the repo-wide pre-commit hooks (secrets, large files, whitespace) and passes, to save CI minutes | FND-001 |
 | `npm run test:rules` | Firestore security-rules tests in the emulator (`firebase emulators:exec` + `vitest.rules.config.ts`); CI runs it because `firebase.json` exists | FND-006/007 |
 | `npm run emulators` / `npm run seed` | Local Auth + Firestore emulators (ports: §2b) (`demo-parlour`, no account) and sample data from the prototype (C-008); copy `web-ui/.env.example` to `.env` first; needs Java 21 | FND-006 |
@@ -57,11 +58,11 @@ rather than installed: its dependency `superstatic` does not yet declare Node 26
 dependencies are therefore resolved fresh on each CI run, outside the lockfile — accepted for a
 dev-only tool; caching the emulator download in CI is a possible `chore/`.)
 
-**Production Firebase config (for the deploy story):** `firebaseSettings` refuses a missing or
-`demo-` project in production, but only when Firebase is first used at runtime. Today nothing in the
-app uses Firebase, so CI's `npm run build` (no `VITE_FIREBASE_*`) is fine. The story that deploys the
-app must also fail the **build** when `mode === 'production'` lacks a real project, so a broken
-config can never reach users.
+**Production Firebase config:** `vite build` in `production` mode (`npm run build`) **fails** when the
+Firebase project ID is missing or starts with `demo-` (`web-ui/scripts/build-guard.mjs`, go-live P3),
+so a broken config can never reach users; `firebaseSettings` still refuses one at runtime too. CI,
+the scaffold test and the local checks build with `npm run build:check` (`--mode check`), which never
+refuses and is never deployed.
 | `npm run test:e2e` | Playwright on the emulators (seeded) at phone sizes: Android Chrome 360 px and iPhone (WebKit); `EVIDENCE_DIR=<folder>` also saves screenshots for the PR. One-time: `npx playwright install chromium webkit`. Stop any running `npm run dev` first (Vite allows one dev server per project) | ACC-001 |
 | `node scripts/make-icons.mjs` | Renders the installable app's icons (`public/icons/`: 192, 512, maskable 512, Apple 180) from `scripts/icon.svg` with Playwright's Chromium. Re-run when the parlour's real logo replaces the placeholder (C-069) | CX-013 |
 | `worker/`: `npm run check` / `npm run dev` | The Cloudflare Worker: format, type check, tests (token checks + local Workers runtime); local dev server. Secrets only via `wrangler secret put` or git-ignored `.dev.vars` | FND-008 |
@@ -110,7 +111,7 @@ python tools/run.py ports --port-base auto
 `npm run emulators` on moved ports, set in both shells the **number** from the emulators' first line
 (`Emulators on PARLOUR_PORT_BASE=…`): `auto` is resolved only by the emulator script, and while this
 worktree's emulators run, `npm run ports` with `auto` shows the next free block, not theirs. Only the
-dev server reads the moved emulator addresses; `npm run build` and the unit tests never do.
+dev server reads the moved emulator addresses; the builds and the unit tests never do.
 Runs on the default ports still share 8080/9099, so only one of them can run at a time. Two worktrees
 whose paths land on the same block and start in the same second can still clash; the second then
 stops with "port … already in use" (or the emulator's own error) — run it again and it moves on.
@@ -124,7 +125,7 @@ Worker). A PR merges only when all **5 checks are green and the PR is CLEAN** (W
 1. **Always** — no emulators needed:
 
    ```powershell
-   cd web-ui; npm run check; npm run build; cd ..
+   cd web-ui; npm run check; npm run build:check; cd ..
    python tools/run.py generate; git diff --exit-code   # generated files up to date: no diff
    python tools/run.py lint-plan
    ```

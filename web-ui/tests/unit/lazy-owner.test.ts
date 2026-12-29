@@ -18,7 +18,8 @@ describe('lazy owner code', () => {
       const vite = path.join(WEB, 'node_modules', 'vite', 'bin', 'vite.js')
       const r = spawnSync(
         process.execPath,
-        [vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'error'],
+        // --mode check: the same production bundle, without a real Firebase project (go-live P3)
+        [vite, 'build', '--mode', 'check', '--outDir', out, '--emptyOutDir', '--logLevel', 'error'],
         {
           cwd: WEB,
           encoding: 'utf8',
