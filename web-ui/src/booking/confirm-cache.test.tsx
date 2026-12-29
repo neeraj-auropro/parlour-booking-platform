@@ -2,6 +2,7 @@
 // parlour's settings, blocks and menu or the day's holds, is not an answer. Requesting on it could send the wrong
 // request-expiry hours or a time that is already held, so the screen waits for the server or says it couldn't load.
 import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
@@ -193,6 +194,40 @@ describe('review & request with nothing kept on the phone', () => {
     })
     expect(screen.getByRole('alert')).toHaveTextContent(COULD_NOT)
     expect(requestButton()).not.toBeInTheDocument()
+  })
+
+  it("after it says it couldn't load, the server's later answer replaces that by itself (settings and holds)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    const slots = slotStore()
+    await setup(slots)
+    slots.pushData(EMPTY, { fromCache: true })
+    slots.pushHeld({}, { fromCache: true })
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(COULD_NOT)
+    slots.pushData(DATA, { fromCache: false })
+    slots.pushHeld({}, { fromCache: false })
+    expect(screen.queryByText(COULD_NOT)).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Request booking' })).toBeEnabled()
+  })
+
+  it("Try again listens afresh: loading again (not the old error), then the server's answers let her request", async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const slots = slotStore()
+    await setup(slots)
+    slots.pushData(EMPTY, { fromCache: true })
+    expect(await screen.findByRole('alert')).toHaveTextContent(COULD_NOT)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => {
+      expect(slots.watch).toHaveBeenCalledTimes(2)
+      expect(slots.watchHeld).toHaveBeenCalledTimes(2)
+    })
+    expect(screen.queryByText(COULD_NOT)).not.toBeInTheDocument()
+    slots.pushData(DATA, { fromCache: false })
+    slots.pushHeld({}, { fromCache: false })
+    expect(await screen.findByRole('button', { name: 'Request booking' })).toBeEnabled()
   })
 
   it("the server's answers, even with no holds and no blocks, let her request", async () => {

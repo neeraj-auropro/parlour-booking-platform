@@ -64,6 +64,11 @@ export default function ConfirmPage() {
   const [data, setData] = useState<SlotData | null>(null)
   const [held, setHeld] = useState<{ date: string; held: Held } | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // No answer from the server yet for the slot data or the day's holds (CX-013); each clears when its answer comes.
+  const [unreachable, setUnreachable] = useState({ data: false, held: false })
+  const mark = (part: 'data' | 'held', on: boolean) => {
+    setUnreachable((u) => (u[part] === on ? u : { ...u, [part]: on }))
+  }
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<'offline' | 'changed' | null>(null)
@@ -104,11 +109,13 @@ export default function ConfirmPage() {
   // request made on it could carry the default expiry hours or a time already held. Wait for the server, or fail.
   useEffect(() => {
     const gate = serverGate(() => {
-      setLoadFailed(true)
+      mark('data', true)
     })
     const stop = slots.watch(
       (next, meta) => {
-        if (gate.shows(mayBeEmptyCache(next), meta)) setData(next)
+        if (!gate.shows(mayBeEmptyCache(next), meta)) return
+        mark('data', false)
+        setData(next)
       },
       () => {
         setLoadFailed(true)
@@ -123,12 +130,14 @@ export default function ConfirmPage() {
   useEffect(() => {
     if (!slotDate) return
     const gate = serverGate(() => {
-      setLoadFailed(true)
+      mark('held', true)
     })
     const stop = slots.watchHeld(
       slotDate,
       (h, meta) => {
-        if (gate.shows(Object.keys(h).length === 0, meta)) setHeld({ date: slotDate, held: h })
+        if (!gate.shows(Object.keys(h).length === 0, meta)) return
+        mark('held', false)
+        setHeld({ date: slotDate, held: h })
       },
       () => {
         setLoadFailed(true)
@@ -144,12 +153,13 @@ export default function ConfirmPage() {
   const mine = details?.uid === uid ? details : null
 
   let body: ReactNode
-  if (loadFailed || (mine && 'failed' in mine))
+  if (loadFailed || unreachable.data || unreachable.held || (mine && 'failed' in mine))
     body = (
       <ErrorState
         message="Couldn't load your booking. Check your connection."
         onRetry={() => {
           setLoadFailed(false)
+          setUnreachable({ data: false, held: false })
           setDetails(null)
           setAttempt((n) => n + 1)
         }}
