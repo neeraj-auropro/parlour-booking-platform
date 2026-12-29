@@ -10,7 +10,8 @@ export interface CustomerData {
 export interface CustomerStore {
   /** For "last today" and the year (the parlour's date). */
   now: () => Date
-  /** Every customer and every Done booking, read once; rejects if they cannot be read. */
+  /** Every customer and every Done booking, read once from the server; rejects if they cannot be read (offline
+   * too, audit 4). */
   load: () => Promise<CustomerData>
 }
 
