@@ -65,6 +65,9 @@ describe('firebaseRulesStore', () => {
     parlour(undefined, true) // nothing kept on this phone: only the parlour part is from the cache
     expect(seen.at(-1)?.[0].saved).toBe(false)
     expect(seen.at(-1)?.[1]).toEqual({ fromCache: true })
+    // The document can exist on this phone only through an unsent hours change: still no saved rules (review).
+    parlour({ hours: {} }, true)
+    expect(seen.at(-1)?.[0].saved).toBe(false)
     services(true)
     parlour({ rules: RULES, capacity: 2 }, false)
     expect(seen.at(-1)?.[1]).toEqual({ fromCache: true }) // services still from the cache

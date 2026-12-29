@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/routes'
 import { AuthBackendContext } from '../../auth/backend'
 import { axeViolations } from '../../test/axe'
@@ -297,6 +297,10 @@ describe('offline: the booking rules are never guessed (audit 2026-12-29, findin
     }
     return { store, server }
   }
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
   const defaults: RulesData = {
     rules: {
       windowDays: 14,
@@ -320,7 +324,6 @@ describe('offline: the booking rules are never guessed (audit 2026-12-29, findin
     server()
     expect(await screen.findByText('30 days ahead')).toBeInTheDocument()
     expect(screen.queryByText("Couldn't load the booking rules.")).toBeNull()
-    vi.restoreAllMocks()
   })
 
   it('online but the server has not answered yet: keeps loading, never shows the defaults', async () => {
@@ -334,7 +337,27 @@ describe('offline: the booking rules are never guessed (audit 2026-12-29, findin
     expect(screen.queryByText('14 days ahead')).toBeNull()
     server()
     expect(await screen.findByText('30 days ahead')).toBeInTheDocument()
-    vi.restoreAllMocks()
+  })
+
+  it('online with no answer from the server: after 10 seconds, says it could not load (never the defaults)', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { store, server } = cachedStore(defaults)
+    setup(store)
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenCalled()
+    })
+    act(() => {
+      vi.advanceTimersByTime(9_000)
+    })
+    expect(screen.queryByText("Couldn't load the booking rules.")).toBeNull()
+    act(() => {
+      vi.advanceTimersByTime(1_500)
+    })
+    expect(await screen.findByText("Couldn't load the booking rules.")).toBeInTheDocument()
+    expect(screen.queryByText('14 days ahead')).toBeNull()
+    server()
+    expect(await screen.findByText('30 days ahead')).toBeInTheDocument()
   })
 
   it('saved rules kept on this phone show offline, and saving one rule writes only that rule', async () => {
@@ -349,6 +372,5 @@ describe('offline: the booking rules are never guessed (audit 2026-12-29, findin
     await user.click(screen.getByRole('button', { name: 'Save minimum notice' }))
     expect(store.save).toHaveBeenCalledTimes(1)
     expect(store.save).toHaveBeenLastCalledWith({ minNoticeHours: 5 })
-    vi.restoreAllMocks()
   })
 })

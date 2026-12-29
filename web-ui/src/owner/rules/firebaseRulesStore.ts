@@ -40,7 +40,8 @@ export function firebaseRulesStore(): RulesStore {
           WITH_METADATA,
           (snap) => {
             parts.note('parlour', snap.metadata.fromCache)
-            saved = snap.exists()
+            // Rules, not just the document: offline it may exist only through another unsent change (hours).
+            saved = snap.exists() && snap.get('rules') !== undefined
             rules = readRules(snap.get('rules'))
             const c: unknown = snap.get('capacity')
             capacity = typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= 20 ? c : 1

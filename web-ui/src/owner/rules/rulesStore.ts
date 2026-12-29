@@ -24,7 +24,7 @@ export interface RulesData {
   capacity: number
   /** Live services, to show which no longer fit a new slot step (C-022). */
   services: Service[]
-  /** Whether settings/parlour exists: when it does not, the rules shown are the defaults (audit 1). */
+  /** Whether settings/parlour holds saved rules: when it does not, the rules shown are the defaults (audit 1). */
   saved: boolean
 }
 
