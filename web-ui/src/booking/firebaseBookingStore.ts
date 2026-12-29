@@ -17,6 +17,7 @@ import { bookingDays, daySlots } from './availability'
 import type { Block } from './blocks'
 import { readSettings } from './readSettings'
 import { readHolds } from './holds'
+import { upcomingBlocks } from './upcomingBlocks'
 import type { BookingStore, SavedBooking } from './bookingStore'
 import { writeNotice } from '../notifications/writeNotice'
 import { requestPush } from '../notifications/pushClient'
@@ -79,7 +80,7 @@ export function firebaseBookingStore(): BookingStore {
   async function dayData(date: string) {
     const [settings, blockSnap, slot] = await Promise.all([
       getDoc(doc(db, 'settings', 'parlour')),
-      getDocs(collection(db, 'blocks')),
+      getDocs(upcomingBlocks(db, date)),
       getDoc(doc(db, 'slots', date)),
     ])
     const blocks: Block[] = blockSnap.docs.map((x) => ({

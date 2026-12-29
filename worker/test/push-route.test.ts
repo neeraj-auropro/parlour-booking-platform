@@ -276,3 +276,28 @@ describe('NTF-004 failures are logged, never silent', () => {
     }
   })
 })
+
+describe('audit 29 Dec, finding 14', () => {
+  it('V-1: the route hands the token’s sign-in time to the owner check (sign out everywhere ends old sessions)', async () => {
+    const asked: { uid: string; authTime: unknown }[] = []
+    const deps = fakePush([])
+    const worker = createWorker({
+      keys,
+      push: () => ({
+        ...deps,
+        store: {
+          ...deps.store,
+          isOwner: (uid: string, authTime?: Date) => {
+            asked.push({ uid, authTime })
+            return Promise.resolve(uid === 'owner-uid')
+          },
+        },
+      }),
+      now: () => NOW,
+    })
+    const token = await idToken('owner-uid')
+    const { auth_time } = JSON.parse(atob(token.split('.')[1] ?? '')) as { auth_time: number }
+    expect((await post({ bookingId: 'b1', kind: 'confirmed' }, `Bearer ${token}`, worker)).status).toBe(200)
+    expect(asked).toEqual([{ uid: 'owner-uid', authTime: new Date(auth_time * 1000) }])
+  })
+})

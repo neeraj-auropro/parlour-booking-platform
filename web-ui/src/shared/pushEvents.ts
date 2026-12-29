@@ -22,9 +22,13 @@ export interface StoredBooking {
 }
 
 /** What the Worker reads (as the service account). */
+/** Who asked for a push: a signed-in user (and when she signed in), or the Worker's own expiry job. */
+export type Caller = { uid: string; authTime?: Date } | 'system'
+
 export interface PushStore {
   booking: (id: string) => Promise<StoredBooking | null>
-  isOwner: (uid: string) => Promise<boolean>
+  /** The owner, in a session that "sign out everywhere" hasn't ended (firestore.rules ownerSession). */
+  isOwner: (uid: string, authTime?: Date) => Promise<boolean>
   /** The bell item the change wrote (NTF-001), or null. */
   notice: (bell: string, itemId: string) => Promise<{ at: Date } | null>
   /** The phones that bell's person turned notifications on for. */
@@ -80,7 +84,7 @@ async function sendOnce(sender: PushSender, token: string, m: PushMessage) {
  */
 export async function pushEvent(
   deps: { store: PushStore; sender: PushSender; now: Date },
-  caller: { uid: string } | 'system',
+  caller: Caller,
   bookingId: string,
   kind: string,
 ): Promise<PushResult> {
@@ -90,7 +94,11 @@ export async function pushEvent(
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(bookingId)) return { status: 'refused', reason: 'booking' }
   const b = await deps.store.booking(bookingId)
   if (!b) return { status: 'refused', reason: 'booking' }
-  if (caller !== 'system' && caller.uid !== b.customerId && !(await deps.store.isOwner(caller.uid)))
+  if (
+    caller !== 'system' &&
+    caller.uid !== b.customerId &&
+    !(await deps.store.isOwner(caller.uid, caller.authTime))
+  )
     return { status: 'refused', reason: 'caller' }
   const bell = bellFor(kind, b.customerId)
   const notice = await deps.store.notice(bell, noticeId(bookingId, kind))
@@ -143,10 +151,14 @@ export function restPushStore(fs: Firestore): PushStore {
         suggestedStart: str(f, 'suggestedStart'),
       }
     },
-    async isOwner(uid) {
+    async isOwner(uid, authTime) {
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return false
-      const d = await fs.get(`users/${uid}`)
-      return str(d?.fields ?? {}, 'role') === 'owner'
+      const f = ((await fs.get(`users/${uid}`))?.fields ?? {}) as RestFields
+      if (str(f, 'role') !== 'owner') return false
+      // As the rules' ownerSession: after "sign out everywhere" only a sign-in later than it counts (ACC-001).
+      const cut = f.sessionsValidAfter?.timestampValue
+      if (cut === undefined) return true
+      return authTime !== undefined && authTime.getTime() > Date.parse(cut)
     },
     async notice(bell, itemId) {
       const d = await fs.get(`notifications/${bell}/items/${itemId}`)

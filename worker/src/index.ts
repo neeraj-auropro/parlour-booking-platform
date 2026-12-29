@@ -10,7 +10,13 @@ import {
 } from '../../web-ui/src/shared/expireRequests'
 import { serviceAccountToken } from './serviceAccount'
 import { fcmSender } from './fcm'
-import { pushEvent, restPushStore, type PushSender, type PushStore } from '../../web-ui/src/shared/pushEvents'
+import {
+  pushEvent,
+  restPushStore,
+  type Caller,
+  type PushSender,
+  type PushStore,
+} from '../../web-ui/src/shared/pushEvents'
 import {
   restReminderStore,
   sendReminders,
@@ -52,7 +58,7 @@ export interface PushDeps {
 async function pushAndLog(
   deps: PushDeps,
   now: Date,
-  caller: { uid: string } | 'system',
+  caller: Caller,
   bookingId: string,
   kind: string,
 ): Promise<Awaited<ReturnType<typeof pushEvent>> | 'error'> {
@@ -260,7 +266,7 @@ export function createWorker(deps: {
           const r = await pushAndLog(
             push,
             deps.now?.() ?? new Date(),
-            { uid: result.uid },
+            { uid: result.uid, authTime: result.authTime },
             body.bookingId,
             body.kind,
           )
@@ -284,7 +290,7 @@ export default {
     keys ??= firebaseKeys() // created once per isolate; jose caches the fetched keys
     return createWorker({ keys }).fetch(request, env)
   },
-  // Every 5 minutes (wrangler.toml [triggers]).
+  // Every 15 minutes (wrangler.toml [triggers], C-091).
   // Only ctx.waitUntil is needed (typed locally, so the Node-typed tests compile this file too).
   scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): void {
     // One backend for the run, so the three jobs share one service-account token (the free plan allows 50 requests

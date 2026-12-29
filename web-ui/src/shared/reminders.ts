@@ -9,9 +9,11 @@ import type { PushMessage, PushSender } from './pushEvents'
 const HOUR = 3_600_000
 /**
  * At most this many reminders are delivered per run (each costs a few requests; the Worker's free plan allows 50
- * per run, shared with the expiry job). The rest stay due and go out 5 minutes later.
+ * per run, shared with the expiry job). The rest stay due and go out on the next run.
  */
 export const MAX_SENDS_PER_RUN = 8
+/** A reminder that reached no phone is tried again on each run for this long after its time, then given up (C-091). */
+export const RETRY_FOR = HOUR
 
 /** The two reminders and how long before the start each is due (C-071). */
 export const REMINDERS = [
@@ -30,10 +32,20 @@ export interface ReminderBooking {
   since: Date | null
 }
 
+/** Booking starts on one day (YYYY-MM-DD): later than `after` and up to `upTo` ("HH:MM"; `after` '' = from midnight). */
+export interface StartRange {
+  date: string
+  after: string
+  upTo: string
+}
+
 /** What the cron reads and writes (as the service account). */
 export interface ReminderStore {
-  /** Bookings that are Confirmed now, on these days (YYYY-MM-DD). */
-  confirmedOn: (dates: string[]) => Promise<ReminderBooking[]>
+  /** Bookings that are Confirmed now and start in one of these ranges. */
+  confirmedStarting: (ranges: StartRange[]) => Promise<ReminderBooking[]>
+  /** Reminder times up to this instant have been dealt with (null before the first run). */
+  cursor: () => Promise<Date | null>
+  setCursor: (upTo: Date) => Promise<void>
   parlour: () => Promise<{ name: string; area: string }>
   tokens: (bell: string) => Promise<string[]>
   /** Records that this reminder was sent; false if it already was. */
@@ -55,6 +67,48 @@ export interface ReminderResult {
 
 /** The booking's start as an instant: its day and time are the parlour's (Asia/Kolkata, no daylight saving). */
 const startOf = (b: Pick<ReminderBooking, 'date' | 'start'>) => Date.parse(`${b.date}T${b.start}:00+05:30`)
+
+const MINUTE = 60_000
+/** India is UTC+05:30 all year. */
+const IST = 5.5 * HOUR
+const before = (kind: ReminderKind) => (kind === '24h' ? 24 * HOUR : 2 * HOUR)
+
+/** An instant as the parlour's day and time, to the minute (rounded down). */
+function local(t: number): { date: string; time: string } {
+  const iso = new Date(Math.floor((t + IST) / MINUTE) * MINUTE).toISOString()
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16) }
+}
+const nextDay = (date: string) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + 24 * HOUR).toISOString().slice(0, 10)
+
+/** Booking starts after `lo` and up to `hi` (instants) as day ranges; starts are whole minutes, so minutes suffice. */
+export function startRanges(lo: number, hi: number): StartRange[] {
+  if (!(hi > lo)) return []
+  const to = local(hi)
+  const ranges: StartRange[] = []
+  let { date, time: after } = local(lo)
+  while (date < to.date) {
+    if (after < '23:59') ranges.push({ date, after, upTo: '23:59' })
+    date = nextDay(date)
+    after = ''
+  }
+  if (after < to.time) ranges.push({ date, after, upTo: to.time })
+  return ranges
+}
+
+/**
+ * The starts whose reminder time came after `cursor` and by `now` (audit 29 Dec, finding 6): a run reads only those,
+ * never every booking of today and tomorrow again. Never further back than a reminder stays due, so the first run (no
+ * cursor) and a run after an outage still send what is due — as before (C-071).
+ */
+export function reminderRanges(cursor: Date | null, now: Date): StartRange[] {
+  const t = now.getTime()
+  return REMINDERS.flatMap((r, i) => {
+    const dueFor = r.before - (i + 1 < REMINDERS.length ? REMINDERS[i + 1].before : 0)
+    const from = Math.max(cursor?.getTime() ?? -Infinity, t - dueFor)
+    return startRanges(from + r.before, t + r.before)
+  })
+}
 
 /**
  * The reminders due at `now`. Each is due from its time until the next one's (the 2-hour one until the start), so a
@@ -118,14 +172,31 @@ export async function sendReminders(deps: {
   now: Date
 }): Promise<ReminderResult[]> {
   const { store, sender, now } = deps
-  const today = parlourDate(now)
-  const tomorrow = parlourDate(new Date(now.getTime() + 24 * HOUR))
-  const due = dueReminders(await store.confirmedOn([today, tomorrow]), now)
-  if (!due.length) return []
+  const due = dueReminders(await store.confirmedStarting(reminderRanges(await store.cursor(), now)), now)
+  // A reminder not dealt with in this run holds the cursor at its time, so the next run reads it again; every other
+  // booking read now is never read again for it. Over the per-run limit: held until sent. Nothing reached her phone
+  // (or an error): held for RETRY_FOR after its time, then given up, so one broken phone can't keep every run
+  // re-reading the day (C-091).
+  let upTo = now.getTime()
+  const hold = (b: ReminderBooking, kind: ReminderKind) => {
+    upTo = Math.min(upTo, startOf(b) - before(kind) - 1)
+  }
+  const retry = (b: ReminderBooking, kind: ReminderKind) => {
+    if (now.getTime() - (startOf(b) - before(kind)) < RETRY_FOR) hold(b, kind)
+  }
+  // If the cursor can't be saved, the next run reads the same window again; the once-only records stop repeats.
+  const save = (at: Date) => store.setCursor(at).catch(() => undefined)
+  if (!due.length) {
+    await save(now)
+    return []
+  }
   const parlour = await store.parlour()
   const results: ReminderResult[] = []
   for (const { booking: b, kind } of due) {
-    if (results.length >= MAX_SENDS_PER_RUN) break
+    if (results.length >= MAX_SENDS_PER_RUN) {
+      hold(b, kind)
+      continue
+    }
     const key = `remind_${b.id}_${kind}_${b.date}_${b.start.replace(':', '')}`
     let claimed = false
     try {
@@ -142,10 +213,14 @@ export async function sendReminders(deps: {
         else if (r === 'gone') gone++
         else failed++
       }
-      if (sent === 0 && failed > 0) await store.release(key)
+      if (sent === 0 && failed > 0) {
+        await store.release(key)
+        retry(b, kind)
+      }
       results.push({ bookingId: b.id, kind, sent, failed, gone })
     } catch (e) {
       if (claimed) await store.release(key).catch(() => undefined)
+      retry(b, kind)
       results.push({
         bookingId: b.id,
         kind,
@@ -156,6 +231,7 @@ export async function sendReminders(deps: {
       })
     }
   }
+  await save(new Date(upTo))
   return results
 }
 
@@ -175,53 +251,72 @@ const time = (f: RestFields, k: string) => {
   return Number.isFinite(t) ? t : null
 }
 
+/** Where the reminder job keeps its cursor (the service account only; the rules give the app no access). */
+const CURSOR = 'jobs/reminders'
+
+/** A booking document over REST as the reminder job needs it. */
+const toBooking = (d: { name: string; fields?: unknown }): ReminderBooking => {
+  const f = d.fields as RestFields
+  const items = (f.items?.arrayValue?.values ?? []).map((v) => ({
+    name: str((v as { mapValue?: { fields?: RestFields } }).mapValue?.fields ?? {}, 'name'),
+  }))
+  // The latest of confirming, accepting a suggestion and moving it (an approved reschedule, BKG-013).
+  // An accepted suggestion (BKG-009) became Confirmed at `acceptedAt`.
+  const times = [time(f, 'confirmedAt'), time(f, 'acceptedAt'), time(f, 'rescheduledAt')].filter(
+    (t): t is number => t !== null,
+  )
+  return {
+    id: d.name.split('/').pop() ?? '',
+    customerId: str(f, 'customerId'),
+    date: str(f, 'date'),
+    start: str(f, 'start'),
+    items,
+    since: times.length ? new Date(Math.max(...times)) : null,
+  }
+}
+
 /** The store over Firestore REST (the Worker's service account, or the emulator's admin in tests). */
 export function restReminderStore(fs: Firestore): ReminderStore {
   return {
-    async confirmedOn(dates) {
-      const docs = await fs.runQuery({
-        from: [{ collectionId: 'bookings' }],
-        where: {
-          compositeFilter: {
-            op: 'AND',
-            filters: [
-              {
-                fieldFilter: {
-                  field: { fieldPath: 'status' },
-                  op: 'EQUAL',
-                  value: { stringValue: 'confirmed' },
-                },
+    async confirmedStarting(ranges) {
+      const eq = (fieldPath: string, value: string) => ({
+        fieldFilter: { field: { fieldPath }, op: 'EQUAL', value: { stringValue: value } },
+      })
+      const cmp = (op: string, value: string) => ({
+        fieldFilter: { field: { fieldPath: 'start' }, op, value: { stringValue: value } },
+      })
+      // One query per day: Confirmed, that day, starting in the range (index: status, date, start).
+      const days = await Promise.all(
+        ranges.map((r) =>
+          fs.runQuery({
+            from: [{ collectionId: 'bookings' }],
+            where: {
+              compositeFilter: {
+                op: 'AND',
+                filters: [
+                  eq('status', 'confirmed'),
+                  eq('date', r.date),
+                  cmp('GREATER_THAN', r.after),
+                  cmp('LESS_THAN_OR_EQUAL', r.upTo),
+                ],
               },
-              {
-                fieldFilter: {
-                  field: { fieldPath: 'date' },
-                  op: 'IN',
-                  value: { arrayValue: { values: dates.map((d) => ({ stringValue: d })) } },
-                },
-              },
-            ],
-          },
+            },
+          }),
+        ),
+      )
+      const byId = new Map(days.flat().map((d) => [d.name, d]))
+      return [...byId.values()].map(toBooking)
+    },
+    async cursor() {
+      const at = Date.parse((await fs.get(CURSOR))?.fields.upTo?.timestampValue ?? '')
+      return Number.isFinite(at) ? new Date(at) : null
+    },
+    async setCursor(upTo) {
+      await fs.commit([
+        {
+          update: { name: `${fs.root}/${CURSOR}`, fields: { upTo: { timestampValue: upTo.toISOString() } } },
         },
-      })
-      return docs.map((d) => {
-        const f = d.fields as RestFields
-        const items = (f.items?.arrayValue?.values ?? []).map((v) => ({
-          name: str((v as { mapValue?: { fields?: RestFields } }).mapValue?.fields ?? {}, 'name'),
-        }))
-        // The latest of confirming, accepting a suggestion and moving it (an approved reschedule, BKG-013).
-        // An accepted suggestion (BKG-009) became Confirmed at `acceptedAt`.
-        const times = [time(f, 'confirmedAt'), time(f, 'acceptedAt'), time(f, 'rescheduledAt')].filter(
-          (t): t is number => t !== null,
-        )
-        return {
-          id: d.name.split('/').pop() ?? '',
-          customerId: str(f, 'customerId'),
-          date: str(f, 'date'),
-          start: str(f, 'start'),
-          items,
-          since: times.length ? new Date(Math.max(...times)) : null,
-        }
-      })
+      ])
     },
     async parlour() {
       const f = ((await fs.get('settings/parlour'))?.fields ?? {}) as RestFields
