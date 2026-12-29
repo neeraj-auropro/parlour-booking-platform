@@ -7,7 +7,9 @@
     "node": "26.13.1"
   },
   "scripts": {
+    "predev": "node scripts/branding.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/branding.mjs",
     "build": "tsc -b && vite build",
     "build:check": "tsc -b && vite build --mode check",
     "preview": "vite preview",
