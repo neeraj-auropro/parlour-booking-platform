@@ -6,6 +6,11 @@ import { FIRESTORE_HOST, rulesHarness, UID, type Harness } from './harness'
 
 const NAME = 'bkg011-expire'
 const HOUR = 3_600_000
+// Visits a few days ahead: a request also expires when its own time starts (audit 2026-12-29, finding 2).
+const ahead = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+const DAY = ahead(3)
+const DAY2 = ahead(4)
 let h: Harness
 const fs = () =>
   firestoreRest({
@@ -14,7 +19,7 @@ const fs = () =>
   })
 const booking = (createdAt: Date, status = 'requested') => ({
   customerId: UID.customer,
-  date: '2026-12-16',
+  date: DAY,
   start: '16:00',
   minutes: 60,
   items: [],
@@ -31,7 +36,7 @@ beforeAll(async () => {
     await db.doc('bookings/old').set(booking(new Date(Date.now() - 5 * HOUR)))
     await db.doc('bookings/fresh').set(booking(new Date(Date.now() - HOUR)))
     await db.doc('bookings/answered').set(booking(new Date(Date.now() - 5 * HOUR), 'confirmed'))
-    await db.doc('slots/2026-12-16').set({
+    await db.doc(`slots/${DAY}`).set({
       holds: {
         old: { start: '16:00', minutes: 60 },
         fresh: { start: '11:00', minutes: 60 },
@@ -56,7 +61,7 @@ describe('expire unanswered requests on the emulator', () => {
     expect((await db.doc('bookings/fresh').get()).get('status')).toBe('requested')
     expect((await db.doc('bookings/answered').get()).get('status')).toBe('confirmed')
     // Only the expired request's hold is gone; the rest of the day is untouched.
-    const day = await db.doc('slots/2026-12-16').get()
+    const day = await db.doc(`slots/${DAY}`).get()
     expect(Object.keys(day.get('holds') as object).sort()).toEqual(['answered', 'fresh'])
     expect(day.get('lastHold')).toBe('answered')
     // Running again changes nothing.
@@ -73,7 +78,7 @@ describe('expire unanswered requests on the emulator', () => {
 
   it('a request the owner answers between the read and the write is left as she answered it', async () => {
     await h.seed((db) =>
-      db.doc('bookings/race').set({ ...booking(new Date(Date.now() - 5 * HOUR)), date: '2026-12-17' }),
+      db.doc('bookings/race').set({ ...booking(new Date(Date.now() - 5 * HOUR)), date: DAY }),
     )
     const real = fs()
     const racing = {
@@ -95,21 +100,21 @@ describe('expire unanswered requests on the emulator', () => {
     await h.seed(async (db) => {
       await db.doc('bookings/sugg').set({
         ...booking(new Date(Date.now() - 9 * HOUR), 'suggested'),
-        suggestedDate: '2026-12-18',
+        suggestedDate: DAY2,
         suggestedStart: '17:30',
         suggestedAt: new Date(Date.now() - 5 * HOUR),
       })
-      await db.doc('slots/2026-12-18').set({ holds: { sugg: { start: '17:30', minutes: 60 } } })
+      await db.doc(`slots/${DAY2}`).set({ holds: { sugg: { start: '17:30', minutes: 60 } } })
     })
     expect((await expireRequests(fs(), new Date())).expired).toContain('sugg')
     const db = h.db('owner')
     expect((await db.doc('bookings/sugg').get()).get('status')).toBe('expired')
-    expect((await db.doc('slots/2026-12-18').get()).get('holds')).toEqual({})
+    expect((await db.doc(`slots/${DAY2}`).get()).get('holds')).toEqual({})
   })
 
   it("V-1 (NTF-001): expiry puts exactly one item in the customer's bell, and running again adds none", async () => {
     await h.seed((db) =>
-      db.doc('bookings/ntf').set({ ...booking(new Date(Date.now() - 5 * HOUR)), date: '2026-12-19' }),
+      db.doc('bookings/ntf').set({ ...booking(new Date(Date.now() - 5 * HOUR)), date: DAY }),
     )
     const mine = async () =>
       (await h.db('customer').collection(`notifications/${UID.customer}/items`).get()).docs
@@ -123,7 +128,7 @@ describe('expire unanswered requests on the emulator', () => {
       id: 'ntf_expired',
       bookingId: 'ntf',
       kind: 'expired',
-      date: '2026-12-19',
+      date: DAY,
       start: '16:00',
       read: false,
     })

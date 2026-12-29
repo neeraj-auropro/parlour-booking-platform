@@ -203,7 +203,7 @@ describe('NTF-004 Worker route', () => {
       fake as typeof fetch,
       { ...push, store: { ...push.store, notice: () => Promise.resolve({ at: new Date() }) } },
     )
-    expect(result).toEqual({ expired: ['b1'], failed: [] })
+    expect(result).toEqual({ expired: ['b1'], movesExpired: [], failed: [] })
     expect(sent).toEqual([
       {
         token: 'her-phone',
