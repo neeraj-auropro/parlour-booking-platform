@@ -12,6 +12,7 @@ import {
   type DocumentSnapshot,
 } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
+import { WITH_METADATA } from '../firebase/serverAnswer'
 import { bookingDays, daySlots } from './availability'
 import type { Block } from './blocks'
 import { readSettings } from './readSettings'
@@ -104,15 +105,24 @@ export function firebaseBookingStore(): BookingStore {
     watchParlour: (cb, onError) =>
       onSnapshot(
         doc(db, 'settings', 'parlour'),
+        WITH_METADATA,
         (snap) => {
+          const meta = { fromCache: snap.metadata.fromCache }
+          if (!snap.exists()) {
+            cb(null, meta)
+            return
+          }
           const rules = (snap.get('rules') ?? {}) as Record<string, unknown>
           const cut = rules.cancelCutoffHours
-          cb({
-            cancelCutoffHours:
-              typeof cut === 'number' && Number.isInteger(cut) && cut >= 0 && cut <= 72 ? cut : 3,
-            phone: str(snap.get('whatsapp')),
-            name: str(snap.get('name')).trim(),
-          })
+          cb(
+            {
+              cancelCutoffHours:
+                typeof cut === 'number' && Number.isInteger(cut) && cut >= 0 && cut <= 72 ? cut : 3,
+              phone: str(snap.get('whatsapp')),
+              name: str(snap.get('name')).trim(),
+            },
+            meta,
+          )
         },
         onError,
       ),
@@ -237,11 +247,13 @@ export function firebaseBookingStore(): BookingStore {
     watch: (id, cb, onError) =>
       onSnapshot(
         doc(db, 'bookings', id),
+        WITH_METADATA,
         (snap) => {
-          cb(readBooking(snap))
+          cb(readBooking(snap), { fromCache: snap.metadata.fromCache })
         },
         (e) => {
-          if (refused(e)) cb(null)
+          // Refused by the server: not hers (or gone) — a real answer.
+          if (refused(e)) cb(null, { fromCache: false })
           else onError()
         },
       ),

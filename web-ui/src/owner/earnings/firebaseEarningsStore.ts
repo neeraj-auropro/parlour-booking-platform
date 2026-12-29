@@ -1,5 +1,6 @@
 import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
+import { WITH_METADATA } from '../../firebase/serverAnswer'
 import type { EarningBooking } from './earnings'
 import type { EarningsStore } from './earningsStore'
 
@@ -27,6 +28,7 @@ export function firebaseEarningsStore(): EarningsStore {
     watch(from, to, cb, onError) {
       return onSnapshot(
         query(collection(db, 'bookings'), where('date', '>=', from), where('date', '<=', to)),
+        WITH_METADATA,
         (snap) => {
           cb(
             snap.docs.map((d) => ({
@@ -35,6 +37,7 @@ export function firebaseEarningsStore(): EarningsStore {
               totalPrice: num(d.get('totalPrice')),
               items: items(d.get('items')),
             })),
+            { fromCache: snap.metadata.fromCache },
           )
         },
         onError,

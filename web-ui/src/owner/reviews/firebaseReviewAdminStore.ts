@@ -10,6 +10,7 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
+import { WITH_METADATA } from '../../firebase/serverAnswer'
 import { UNKNOWN_CUSTOMER, type OwnerReview, type ReviewAdminStore } from './reviewAdminStore'
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -39,8 +40,10 @@ export function firebaseReviewAdminStore(): ReviewAdminStore {
       let latest = 0
       return onSnapshot(
         query(collection(db, 'reviews'), orderBy('createdAt', 'desc')),
+        WITH_METADATA,
         (snap) => {
           const run = ++latest
+          const meta = { fromCache: snap.metadata.fromCache }
           void Promise.all(
             snap.docs.map(async (d): Promise<OwnerReview> => {
               const rating = Number(d.get('rating'))
@@ -59,7 +62,7 @@ export function firebaseReviewAdminStore(): ReviewAdminStore {
           ).then(
             (list) => {
               // An older snapshot still fetching names never overwrites a newer one.
-              if (run === latest) cb(list)
+              if (run === latest) cb(list, meta)
             },
             () => {
               // A review it cannot read shows the error state, never an endless skeleton.

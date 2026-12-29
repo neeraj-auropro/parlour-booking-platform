@@ -1,4 +1,4 @@
-import { collection, getDocs, query, where } from 'firebase/firestore'
+import { collection, getDocsFromServer, query, where } from 'firebase/firestore'
 import { getFirebase } from '../../firebase'
 import type { CustomerStore } from './customerStore'
 
@@ -10,9 +10,11 @@ export function firebaseCustomerStore(): CustomerStore {
   return {
     now: () => new Date(),
     async load() {
+      // From the server: offline, getDocs answers from the phone cache, and an empty cache would read as "No
+      // customers yet". This rejects instead, into the screen's error state (audit 4, CX-013).
       const [customers, done] = await Promise.all([
-        getDocs(collection(db, 'customers')),
-        getDocs(query(collection(db, 'bookings'), where('status', '==', 'done'))),
+        getDocsFromServer(collection(db, 'customers')),
+        getDocsFromServer(query(collection(db, 'bookings'), where('status', '==', 'done'))),
       ])
       return {
         customers: customers.docs.map((d) => ({

@@ -1,5 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
+import { MAX_WINDOW_DAYS } from '../../booking/slots'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, ErrorState, Select, Skeleton, TextField } from '../../ui'
 import { firebaseRulesStore } from './firebaseRulesStore'
 import { RulesStoreContext, SLOT_STEPS, type BookingRules, type RulesData } from './rulesStore'
@@ -22,7 +24,12 @@ const CARDS: {
     title: 'Book up to',
     shows: (n) => `${plural(n, 'day')} ahead`,
     label: 'Days ahead',
-    check: { min: 1, max: 365, error: 'Enter a whole number of days from 1 to 365.' },
+    // At most the 60 days customers are ever offered (audit 12, C-089).
+    check: {
+      min: 1,
+      max: MAX_WINDOW_DAYS,
+      error: `Enter a whole number of days from 1 to ${String(MAX_WINDOW_DAYS)}.`,
+    },
     done: (n) => `Customers can book up to ${plural(n, 'day')} ahead.`,
   },
   {
@@ -80,6 +87,8 @@ export function OwnerRules() {
   const store = useMemo(() => injected ?? firebaseRulesStore(), [injected])
   const [data, setData] = useState<RulesData | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  // The phone could not reach the server and has no saved rules kept: never show (or save) the defaults (audit 1).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [editing, setEditing] = useState<{ key: Key; value: string } | null>(null)
   const [error, setError] = useState('')
@@ -88,13 +97,28 @@ export function OwnerRules() {
   // After Save/Cancel, focus returns to that rule's Change button once it is back on screen.
   const pendingFocus = useRef<Key | null>(null)
 
-  useEffect(
-    () =>
-      store.watch(setData, () => {
+  // Rules missing from the phone's cache are not an answer: the defaults would show, and a save would send them
+  // to the server on reconnect. Offline (or "online" with no internet, after a while) the error state instead;
+  // saved rules kept on this phone still show (CX-013 pattern, audit 1).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setOffline(true)
+    })
+    const stop = store.watch(
+      (next, meta) => {
+        if (!gate.shows(!next.saved, meta)) return
+        setOffline(false)
+        setData(next)
+      },
+      () => {
         setLoadFailed(true)
-      }),
-    [store, attempt],
-  )
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, attempt])
 
   useEffect(() => {
     const key = pendingFocus.current
@@ -105,13 +129,14 @@ export function OwnerRules() {
     pendingFocus.current = null
   }, [editing, data])
 
-  if (loadFailed)
+  if (loadFailed || offline)
     return (
       <ErrorState
         title="Couldn't load the booking rules."
         message="Check your connection and try again."
         onRetry={() => {
           setLoadFailed(false)
+          setOffline(false)
           setAttempt((n) => n + 1)
         }}
       />
@@ -133,10 +158,11 @@ export function OwnerRules() {
       setError(card.check.error)
       return
     }
-    // All the rules are written together from what is on screen (repairs a broken saved value); sent
-    // without waiting for the server (offline-safe); only a refusal is reported.
+    // Only the rule she changed is written, so another value on screen (perhaps from the phone's cache) never
+    // overwrites one saved elsewhere (audit 1); sent without waiting for the server (offline-safe); only a
+    // refusal is reported.
     setFailed('')
-    const saving = card.key === 'capacity' ? store.saveCapacity(n) : store.save({ ...rules, [card.key]: n })
+    const saving = card.key === 'capacity' ? store.saveCapacity(n) : store.save({ [card.key]: n })
     saving.catch(() => {
       setNotice('')
       setFailed(

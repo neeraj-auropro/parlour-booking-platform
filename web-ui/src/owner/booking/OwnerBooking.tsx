@@ -9,6 +9,7 @@ import { whatsappLink, whatsappNumber } from '../../booking/whatsapp'
 import { ownerMessage } from '../../notifications/ownerMessage'
 import { rupees } from '../../booking/selection'
 import { statusChip } from '../../booking/statusSteps'
+import { serverGate } from '../../firebase/serverAnswer'
 import { Button, ErrorState, Skeleton } from '../../ui'
 import { firebaseOwnerBookingStore } from './firebaseOwnerBookingStore'
 import { OwnerBookingStoreContext, type OwnerBookingData } from './ownerBookingStore'
@@ -24,6 +25,8 @@ export function OwnerBooking() {
   const store = useMemo(() => injected ?? firebaseOwnerBookingStore(), [injected])
   const [data, setData] = useState<{ id: string; d: OwnerBookingData | null } | null>(null)
   const [failed, setFailed] = useState(false)
+  // The booking the phone could not reach the server for, with nothing kept on it; a later answer clears it (audit 4).
+  const [offlineId, setOfflineId] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -33,19 +36,28 @@ export function OwnerBooking() {
   const [, setTick] = useState(0)
   const [parlourName, setParlourName] = useState('')
 
-  useEffect(
-    () =>
-      store.watch(
-        id,
-        (d) => {
-          setData({ id, d })
-        },
-        () => {
-          setFailed(true)
-        },
-      ),
-    [store, id, attempt],
-  )
+  // A booking missing from the phone's cache is not an answer: never "Booking not found" before the server says so;
+  // offline (or "online" with no internet, after a while) the error state instead (CX-013, audit 4).
+  useEffect(() => {
+    const gate = serverGate(() => {
+      setOfflineId(id)
+    })
+    const stop = store.watch(
+      id,
+      (d, meta) => {
+        if (!gate.shows(!d, meta)) return
+        setOfflineId(null)
+        setData({ id, d })
+      },
+      () => {
+        setFailed(true)
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
+  }, [store, id, attempt])
   useEffect(() => store.watchParlourName(setParlourName), [store])
   // Re-check every minute, so the buttons appear once the start time passes on an open screen.
   useEffect(() => {
@@ -77,13 +89,14 @@ export function OwnerBooking() {
       Back to Today
     </Link>
   )
-  if (failed)
+  if (failed || offlineId === id)
     return (
       <div data-area="owner-area" className="flex flex-col gap-4">
         <ErrorState
           message="Couldn't load this booking. Check your connection."
           onRetry={() => {
             setFailed(false)
+            setOfflineId(null)
             setAttempt((n) => n + 1)
           }}
         />
