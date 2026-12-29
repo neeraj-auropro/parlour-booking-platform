@@ -52,9 +52,9 @@ jobs:
       - name: Lint, format, type check, unit tests
         if: hashFiles('web-ui/package.json') != ''
         run: npm run check
-      - name: Build
+      - name: Build (check mode; the deployable build needs the real project, go-live P3)
         if: hashFiles('web-ui/package.json') != ''
-        run: npm run build
+        run: npm run build:check
       - name: Skip rules tests until Firebase is set up (FND-006/007)
         if: hashFiles('web-ui/package.json') != '' && hashFiles('firebase.json') == ''
         working-directory: .

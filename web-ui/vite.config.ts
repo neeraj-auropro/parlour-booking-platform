@@ -1,12 +1,22 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { buildRefusal } from './scripts/build-guard.mjs'
 import { devServer } from './scripts/ports.mjs'
 import { serviceWorkerPlugin } from './sw/build.ts'
 
 // A worktree that moved its ports (PARLOUR_PORT_BASE=<n>) gets its own dev and preview ports, and its dev
 // server talks to its own emulators (scripts/ports.mjs). Builds and tests never see those addresses.
-export default defineConfig(({ command }) => {
+export default defineConfig(({ command, mode }) => {
+  // Go-live P3: a production build stops here unless it points at the real Firebase project (the shell's
+  // value, then .env.production(.local), as the build itself reads them). CI and tests: --mode check.
+  const dir = path.dirname(fileURLToPath(import.meta.url))
+  const projectId = loadEnv(mode, dir, 'VITE_').VITE_FIREBASE_PROJECT_ID
+  const refusal = buildRefusal({ command, mode, projectId })
+  if (refusal) throw new Error(refusal)
   const dev = devServer(command)
   Object.assign(process.env, dev.env)
   return {

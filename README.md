@@ -54,7 +54,8 @@ cd web-ui
 npm ci                  # exact versions from package-lock.json
 npm run dev             # local dev server
 npm run check           # lint + format check + type check + unit tests
-npm run build           # production build
+npm run build:check     # production bundle for checking (never deployed)
+npm run build           # deployable build: needs the real project in .env.production
 npm run test:scaffold   # slower scaffold checks (FND-001)
 ```
 
