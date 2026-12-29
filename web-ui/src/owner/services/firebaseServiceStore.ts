@@ -8,11 +8,11 @@ import {
   query,
   updateDoc,
 } from 'firebase/firestore'
+import { readSlotStep } from '../../booking/readSettings'
 import { getFirebase } from '../../firebase'
 import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
 import { descriptionOf } from '../../shared/description'
 import type { Category } from '../categories/categoryStore'
-import { SLOT_STEPS } from '../rules/rulesStore'
 import type { Menu, Service, ServiceStore } from './serviceStore'
 
 export function firebaseServiceStore(): ServiceStore {
@@ -67,8 +67,8 @@ export function firebaseServiceStore(): ServiceStore {
           (snap) => {
             parts.note('settings', snap.metadata.fromCache)
             const step: unknown = snap.get('rules.slotStepMinutes')
-            // Same default as the rules (C-021): a whole number above 0, else 15 minutes.
-            slotStep = SLOT_STEPS.some((s) => s === step) ? (step as number) : 15
+            // Same default as the rules and the app (C-021, go-live P4).
+            slotStep = readSlotStep(step)
             emit()
           },
           onError,

@@ -1,21 +1,23 @@
 import { collection, doc, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore'
+import { DEFAULT_CAPACITY } from '../../booking/defaults'
+import { readCapacity, readSlotStep } from '../../booking/readSettings'
 import { MAX_WINDOW_DAYS } from '../../booking/slots'
 import { getFirebase } from '../../firebase'
 import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
 import type { Service } from '../services/serviceStore'
-import { DEFAULT_RULES, SLOT_STEPS, type BookingRules, type RulesData, type RulesStore } from './rulesStore'
+import { DEFAULT_RULES, type BookingRules, type RulesData, type RulesStore } from './rulesStore'
 
 const whole = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : fallback
 
-function readRules(raw: unknown): BookingRules {
+/** The owner's saved rules; a missing or broken one reads as the shared default (go-live P4). */
+export function readRules(raw: unknown): BookingRules {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  const step = r.slotStepMinutes
   return {
     // A longer window saved before the 60-day limit reads as the limit, which is what customers are offered.
     windowDays: Math.min(whole(r.windowDays, 1, 365, DEFAULT_RULES.windowDays), MAX_WINDOW_DAYS),
     minNoticeHours: whole(r.minNoticeHours, 0, 72, DEFAULT_RULES.minNoticeHours),
-    slotStepMinutes: SLOT_STEPS.some((s) => s === step) ? (step as number) : DEFAULT_RULES.slotStepMinutes,
+    slotStepMinutes: readSlotStep(r.slotStepMinutes),
     requestExpiryHours: whole(r.requestExpiryHours, 1, 72, DEFAULT_RULES.requestExpiryHours),
     cancelCutoffHours: whole(r.cancelCutoffHours, 0, 72, DEFAULT_RULES.cancelCutoffHours),
   }
@@ -27,7 +29,7 @@ export function firebaseRulesStore(): RulesStore {
   return {
     watch(cb, onError) {
       let rules: BookingRules | undefined
-      let capacity = 1
+      let capacity = DEFAULT_CAPACITY
       let services: Service[] | undefined
       let saved = false
       const parts = cacheParts()
@@ -43,8 +45,7 @@ export function firebaseRulesStore(): RulesStore {
             // Rules, not just the document: offline it may exist only through another unsent change (hours).
             saved = snap.exists() && snap.get('rules') !== undefined
             rules = readRules(snap.get('rules'))
-            const c: unknown = snap.get('capacity')
-            capacity = typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= 20 ? c : 1
+            capacity = readCapacity(snap.get('capacity'))
             emit()
           },
           onError,
