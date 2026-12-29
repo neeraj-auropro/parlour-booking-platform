@@ -32,7 +32,7 @@ I can run my day in the language I read best. Without this story, *Translated Ap
 
 **Out of scope** — anything §4 does not require. Related work lives in its own stories:
 
-- LNG-002 Customer screens in Telugu and Hindi — separate story
+- LNG-002 Customer screens in Telugu — separate story
 - LNG-004 Messages in the reader's language — separate story
 
 If the work seems to need something outside this scope, **stop** and raise a clarification
@@ -47,7 +47,7 @@ written and seen failing **before** the implementation.
 
 ```gherkin
 Given the owner is signed in,
-When she picks English, Telugu or Hindi on her Settings screen (`/owner/settings`),
+When she picks English or Telugu on her Settings screen (`/owner/settings`),
 Then every route under `/owner` in `web-ui/src/app/routes.tsx` (and the owner sign-in, not-found and error screens) shows in that language, and the choice is saved as `language` on her `users/{uid}` record.
 ```
 
@@ -72,10 +72,10 @@ Then it appears exactly as typed (C-083).
 Defects that pass casual review. Each needs its own test.
 
 - **V-1** A test or lint rule fails on hard-coded user-visible text in owner screens outside the message files.
-- **V-2** The rules let the owner change only her own `language` on `users/{uid}`, only to `en`, `te` or `hi`, besides `sessionsValidAfter`; nobody else can (rules tests for every identity); `specs/architecture.md` lists the field.
-- **V-3** Earnings totals, prices, dates and times are formatted for her language and are the same amounts as in English (tested in all three languages).
-- **V-4** Longer Telugu and Hindi words never truncate or hide an action button (Confirm, Decline, Suggest another time, Done, No-show) at 360 px; buttons keep 44 × 44 px targets.
-- **V-5** The Telugu and Hindi texts are AI drafts: the PR says so, attaches 360 px screenshots of every owner screen in both languages, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
+- **V-2** The rules let the owner change only her own `language` on `users/{uid}`, only to `en` or `te`, besides `sessionsValidAfter`; nobody else can (rules tests for every identity); `specs/architecture.md` lists the field.
+- **V-3** Earnings totals, prices, dates and times are formatted for her language and are the same amounts as in English (tested in both languages).
+- **V-4** Longer Telugu words never truncate or hide an action button (Confirm, Decline, Suggest another time, Done, No-show) at 360 px; buttons keep 44 × 44 px targets.
+- **V-5** The Telugu texts are AI drafts: the PR says so, attaches 360 px screenshots of every owner screen in Telugu, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
 
 ## 5. Dependencies
 
@@ -84,8 +84,9 @@ Defects that pass casual review. Each needs its own test.
 | Key | Story | Type | Tier |
 |---|---|---|:--:|
 | [LNG-001](../../../languages/language-framework/language-switch/language-switch.story.md) | Language framework and switch | Same module | S6 |
+| [ADM-006](../../../admin-dashboard/owner-layout/owner-wide-layout/owner-wide-layout.story.md) | Owner screens use the wider space on tablet and laptop | Cross-module | S5 |
 
-**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`, `admin-dashboard`
+**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`
 
 **This story unblocks:**
 
@@ -140,10 +141,10 @@ Copy into the PR description and tick only what has evidence.
 
 ### Verification traps
 - [ ] **V-1** A test or lint rule fails on hard-coded user-visible text in owner screens outside the message files.
-- [ ] **V-2** The rules let the owner change only her own `language` on `users/{uid}`, only to `en`, `te` or `hi`, besides `sessionsValidAfter`; nobody else can (rules tests for every identity); `specs/architecture.md` lists the field.
-- [ ] **V-3** Earnings totals, prices, dates and times are formatted for her language and are the same amounts as in English (tested in all three languages).
-- [ ] **V-4** Longer Telugu and Hindi words never truncate or hide an action button (Confirm, Decline, Suggest another time, Done, No-show) at 360 px; buttons keep 44 × 44 px targets.
-- [ ] **V-5** The Telugu and Hindi texts are AI drafts: the PR says so, attaches 360 px screenshots of every owner screen in both languages, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
+- [ ] **V-2** The rules let the owner change only her own `language` on `users/{uid}`, only to `en` or `te`, besides `sessionsValidAfter`; nobody else can (rules tests for every identity); `specs/architecture.md` lists the field.
+- [ ] **V-3** Earnings totals, prices, dates and times are formatted for her language and are the same amounts as in English (tested in both languages).
+- [ ] **V-4** Longer Telugu words never truncate or hide an action button (Confirm, Decline, Suggest another time, Done, No-show) at 360 px; buttons keep 44 × 44 px targets.
+- [ ] **V-5** The Telugu texts are AI drafts: the PR says so, attaches 360 px screenshots of every owner screen in Telugu, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
 
 ### Standard checks — ui
 - [ ] Matches the prototype screen: layout, copy, spacing and tokens (screenshots attached to the PR)

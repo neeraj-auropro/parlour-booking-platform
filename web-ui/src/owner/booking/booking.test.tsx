@@ -1,11 +1,12 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/routes'
 import { AuthBackendContext } from '../../auth/backend'
 import { axeViolations } from '../../test/axe'
 import { signedInOwner } from '../../test/fakeAuth'
+import type { AnswerMeta } from '../../firebase/serverAnswer'
 import { OwnerBookingStoreContext, type OwnerBookingData, type OwnerBookingStore } from './ownerBookingStore'
 
 const DATA: OwnerBookingData = {
@@ -246,5 +247,66 @@ describe('status chip labels', () => {
       expect(screen.queryByText(booking.status)).not.toBeInTheDocument()
       unmount()
     }
+  })
+})
+
+describe('offline: an empty answer from the phone cache is not an answer (audit 2026-12-29, finding 4)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+  /** The store's first answer: the booking is not in the phone's cache; `server` answers later. */
+  function cachedMissing() {
+    let listener: ((d: OwnerBookingData | null, meta?: AnswerMeta) => void) | undefined
+    const store = memoryStore(AFTER)
+    store.watch = vi.fn((_id: string, cb: (d: OwnerBookingData | null, meta?: AnswerMeta) => void) => {
+      listener = cb
+      cb(null, { fromCache: true })
+      return () => undefined
+    })
+    const server = (d: OwnerBookingData | null) => {
+      act(() => {
+        listener?.(d, { fromCache: false })
+      })
+    }
+    return { store, server }
+  }
+
+  it('offline: says it could not load, never "Booking not found", until the server answers', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { store, server } = cachedMissing()
+    setup(store)
+    expect(await screen.findByText("Couldn't load this booking. Check your connection.")).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Booking not found' })).not.toBeInTheDocument()
+    server(DATA)
+    expect(await screen.findByRole('heading', { name: 'Sneha', level: 1 })).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load this booking. Check your connection.")).not.toBeInTheDocument()
+  })
+
+  it('online: keeps loading; after 10 s with no server answer it says it could not load', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    const { store } = cachedMissing()
+    setup(store)
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenCalled()
+    })
+    expect(screen.getByLabelText('Loading the booking')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Booking not found' })).not.toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(await screen.findByText("Couldn't load this booking. Check your connection.")).toBeInTheDocument()
+  })
+
+  it('a booking the server says is missing still says "Booking not found"', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { store, server } = cachedMissing()
+    setup(store)
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenCalled()
+    })
+    server(null)
+    expect(await screen.findByRole('heading', { name: 'Booking not found' })).toBeInTheDocument()
   })
 })

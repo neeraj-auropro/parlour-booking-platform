@@ -8,6 +8,7 @@ import { blocksQuery, readBlock } from '../shared/blocksRest'
 import { fromRest } from '../shared/restValues'
 import type { HomeStore, ParlourHome } from './homeStore'
 import { offersQuery, type Offer } from './offers'
+import { newestReviews, readReview, reviewsQuery } from './reviews'
 
 /** REST values as plain values; shared with the Worker's morning summary (NTF-006). */
 export { fromRest } from '../shared/restValues'
@@ -26,6 +27,7 @@ export function readHome(fields: Record<string, unknown>): ParlourHome {
     breaks,
     blocks: [],
     offers: [],
+    reviews: [],
   }
 }
 
@@ -82,6 +84,8 @@ export interface EarlyRead {
   settings: Promise<Response>
   blocks: Promise<Response>
   offers?: Promise<Response>
+  /** CX-008; optional for the same reason. */
+  reviews?: Promise<Response>
 }
 
 /**
@@ -112,15 +116,20 @@ export function restHomeStore(
         })
       const blocksRead = queryRows(started?.blocks ?? query(blocksQuery(today())), (d) => [readBlock(d)])
       const offersRead = queryRows(started?.offers ?? query(offersQuery(now().toISOString())), readOffer)
-      const [res, blocks, offers] = await Promise.all([
+      // CX-008: a failed read leaves `reviews` null, so only the reviews are hidden.
+      const reviewsRead = queryRows(started?.reviews ?? query(reviewsQuery()), readReview).then(
+        (r) => r && newestReviews(r),
+      )
+      const [res, blocks, offers, reviews] = await Promise.all([
         started?.settings ?? get(`${base}/settings/parlour?key=${key}`),
         blocksRead,
         offersRead,
+        reviewsRead,
       ])
       if (res.status === 404) return null
       if (!res.ok) throw new Error(`settings/parlour: HTTP ${String(res.status)}`)
       const body = (await res.json()) as { fields?: Record<string, unknown> }
-      return { ...readHome(fromRest(body.fields ?? {})), blocks, offers }
+      return { ...readHome(fromRest(body.fields ?? {})), blocks, offers, reviews }
     },
   }
 }

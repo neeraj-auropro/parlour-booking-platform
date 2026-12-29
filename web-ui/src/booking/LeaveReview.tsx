@@ -221,7 +221,9 @@ function ReviewForm({
           Couldn&apos;t send your review. Check your connection and try again.
         </p>
       )}
-      <p className="text-small text-muted">It shows on the parlour&apos;s page after she approves it.</p>
+      <p className="text-small text-muted">
+        It shows on the parlour&apos;s page, with your first name, after she approves it.
+      </p>
       <Button type="submit" block disabled={sending}>
         {sending ? 'Sending…' : 'Send review'}
       </Button>
@@ -246,7 +248,7 @@ function Sent({ review, already, id }: { review: SentReview; already: boolean; i
         <p className="text-muted">
           {review.approved
             ? "Your review is on the parlour's page."
-            : "Your review shows on the parlour's page once she approves it."}
+            : "Your review shows on the parlour's page, with your first name, once she approves it."}
         </p>
       </div>
       <Link to={`/booking/${id}`} className={BACK}>

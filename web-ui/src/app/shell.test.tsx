@@ -11,6 +11,7 @@ import { ErrorScreen } from './ErrorScreen'
 import * as log from './log'
 import * as reload from './reload'
 import { routes } from './routes'
+import { QuietOwnerToday } from '../test/ownerToday'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -21,7 +22,9 @@ function renderAt(path: string, table: RouteObject[] = routes) {
   // owner pages sit behind the owner gate (ACC-001): render them as the signed-in owner
   render(
     <AuthBackendContext.Provider value={signedInOwner()}>
-      <RouterProvider router={router} />
+      <QuietOwnerToday>
+        <RouterProvider router={router} />
+      </QuietOwnerToday>
     </AuthBackendContext.Provider>,
   )
   return router
@@ -42,7 +45,7 @@ describe('app shell', () => {
       expect(
         await (home === 'Home'
           ? screen.findByRole('link', { name: 'Book now' })
-          : screen.findByRole('heading', { name: home })),
+          : screen.findByRole('heading', { name: new RegExp(`^${home}`) })),
       ).toBeInTheDocument()
     })
   }
@@ -126,11 +129,11 @@ describe('app shell', () => {
   })
 
   it('owner layout loads lazily with its own tab bar', async () => {
-    renderAt('/owner/calendar') // a page that needs no data (Requests now loads Firebase, BKG-006)
+    renderAt('/owner/settings') // a page that needs no data (Requests and Calendar load Firebase: BKG-006, ADM-002)
     const nav = await screen.findByRole('navigation', { name: 'Owner' })
     for (const name of ['Today', 'Requests', 'Calendar', 'Settings'])
       expect(nav).toContainElement(screen.getByRole('link', { name }))
-    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
     expect(await axeViolations(document.body, { page: true })).toEqual([])
   })
 })

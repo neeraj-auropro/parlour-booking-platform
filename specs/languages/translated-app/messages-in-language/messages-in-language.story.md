@@ -32,7 +32,7 @@ Every message about my booking is clear to me. Without this story, *Translated A
 
 **Out of scope** — anything §4 does not require. Related work lives in its own stories:
 
-- LNG-002 Customer screens in Telugu and Hindi — separate story
+- LNG-002 Customer screens in Telugu — separate story
 - LNG-003 Owner screens in her language — separate story
 
 If the work seems to need something outside this scope, **stop** and raise a clarification
@@ -46,7 +46,7 @@ written and seen failing **before** the implementation.
 **AC-1**
 
 ```gherkin
-Given a customer whose saved `language` is Telugu or Hindi,
+Given a customer whose saved `language` is Telugu,
 When a push about her booking is sent (confirmed, declined, new time suggested, expired) or her reminder is sent,
 Then its title and text are in her language, with the day and time formatted for it.
 ```
@@ -70,7 +70,7 @@ Then the pre-filled text is in the customer's language, with the booking's day, 
 **AC-4**
 
 ```gherkin
-Given a guest (not signed in with Google) who chose Telugu or Hindi,
+Given a guest (not signed in with Google) who chose Telugu,
 When she requests a booking,
 Then her `customers/{uid}` record holds that language, and every message about that booking uses it.
 ```
@@ -88,8 +88,8 @@ Then it shows in her current language, including items written before she change
 Defects that pass casual review. Each needs its own test.
 
 - **V-1** The Worker reads the customer's language from her `customers/{uid}` record and the owner's from her `users` record (role `owner`); messages are built from the language code and the booking, never from text sent by the phone; a missing or unknown code, or a missing key, falls back to English and never sends an empty text or a key name (tested on the Worker).
-- **V-2** The Worker's Telugu and Hindi texts are covered by the same missing-key check as the app's.
-- **V-3** The Telugu and Hindi message texts are AI drafts: the PR lists every message in all three languages for the family's review, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
+- **V-2** The Worker's Telugu texts are covered by the same missing-key check as the app's.
+- **V-3** The Telugu message texts are AI drafts: the PR lists every message in both languages for the family's review, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
 
 ## 5. Dependencies
 
@@ -97,7 +97,7 @@ Defects that pass casual review. Each needs its own test.
 
 | Key | Story | Type | Tier |
 |---|---|---|:--:|
-| [LNG-002](../../../languages/translated-app/translate-customer-screens/translate-customer-screens.story.md) | Customer screens in Telugu and Hindi | Same module | S6 |
+| [LNG-002](../../../languages/translated-app/translate-customer-screens/translate-customer-screens.story.md) | Customer screens in Telugu | Same module | S6 |
 | [LNG-003](../../../languages/translated-app/translate-owner-screens/translate-owner-screens.story.md) | Owner screens in her language | Same module | S6 |
 | [NTF-001](../../../notifications/in-app-notifications/notification-bell/notification-bell.story.md) | Notification bell | Cross-module | S4 |
 | [NTF-004](../../../notifications/push-notifications/push-booking-events/push-booking-events.story.md) | Push booking events | Cross-module | S4 |
@@ -105,7 +105,7 @@ Defects that pass casual review. Each needs its own test.
 | [NTF-006](../../../notifications/reminders/owner-morning-summary/owner-morning-summary.story.md) | Morning summary | Cross-module | S4 |
 | [NTF-007](../../../notifications/whatsapp-fallback/whatsapp-buttons/whatsapp-buttons.story.md) | WhatsApp message buttons | Cross-module | S4 |
 
-**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`, `admin-dashboard`
+**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`
 
 **This story unblocks:**
 
@@ -160,8 +160,8 @@ Copy into the PR description and tick only what has evidence.
 
 ### Verification traps
 - [ ] **V-1** The Worker reads the customer's language from her `customers/{uid}` record and the owner's from her `users` record (role `owner`); messages are built from the language code and the booking, never from text sent by the phone; a missing or unknown code, or a missing key, falls back to English and never sends an empty text or a key name (tested on the Worker).
-- [ ] **V-2** The Worker's Telugu and Hindi texts are covered by the same missing-key check as the app's.
-- [ ] **V-3** The Telugu and Hindi message texts are AI drafts: the PR lists every message in all three languages for the family's review, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
+- [ ] **V-2** The Worker's Telugu texts are covered by the same missing-key check as the app's.
+- [ ] **V-3** The Telugu message texts are AI drafts: the PR lists every message in both languages for the family's review, and nothing claims they are reviewed (go-live item in `docs/GO-LIVE.md`).
 
 ### Standard checks — ui
 - [ ] Matches the prototype screen: layout, copy, spacing and tokens (screenshots attached to the PR)

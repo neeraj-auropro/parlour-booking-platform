@@ -19,8 +19,11 @@ const ownerPage =
       | 'OwnerPackages'
       | 'OwnerOffers'
       | 'OwnerRules'
+      | 'OwnerEarnings'
       | 'OwnerBooking'
-      | 'OwnerNotifications',
+      | 'OwnerNotifications'
+      | 'OwnerCustomers'
+      | 'OwnerReviews',
   ) =>
   async () => {
     const pages = await import('../owner/pages')
@@ -104,13 +107,17 @@ export const routes: RouteObject[] = [
       { path: 'requests', lazy: ownerPage('OwnerRequests') },
       { path: 'booking/:id', lazy: ownerPage('OwnerBooking') },
       { path: 'notifications', lazy: ownerPage('OwnerNotifications') },
+      // CX-007: she shows or hides customers' reviews (C-070).
+      { path: 'reviews', lazy: ownerPage('OwnerReviews') },
       { path: 'calendar', lazy: ownerPage('OwnerCalendar') },
+      { path: 'customers', lazy: ownerPage('OwnerCustomers') },
       { path: 'settings', lazy: ownerPage('OwnerSettings') },
       { path: 'settings/categories', lazy: ownerPage('OwnerCategories') },
       { path: 'settings/services', lazy: ownerPage('OwnerServices') },
       { path: 'settings/packages', lazy: ownerPage('OwnerPackages') },
       { path: 'settings/offers', lazy: ownerPage('OwnerOffers') },
       { path: 'settings/rules', lazy: ownerPage('OwnerRules') },
+      { path: 'earnings', lazy: ownerPage('OwnerEarnings') },
       { path: 'settings/hours', lazy: ownerPage('OwnerHours') },
       { path: 'settings/days-off', lazy: ownerPage('OwnerBlocks') },
       { path: '*', element: <NotFound /> },

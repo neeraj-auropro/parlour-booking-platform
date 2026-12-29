@@ -156,13 +156,17 @@ service cloud.firestore {
         && (after.diff(before).affectedKeys().hasOnly(['reschedule'])
           || (after.diff(before).affectedKeys().hasOnly(['reschedule', 'date', 'start', 'rescheduledAt'])
               && after.date == r.date && after.start == r.start && after.rescheduledAt == request.time
-              && request.time < startOf(before) && request.time < startOf(r)));
+              && request.time < startOf(before) && request.time < startOf(r)
+              // Not once it has expired: `requestedAt + expiryHours` (audit 2026-12-29, finding 9).
+              && request.time < r.requestedAt + duration.value(before.expiryHours, 'h')));
     }
     // BKG-009: the owner suggests another day and time for a waiting request (C-045).
     function suggesting(before, after) {
       return before.status == 'requested' && after.status == 'suggested'
-        // Not a request that has already expired (by the server's clock).
+        // Not a request that has already expired (by the server's clock): its expiry hours, or its own start if
+        // that comes first (audit 2026-12-29, finding 2).
         && request.time < before.createdAt + duration.value(before.expiryHours, 'h')
+        && request.time < startOf(before)
         && after.diff(before).affectedKeys().hasOnly(['status', 'suggestedDate', 'suggestedStart', 'suggestedAt'])
         && after.suggestedAt == request.time
         && after.suggestedDate is string
@@ -192,7 +196,9 @@ service cloud.firestore {
       return before.status == 'requested' && after.status == 'confirmed'
         && after.diff(before).affectedKeys().hasOnly(['status', 'confirmedAt'])
         && after.confirmedAt == request.time
-        && request.time < before.createdAt + duration.value(before.expiryHours, 'h');
+        // Expiry hours, or the visit start if that comes first (audit 2026-12-29, finding 2).
+        && request.time < before.createdAt + duration.value(before.expiryHours, 'h')
+        && request.time < startOf(before);
     }
 
     // BKG-003 request checks. Everything is decided by the server: its clock (C-030, C-031) and the live menu
@@ -275,9 +281,11 @@ service cloud.firestore {
     // inside the notice and window by the server's clock (C-030), and a time the picker offers (C-026).
     function requestTimeOk(b, s, r, midnight, st) {
       let at = midnight + duration.value(st - 330, 'm');
-      // Notice and window were validated when saved (SET-010); missing values use the defaults.
+      // Notice and window were validated when saved (SET-010); missing values use the defaults. A window saved
+      // before the 60-day limit still stops at 60 days, the most customers are offered (C-089).
       return at >= request.time + duration.value(r.get('minNoticeHours', 2), 'h')
         && at <= request.time + duration.value(r.get('windowDays', 14) * 24, 'h')
+        && at <= request.time + duration.value(60 * 24, 'h')
         && offeredTime(s, r, midnight.dayOfWeek(), st, st + b.minutes);
     }
 
@@ -410,7 +418,7 @@ service cloud.firestore {
         || (resource != null && 'breaks' in resource.data && request.resource.data.breaks == resource.data.breaks)
         || validBreaks(request.resource.data.breaks);
     }
-    // SET-010: booking rules — window 1–365 days, notice 0–72 hours, slot step 5/10/15/20/30/60 minutes.
+    // SET-010: booking rules — window 1–60 days (the most customers are offered, C-089), notice 0–72 hours, slot step 5/10/15/20/30/60 minutes.
     // SET-011: request expiry 1–72 hours, cancellation cut-off 0–72 hours. Absent keys use the defaults.
     // Only keys that change are checked, so a broken value saved elsewhere never blocks saving another rule.
     function wholeIn(r, k, lo, hi) {
@@ -423,7 +431,7 @@ service cloud.firestore {
     function validRules(r) {
       return r is map
         && r.keys().hasOnly(['windowDays', 'minNoticeHours', 'slotStepMinutes', 'requestExpiryHours', 'cancelCutoffHours'])
-        && (ruleKept(r, 'windowDays') || wholeIn(r, 'windowDays', 1, 365))
+        && (ruleKept(r, 'windowDays') || wholeIn(r, 'windowDays', 1, 60))
         && (ruleKept(r, 'minNoticeHours') || wholeIn(r, 'minNoticeHours', 0, 72))
         && (ruleKept(r, 'slotStepMinutes') || !('slotStepMinutes' in r) || r.slotStepMinutes in slotSteps())
         && (ruleKept(r, 'requestExpiryHours') || wholeIn(r, 'requestExpiryHours', 1, 72))
@@ -469,8 +477,10 @@ service cloud.firestore {
     }
     // checkStep: SET-003 checks the duration against the slot step only when it changes (C-022).
     function validService(d, checkStep) {
-      return d.keys().hasOnly(['name', 'categoryId', 'price', 'minutes', 'order', 'visible'])
+      // CX-002 (C-079): an optional short description, text of 1–120 characters (absent when there is none).
+      return d.keys().hasOnly(['name', 'categoryId', 'price', 'minutes', 'order', 'visible', 'description'])
         && d.keys().hasAll(['name', 'categoryId', 'price', 'minutes', 'order', 'visible'])
+        && (!('description' in d) || (d.description is string && d.description.trim().size() >= 1 && d.description.size() <= 120))
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 60
         && d.categoryId is string && exists(/databases/$(database)/documents/categories/$(d.categoryId))
         && d.price is int && d.price >= 1 && d.price <= 100000
@@ -601,13 +611,25 @@ service cloud.firestore {
     }
 
     // CX-012: one review per visit, keyed by the booking, written once by that booking's customer after it is
-    // marked Done, waiting for the owner's approval (C-065). No name or phone: approved reviews become public.
-    // She may read it (or see that there is none yet) for her own booking; the owner reads all. No update or
-    // delete: CX-007 opens the owner's approval, CX-008 the public read of approved reviews.
+    // marked Done, waiting for the owner's approval (C-065). No name or phone from her: approved reviews become
+    // public, with only the first name the owner publishes when she approves it (CX-008, C-085).
+    // She may read it (or see that there is none yet) for her own booking; the owner reads and lists all.
+    // CX-007 (C-070): once the owner approves it, anyone may read it, signed in or not (CX-008 shows them); a list
+    // must ask for approved ones only. Only the owner changes the approval (and its server time), nothing else,
+    // and nobody deletes a review: a hidden one stays in her records.
     match /reviews/{bookingId} {
-      allow get: if signedIn() && (isOwner() || ownBooking(bookingId));
+      allow get: if (resource != null && resource.data.approved == true)
+        || signedIn() && (isOwner() || ownBooking(bookingId));
+      allow list: if resource.data.approved == true || isOwner();
       allow create: if signedIn() && ownDoneBooking(bookingId) && validReview(bookingId, request.resource.data);
-      allow update, delete: if false;
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved', 'decidedAt', 'firstName'])
+        && request.resource.data.approved is bool
+        && request.resource.data.decidedAt == request.time
+        // CX-008 (C-085): the first name customers see, published by her with the approval.
+        && (!('firstName' in request.resource.data)
+          || request.resource.data.firstName is string && request.resource.data.firstName.size() <= 30);
+      allow delete: if false;
     }
     function ownBooking(id) {
       let path = /databases/$(database)/documents/bookings/$(id);

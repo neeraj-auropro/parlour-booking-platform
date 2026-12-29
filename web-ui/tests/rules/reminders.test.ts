@@ -110,3 +110,64 @@ describe('NTF-005 on the emulator', () => {
     expect(sent).toHaveLength(2)
   })
 })
+
+// Audit 29 Dec, finding 6 (Spark's 50,000 reads a day): a run reads only the bookings whose reminder time has come
+// since the last run, not every confirmed booking of today and tomorrow again every few minutes.
+describe('NTF-005 read cost on the emulator', () => {
+  const COST = 'ntf005-reads'
+  const DAY = '2027-01-05'
+  const TIMES = ['10:00', '10:30', '11:00', '11:30', '12:00', '12:30', '13:00', '13:30', '14:00', '14:30']
+  let c: Harness
+  beforeAll(async () => {
+    c = await rulesHarness(COST)
+    await c.seed(async (db) => {
+      await db.doc('settings/parlour').set({ name: 'Parlour', area: 'Your area' })
+      for (const [i, start] of TIMES.entries())
+        await db.doc(`bookings/r${String(i)}`).set(booking({ date: DAY, start }))
+      await db.doc(`pushTokens/${UID.customer}`).set({ tokens: { 'her-phone': true } })
+    })
+  })
+  afterAll(async () => {
+    await c.cleanup()
+  })
+
+  it('a day of 15-minute runs reads each booking about once per reminder, and sends every reminder once', async () => {
+    let bookingReads = 0
+    // What Firestore bills: each query at least one read (even an empty one), plus the cursor read.
+    let billed = 0
+    const counting: typeof fetch = async (input, init) => {
+      const res = await fetch(input, init)
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.endsWith(':runQuery')) {
+        const rows = (await res.clone().json()) as { document?: { name: string } }[]
+        const docs = rows.filter((r) => r.document?.name.includes('/bookings/')).length
+        bookingReads += docs
+        billed += Math.max(1, docs)
+      } else if (url.endsWith('/jobs/reminders')) billed += 1
+      return res
+    }
+    const fs = firestoreRest({
+      base: `http://${FIRESTORE_HOST}/v1/projects/demo-${COST}/databases/(default)/documents`,
+      token: () => Promise.resolve('owner'),
+      fetch: counting,
+    })
+    const { sent, sender } = recorder()
+    let runs = 0
+    // From 4 Jan 08:00 to 5 Jan 15:00 (India time), every 15 minutes: 125 runs.
+    for (
+      let t = Date.parse('2027-01-04T08:00:00+05:30');
+      t <= Date.parse('2027-01-05T15:00:00+05:30');
+      t += 15 * 60_000
+    ) {
+      runs++
+      await sendReminders({ store: restReminderStore(fs), sender, now: new Date(t) })
+    }
+    // Every booking got its two reminders, once each.
+    expect(sent).toHaveLength(2 * TIMES.length)
+    // Each reminder needs its booking read once (a little slack for a run that lands exactly on a reminder time).
+    expect(bookingReads).toBeLessThanOrEqual(2 * TIMES.length + 4)
+    // Billed: about 3 a run (the cursor and a query per reminder), plus those bookings — 378 here, against 1,250
+    // when every run read every booking of today and tomorrow (C-091).
+    expect(billed).toBeLessThanOrEqual(3 * runs + 2 * TIMES.length + 4)
+  })
+})

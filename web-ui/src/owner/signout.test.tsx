@@ -6,6 +6,7 @@ import * as reload from '../app/reload'
 import { routes } from '../app/routes'
 import { AuthBackendContext } from '../auth/backend'
 import { fakeAuth, signedInOwner, type FakeAuth } from '../test/fakeAuth'
+import { QuietOwnerToday } from '../test/ownerToday'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -15,7 +16,9 @@ function renderAt(path: string, auth: FakeAuth) {
   const router = createMemoryRouter(routes, { initialEntries: ['/owner', path] })
   render(
     <AuthBackendContext.Provider value={auth}>
-      <RouterProvider router={router} />
+      <QuietOwnerToday>
+        <RouterProvider router={router} />
+      </QuietOwnerToday>
     </AuthBackendContext.Provider>,
   )
   return router
@@ -95,7 +98,7 @@ describe('owner sign-out', () => {
     const replaced = vi.spyOn(reload, 'replaceLocation').mockImplementation(() => undefined)
     const auth = signedInOwner()
     renderAt('/owner', auth)
-    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Today · /, level: 1 })).toBeInTheDocument()
     // The listener starts in an effect; on a slow (cold) run it can land just after the heading.
     await waitFor(() => {
       expect(auth.watchSessionCutoff).toHaveBeenCalledWith('owner', expect.any(Function))

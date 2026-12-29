@@ -2,6 +2,7 @@ import { collection, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
 import { cacheParts, WITH_METADATA } from '../firebase/serverAnswer'
 import type { Category } from '../owner/categories/categoryStore'
+import { descriptionOf } from '../shared/description'
 import type { Service } from '../owner/services/serviceStore'
 import type { MenuStore } from './menuStore'
 import type { Package } from './packages'
@@ -45,6 +46,7 @@ export function firebaseMenuStore(): MenuStore {
             price: num(d.get('price')),
             order: num(d.get('order')),
             visible: d.get('visible') === true,
+            ...descriptionOf(d.get('description')),
           }))
         }),
         live('packages', (docs) => {

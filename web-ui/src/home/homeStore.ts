@@ -2,6 +2,7 @@ import { createContext } from 'react'
 import type { Block } from '../booking/blocks'
 import type { Break, WeekHours } from '../booking/slots'
 import type { Offer } from './offers'
+import type { HomeReview } from './reviews'
 
 /** What the home page shows from settings/parlour (CX-001). Placeholders until the owner's details arrive (C-008). */
 export interface ParlourHome {
@@ -22,6 +23,8 @@ export interface ParlourHome {
    * could not be read (the offers are then just not shown).
    */
   offers: Offer[] | null
+  /** Approved reviews (CX-008), newest first; null when they could not be read (then just not shown). */
+  reviews: HomeReview[] | null
 }
 
 /** Reads the parlour's public details once. Tests use an in-memory store. */

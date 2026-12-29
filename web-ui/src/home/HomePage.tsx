@@ -10,6 +10,7 @@ import { InstallBanner } from '../install/InstallBanner'
 import { HomeStoreContext, type ParlourHome } from './homeStore'
 import { activeOffers, endsInLabel, type Offer } from './offers'
 import { openStatus, statusLabel, type OpenStatus } from './openNow'
+import type { HomeReview } from './reviews'
 import { useOfferClock } from './useOfferClock'
 
 /** Shown before the owner has set the parlour up (C-008 placeholder name). */
@@ -164,9 +165,55 @@ function OfferCards({ offers, now }: { offers: Offer[]; now: () => Date }) {
 }
 
 /**
+ * CX-008 (prototype `#home` "What customers say"): approved reviews as a row of cards she swipes, snapping to each
+ * card. It never moves by itself (WCAG 2.2.2). The Gallery link sits beside the heading (C-056); with no reviews
+ * only that link shows.
+ */
+function CustomerReviews({ reviews }: { reviews: HomeReview[] }) {
+  if (!reviews.length)
+    return (
+      <Link to="/gallery" className="self-start font-semibold text-primary underline">
+        See our work in the Gallery
+      </Link>
+    )
+  return (
+    <section aria-labelledby="reviews-title" className="flex min-w-0 flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="reviews-title" className="font-heading text-title">
+          What customers say
+        </h2>
+        <Link to="/gallery" className="font-semibold text-primary underline">
+          Gallery
+        </Link>
+      </div>
+      {/* It scrolls sideways, so it takes focus: arrow keys scroll it (axe: scrollable-region-focusable). */}
+      <ul
+        aria-label="Reviews"
+        tabIndex={0}
+        className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        {reviews.map((r) => (
+          <li key={r.id} className={`${CARD} w-4/5 max-w-80 shrink-0 snap-start`}>
+            <span
+              role="img"
+              aria-label={`${String(r.rating)} out of 5 stars`}
+              className="text-heading text-primary"
+            >
+              {'★'.repeat(r.rating) + '☆'.repeat(5 - r.rating)}
+            </span>
+            {r.comment && <p>{r.comment}</p>}
+            <p className="mt-auto text-small text-muted">{`— ${r.firstName}`}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/**
  * Prototype `#home` (CX-001): who the parlour is, Book now, timings, location and how to reach her. The hero
  * and Book now draw at once; the parlour's details come from one small read and show skeletons meanwhile (V-1).
- * The open-now badge is CX-003, offers CX-004; popular services, reviews and install are CX-002, CX-008, CX-013.
+ * The open-now badge is CX-003, offers CX-004, reviews CX-008; popular services and install are CX-002, CX-013.
  */
 export function HomePage() {
   const injected = useContext(HomeStoreContext)
@@ -273,6 +320,8 @@ export function HomePage() {
           )}
 
           {home?.offers && <OfferCards offers={home.offers} now={store.now ?? systemNow} />}
+
+          <CustomerReviews reviews={home?.reviews ?? []} />
 
           {home ? (
             <>

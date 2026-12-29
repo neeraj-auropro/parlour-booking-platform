@@ -2,6 +2,9 @@
 // every state). Skipped unless EVIDENCE_DIR is set, e.g.:
 //   $env:EVIDENCE_DIR='../execution/.../screenshots'; npm run test:e2e
 import { expect, test } from '@playwright/test'
+import { shortDate } from '../src/booking/blocks'
+import { parlourDate } from '../src/booking/slots'
+import { weekOf } from '../src/owner/calendar/week'
 import { ADMIN, DOCS, googlePopup, someone, testDay } from './support'
 
 const DIR = process.env.EVIDENCE_DIR ?? ''
@@ -12,6 +15,58 @@ test.skip(!DIR, 'set EVIDENCE_DIR to capture screenshots')
 const STORY = process.env.EVIDENCE_STORY ?? ''
 
 for (const scheme of ['light', 'dark'] as const) {
+  test(`ADM-003 customer list (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ADM-003', 'EVIDENCE_STORY=ADM-003')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const made: string[] = []
+    const put = async (path: string, fields: Record<string, string>) => {
+      made.push(path)
+      const res = await fetch(`${DOCS}/${path}`, {
+        method: 'PATCH',
+        headers: ADMIN,
+        body: JSON.stringify({
+          fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { stringValue: v }])),
+        }),
+      })
+      expect(res.ok).toBe(true)
+    }
+    const people = [
+      ['ev-priya', 'Priya', '9876543210', ['2026-11-15', '2026-10-18', '2026-09-20']],
+      ['ev-sneha', 'Sneha', '9123456789', ['2026-12-02']],
+      ['ev-ananya', 'Ananya', '9988776655', []],
+    ] as const
+    for (const [id, name, phone, visits] of people) {
+      await put(`customers/${id}`, { name, phone })
+      for (const [i, date] of visits.entries())
+        await put(`bookings/${id}-${String(i)}`, { customerId: id, status: 'done', date, start: '10:00' })
+    }
+    try {
+      await page.goto('/owner/customers')
+      await page.getByLabel('Email').fill(OWNER.email)
+      await page.getByLabel('Password').fill(OWNER.password)
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('list', { name: 'Customers' })).toBeVisible()
+      await shot('1-list')
+      await page.getByRole('searchbox', { name: 'Search' }).fill('priya')
+      await shot('2-search-name')
+      await page.getByRole('searchbox', { name: 'Search' }).fill('+91 91234')
+      await shot('3-search-number')
+      await page.getByRole('searchbox', { name: 'Search' }).fill('zz')
+      await shot('4-no-match')
+      if (info.project.name === 'android' && scheme === 'light') {
+        // C-013: the owner also uses tablets and laptops.
+        await page.getByRole('searchbox', { name: 'Search' }).fill('')
+        await page.setViewportSize({ width: 820, height: 1180 })
+        await shot('5-tablet')
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await shot('6-laptop')
+      }
+    } finally {
+      for (const path of made) await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
+    }
+  })
   test(`CX-013 install banner, iPhone steps, offline notice (${scheme})`, async ({ page, context }, info) => {
     test.skip(STORY !== 'CX-013', 'EVIDENCE_STORY=CX-013')
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
@@ -112,7 +167,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await shot('2-error')
     await page.getByLabel('Password').fill(OWNER.password)
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
     await shot('3-dashboard')
   })
   test(`ACC-002 owner sign-out screens (${scheme})`, async ({ page }, info) => {
@@ -472,13 +527,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/menu')
       await page.getByRole('button', { name: /^Fruit facial/ }).click()
       await page.getByRole('link', { name: 'Pick a time' }).click()
-      const [w, n] = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
-        .formatToParts(new Date(`${day}T00:00:00Z`))
-        .filter((p) => p.type !== 'literal')
-        .map((p) => p.value)
       await page
         .getByRole('group', { name: 'Day' })
-        .getByRole('button', { name: `${w} ${n}` })
+        .getByRole('button', { name: shortDate(day), exact: true })
         .click()
       await expect(page.getByRole('button', { name: '11:00 AM full' })).toBeDisabled()
       await page.getByRole('button', { name: '4:00 PM' }).click()
@@ -502,13 +553,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: /^Fruit facial/ }).click()
     await page.getByRole('button', { name: /^Eyebrow threading/ }).click()
     await page.getByRole('link', { name: 'Pick a time' }).click()
-    const [w, n] = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
-      .formatToParts(new Date(`${day}T00:00:00Z`))
-      .filter((p) => p.type !== 'literal')
-      .map((p) => p.value)
     await page
       .getByRole('group', { name: 'Day' })
-      .getByRole('button', { name: `${w} ${n}` })
+      .getByRole('button', { name: shortDate(day), exact: true })
       .click()
     await page.getByRole('button', { name: '4:00 PM' }).click()
     await page.getByRole('link', { name: 'Continue' }).click()
@@ -555,13 +602,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/menu')
       await page.getByRole('button', { name: /^Fruit facial/ }).click()
       await page.getByRole('link', { name: 'Pick a time' }).click()
-      const [w, n] = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
-        .formatToParts(new Date(`${day}T00:00:00Z`))
-        .filter((p) => p.type !== 'literal')
-        .map((p) => p.value)
       await page
         .getByRole('group', { name: 'Day' })
-        .getByRole('button', { name: `${w} ${n}` })
+        .getByRole('button', { name: shortDate(day), exact: true })
         .click()
       await expect(page.getByRole('button', { name: '4:00 PM full' })).toBeDisabled()
       await page.getByRole('button', { name: '4:00 PM full' }).scrollIntoViewIfNeeded()
@@ -608,6 +651,221 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}-full-screen.png` })
     }
   })
+  test(`ADM-001 today screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ADM-001', 'EVIDENCE_STORY=ADM-001')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const tag = `ev-${info.project.name}-${scheme}`
+    const made: string[] = []
+    const put = async (path: string, fields: Record<string, unknown>) => {
+      made.push(path)
+      await fetch(`${DOCS}/${path}`, { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields }) })
+    }
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const booking = (
+      who: string,
+      status: string,
+      date: string,
+      start: string,
+      name: string,
+      price: number,
+    ) => ({
+      customerId: { stringValue: who },
+      status: { stringValue: status },
+      date: { stringValue: date },
+      start: { stringValue: start },
+      minutes: { integerValue: '60' },
+      items: {
+        arrayValue: {
+          values: [
+            {
+              mapValue: {
+                fields: {
+                  kind: { stringValue: 'service' },
+                  id: { stringValue: 's1' },
+                  name: { stringValue: name },
+                  minutes: { integerValue: '60' },
+                  price: { integerValue: String(price) },
+                },
+              },
+            },
+          ],
+        },
+      },
+      totalPrice: { integerValue: String(price) },
+      note: { stringValue: '' },
+      expiryHours: { integerValue: '4' },
+      createdAt: { timestampValue: new Date().toISOString() },
+    })
+    try {
+      await page.goto('/owner')
+      await page.getByLabel('Email').fill(OWNER.email)
+      await page.getByLabel('Password').fill(OWNER.password)
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
+      // Loading: once signed in, hold the live channel open and reload, so the day never arrives (best effort:
+      // skipped if the screen can't be caught in that state).
+      await page.route('**/google.firestore.v1.Firestore/Listen/**', () => undefined)
+      await page.reload()
+      const loading = page.getByLabel('Loading today')
+      if (
+        await loading.waitFor({ timeout: 5_000 }).then(
+          () => true,
+          () => false,
+        )
+      )
+        await shot('0-loading')
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await page.reload()
+      await expect(page.getByText('No bookings today')).toBeVisible()
+      await shot('1-empty')
+      for (const [id, name] of [
+        ['a', 'Sneha'],
+        ['b', 'Priya'],
+        ['c', 'Lakshmi'],
+      ] as const)
+        await put(`customers/${tag}-${id}`, {
+          name: { stringValue: name },
+          phone: { stringValue: '9876543210' },
+        })
+      await put(
+        `bookings/${tag}-a`,
+        booking(`${tag}-a`, 'requested', testDay(), '16:00', 'Fruit facial', 900),
+      )
+      await put(
+        `bookings/${tag}-b`,
+        booking(`${tag}-b`, 'confirmed', today, '10:30', 'Eyebrow threading', 100),
+      )
+      await put(`bookings/${tag}-c`, booking(`${tag}-c`, 'confirmed', today, '17:00', 'Hair spa', 1200))
+      await expect(
+        page.getByRole('list', { name: "Today's appointments" }).getByText('Lakshmi'),
+      ).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Waiting for your answer' })).toBeVisible()
+      await shot('2-today')
+      if (info.project.name === 'android' && scheme === 'light') {
+        // C-013: the owner also uses tablets and laptops.
+        await page.setViewportSize({ width: 820, height: 1180 })
+        await shot('3-tablet')
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await shot('4-laptop')
+      }
+    } finally {
+      for (const path of made) await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
+    }
+  })
+
+  test(`ADM-002 week calendar screens (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ADM-002', 'EVIDENCE_STORY=ADM-002')
+    test.slow()
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const shot = (name: string) =>
+      page.screenshot({ path: `${DIR}/${info.project.name}-${scheme}-${name}.png`, fullPage: true })
+    const tag = `ev2-${info.project.name}-${scheme}`
+    const made: string[] = []
+    const put = async (path: string, fields: Record<string, unknown>) => {
+      made.push(path)
+      await fetch(`${DOCS}/${path}`, { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields }) })
+    }
+    const day = testDay()
+    const booking = (who: string, status: string, start: string, name: string, price: number) => ({
+      customerId: { stringValue: who },
+      status: { stringValue: status },
+      date: { stringValue: day },
+      start: { stringValue: start },
+      minutes: { integerValue: '60' },
+      items: {
+        arrayValue: {
+          values: [
+            {
+              mapValue: {
+                fields: {
+                  kind: { stringValue: 'service' },
+                  id: { stringValue: 's1' },
+                  name: { stringValue: name },
+                  minutes: { integerValue: '60' },
+                  price: { integerValue: String(price) },
+                },
+              },
+            },
+          ],
+        },
+      },
+      totalPrice: { integerValue: String(price) },
+      note: { stringValue: '' },
+      expiryHours: { integerValue: '4' },
+      createdAt: { timestampValue: new Date().toISOString() },
+    })
+    const calendar = page.getByRole('navigation', { name: 'Owner' }).getByRole('link', { name: 'Calendar' })
+    const next = page.getByRole('button', { name: 'Next week' })
+    try {
+      await page.goto('/owner')
+      await page.getByLabel('Email').fill(OWNER.email)
+      await page.getByLabel('Password').fill(OWNER.password)
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
+      await calendar.click()
+      await expect(page.getByRole('region')).toHaveCount(7)
+      // Loading: once signed in, hold the live channel open and reload (best effort).
+      await page.route('**/google.firestore.v1.Firestore/Listen/**', () => undefined)
+      await page.reload()
+      const loading = page.getByLabel('Loading the week')
+      if (
+        await loading.waitFor({ timeout: 5_000 }).then(
+          () => true,
+          () => false,
+        )
+      )
+        await shot('0-loading')
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await page.reload()
+      await expect(page.getByRole('region')).toHaveCount(7)
+      // Empty: a week far ahead, with nothing booked.
+      for (let i = 0; i < 8; i++) await next.click()
+      await expect(page.getByRole('region')).toHaveCount(7)
+      await shot('1-empty-week')
+      await page.getByRole('button', { name: 'This week' }).click()
+      // Success: the week that holds the test day, with bookings and a blocked time.
+      for (const [id, name] of [
+        ['a', 'Sneha'],
+        ['b', 'Priya'],
+        ['c', 'Lakshmi'],
+      ] as const)
+        await put(`customers/${tag}-${id}`, {
+          name: { stringValue: name },
+          phone: { stringValue: '9876543210' },
+        })
+      await put(`bookings/${tag}-a`, booking(`${tag}-a`, 'requested', '16:00', 'Fruit facial', 900))
+      await put(`bookings/${tag}-b`, booking(`${tag}-b`, 'confirmed', '10:30', 'Eyebrow threading', 100))
+      await put(`bookings/${tag}-c`, booking(`${tag}-c`, 'confirmed', '17:00', 'Hair spa', 1200))
+      await put(`blocks/${tag}`, {
+        from: { stringValue: day },
+        to: { stringValue: day },
+        start: { stringValue: '13:00' },
+        end: { stringValue: '14:00' },
+        reason: { stringValue: 'Personal work' },
+      })
+      const weeks = Math.round(
+        (Date.parse(weekOf(day)[0] ?? day) - Date.parse(weekOf(parlourDate(new Date()))[0] ?? day)) /
+          (7 * 86_400_000),
+      )
+      for (let i = 0; i < weeks; i++) await next.click()
+      const card = page.getByRole('region', { name: new RegExp(`^${shortDate(day)}`) })
+      await expect(card.getByText('Lakshmi')).toBeVisible()
+      await expect(card.getByText(/Personal work/)).toBeVisible()
+      await card.scrollIntoViewIfNeeded()
+      await shot('2-week')
+      if (info.project.name === 'android' && scheme === 'light') {
+        // C-013: the owner also uses tablets and laptops.
+        await page.setViewportSize({ width: 820, height: 1180 })
+        await shot('3-tablet')
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await shot('4-laptop')
+      }
+    } finally {
+      for (const path of made) await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
+    }
+  })
 
   test(`CX-006 before and after (${scheme})`, async ({ page }, info) => {
     test.skip(STORY !== 'CX-006', 'EVIDENCE_STORY=CX-006')
@@ -634,5 +892,33 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.screenshot({ path: path('3-keyboard-end') })
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.screenshot({ path: path('4-laptop'), fullPage: true })
+  })
+  test(`CX-002 service menu and the owner's description field (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'CX-002', 'EVIDENCE_STORY=CX-002')
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    const path = (name: string) => `${DIR}/${info.project.name}-${scheme}-${name}.png`
+    await page.goto('/menu')
+    const facial = page.getByRole('region', { name: 'Facial' })
+    // The menu can take a while on a busy machine; screenshots only once it has loaded.
+    await expect(facial.getByTestId('service-description').first()).toBeVisible({ timeout: 15_000 })
+    await page.screenshot({ path: path('1-menu') })
+    await facial.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: path('2-descriptions') })
+    await facial.getByRole('button', { name: /^Fruit facial/ }).click()
+    await expect(page.getByRole('region', { name: 'Your selection' })).toContainText('1 selected')
+    await page.screenshot({ path: path('3-added') })
+    await page.goto('/owner/settings/services')
+    await page.getByLabel('Email').fill(OWNER.email)
+    await page.getByLabel('Password').fill(OWNER.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Edit Fruit facial' }).click()
+    const field = page.getByLabel('Description (optional)')
+    await field.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: path('4-owner-field') })
+    await field.fill('x'.repeat(121))
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText('Keep it to 120 characters or fewer.')).toBeVisible()
+    await field.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: path('5-owner-too-long') })
   })
 }

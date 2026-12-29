@@ -1,5 +1,8 @@
-export type Field = 'name' | 'categoryId' | 'price' | 'minutes'
-export const EMPTY = { name: '', categoryId: '', price: '', minutes: '' }
+export type Field = 'name' | 'categoryId' | 'price' | 'minutes' | 'description'
+export const EMPTY = { name: '', categoryId: '', price: '', minutes: '', description: '' }
+
+/** CX-002 V-1 (C-079): the menu shows at most this much of a service's description. */
+export const DESCRIPTION_MAX = 120
 
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`
 
@@ -34,5 +37,7 @@ export function checkService(
     else if (m !== keepMinutes && m % slotStep !== 0)
       errors.minutes = `Durations go in steps of ${String(slotStep)} minutes (${[1, 2, 3].map((k) => String(k * slotStep)).join(', ')}…).`
   }
+  if (form.description.trim().length > DESCRIPTION_MAX)
+    errors.description = `Keep it to ${String(DESCRIPTION_MAX)} characters or fewer.`
   return errors
 }
