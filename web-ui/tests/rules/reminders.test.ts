@@ -167,7 +167,7 @@ describe('NTF-005 read cost on the emulator', () => {
     // Each reminder needs its booking read once (a little slack for a run that lands exactly on a reminder time).
     expect(bookingReads).toBeLessThanOrEqual(2 * TIMES.length + 4)
     // Billed: about 3 a run (the cursor and a query per reminder), plus those bookings — 378 here, against 1,250
-    // when every run read every booking of today and tomorrow (C-090).
+    // when every run read every booking of today and tomorrow (C-091).
     expect(billed).toBeLessThanOrEqual(3 * runs + 2 * TIMES.length + 4)
   })
 })

@@ -12,7 +12,7 @@ const HOUR = 3_600_000
  * per run, shared with the expiry job). The rest stay due and go out on the next run.
  */
 export const MAX_SENDS_PER_RUN = 8
-/** A reminder that reached no phone is tried again on each run for this long after its time, then given up (C-090). */
+/** A reminder that reached no phone is tried again on each run for this long after its time, then given up (C-091). */
 export const RETRY_FOR = HOUR
 
 /** The two reminders and how long before the start each is due (C-071). */
@@ -176,7 +176,7 @@ export async function sendReminders(deps: {
   // A reminder not dealt with in this run holds the cursor at its time, so the next run reads it again; every other
   // booking read now is never read again for it. Over the per-run limit: held until sent. Nothing reached her phone
   // (or an error): held for RETRY_FOR after its time, then given up, so one broken phone can't keep every run
-  // re-reading the day (C-090).
+  // re-reading the day (C-091).
   let upTo = now.getTime()
   const hold = (b: ReminderBooking, kind: ReminderKind) => {
     upTo = Math.min(upTo, startOf(b) - before(kind) - 1)

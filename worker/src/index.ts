@@ -290,7 +290,7 @@ export default {
     keys ??= firebaseKeys() // created once per isolate; jose caches the fetched keys
     return createWorker({ keys }).fetch(request, env)
   },
-  // Every 15 minutes (wrangler.toml [triggers], C-090).
+  // Every 15 minutes (wrangler.toml [triggers], C-091).
   // Only ctx.waitUntil is needed (typed locally, so the Node-typed tests compile this file too).
   scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): void {
     // One backend for the run, so the three jobs share one service-account token (the free plan allows 50 requests

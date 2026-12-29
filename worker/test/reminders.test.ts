@@ -246,7 +246,7 @@ describe('NTF-005 in the Worker cron', () => {
     expect(startRanges(at('2027-01-01T10:00:00+05:30'), at('2027-01-01T10:00:00+05:30'))).toEqual([])
   })
 
-  it('C-090: a reminder that reaches no phone is retried on each run for an hour after its time, then given up', async () => {
+  it('C-091: a reminder that reaches no phone is retried on each run for an hour after its time, then given up', async () => {
     const { store, cursor } = world()
     const tries: Date[] = []
     const sender: PushSender = {
