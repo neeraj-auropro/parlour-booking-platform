@@ -54,6 +54,8 @@
   --spacing-hero-art: calc(var(--tap) * 2);
   /* home hero tagline: always two lines of the display size (line-height 1.5), so loading moves nothing */
   --spacing-hero-title: calc(var(--fs-2xl) * 3);
+  /* a dialog panel's height limit: max-h-dialog */
+  --spacing-dialog: var(--dialog-max-h);
 
   --text-*: initial;
   --text-caption: var(--fs-xs);

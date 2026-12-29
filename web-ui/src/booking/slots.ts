@@ -80,6 +80,9 @@ export function startTimes(
   return times
 }
 
+/** The most days ahead customers are offered; the owner cannot set a longer window (audit 12, C-089). */
+export const MAX_WINDOW_DAYS = 60
+
 /** How far ahead and how soon customers may book (SET-010): settings/parlour.rules. */
 export interface BookingWindow {
   windowDays: number

@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { AnswerMeta } from '../../firebase/serverAnswer'
 
 /** One review as the owner sees it (CX-007, C-070). */
 export interface OwnerReview {
@@ -20,8 +21,9 @@ export interface OwnerReview {
 export const UNKNOWN_CUSTOMER = 'Customer'
 
 export interface ReviewAdminStore {
-  /** Every review, newest first, as it changes. Returns a function that stops watching. */
-  watch(cb: (reviews: OwnerReview[]) => void, onError: () => void): () => void
+  /** Every review, newest first, as it changes, and whether they came from the phone's cache (CX-013, audit 4).
+   * Returns a function that stops watching. */
+  watch(cb: (reviews: OwnerReview[], meta?: AnswerMeta) => void, onError: () => void): () => void
   /**
    * Show it on the parlour's page, or hide it (kept in her records either way). Showing publishes `firstName`
    * with it (CX-008, C-085), the name customers see; hiding publishes nothing.
