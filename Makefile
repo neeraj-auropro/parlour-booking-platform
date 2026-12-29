@@ -16,11 +16,13 @@ issues:                        ## create/update GitHub labels, milestones and on
 	$(PY) gen-issues.py
 sync-issues:
 	$(PY) gen-issues.py --sync-status
-.PHONY: merge test-tools
+.PHONY: merge test-tools deploy-web
 merge:                         ## make merge PR=70 — merge only if every check is green (D-004, C-007)
 	$(PY) merge-pr.py $(PR)
 test-tools:                    ## unit tests for tools/ (tools/tests/)
 	$(PY) -m unittest discover -s tests -v
+deploy-web:                    ## build for the real project and PRINT the deploy command; never deploys (go-live P5)
+	python3 tools/run.py deploy-web $(if $(PROJECT),--project $(PROJECT),)
 
 # ---- frontend (web-ui/) -------------------------------------------------------
 # Copied from auropro-hyd/predictive-maint-platform (D-006). On Windows without make, use
