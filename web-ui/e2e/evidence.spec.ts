@@ -2,6 +2,7 @@
 // every state). Skipped unless EVIDENCE_DIR is set, e.g.:
 //   $env:EVIDENCE_DIR='../execution/.../screenshots'; npm run test:e2e
 import { expect, test } from '@playwright/test'
+import { shortDate } from '../src/booking/blocks'
 import { ADMIN, DOCS, googlePopup, someone, testDay } from './support'
 
 const DIR = process.env.EVIDENCE_DIR ?? ''
@@ -606,13 +607,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/menu')
       await page.getByRole('button', { name: /^Fruit facial/ }).click()
       await page.getByRole('link', { name: 'Pick a time' }).click()
-      const [w, n] = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
-        .formatToParts(new Date(`${day}T00:00:00Z`))
-        .filter((p) => p.type !== 'literal')
-        .map((p) => p.value)
       await page
         .getByRole('group', { name: 'Day' })
-        .getByRole('button', { name: `${w} ${n}` })
+        .getByRole('button', { name: shortDate(day), exact: true })
         .click()
       await expect(page.getByRole('button', { name: '11:00 AM full' })).toBeDisabled()
       await page.getByRole('button', { name: '4:00 PM' }).click()
@@ -636,13 +633,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: /^Fruit facial/ }).click()
     await page.getByRole('button', { name: /^Eyebrow threading/ }).click()
     await page.getByRole('link', { name: 'Pick a time' }).click()
-    const [w, n] = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
-      .formatToParts(new Date(`${day}T00:00:00Z`))
-      .filter((p) => p.type !== 'literal')
-      .map((p) => p.value)
     await page
       .getByRole('group', { name: 'Day' })
-      .getByRole('button', { name: `${w} ${n}` })
+      .getByRole('button', { name: shortDate(day), exact: true })
       .click()
     await page.getByRole('button', { name: '4:00 PM' }).click()
     await page.getByRole('link', { name: 'Continue' }).click()
@@ -689,13 +682,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/menu')
       await page.getByRole('button', { name: /^Fruit facial/ }).click()
       await page.getByRole('link', { name: 'Pick a time' }).click()
-      const [w, n] = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
-        .formatToParts(new Date(`${day}T00:00:00Z`))
-        .filter((p) => p.type !== 'literal')
-        .map((p) => p.value)
       await page
         .getByRole('group', { name: 'Day' })
-        .getByRole('button', { name: `${w} ${n}` })
+        .getByRole('button', { name: shortDate(day), exact: true })
         .click()
       await expect(page.getByRole('button', { name: '4:00 PM full' })).toBeDisabled()
       await page.getByRole('button', { name: '4:00 PM full' }).scrollIntoViewIfNeeded()
