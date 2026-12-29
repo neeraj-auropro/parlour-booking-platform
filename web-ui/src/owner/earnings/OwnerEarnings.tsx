@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { rupees } from '../../booking/selection'
 import { parlourDate } from '../../booking/slots'
+import { serverGate } from '../../firebase/serverAnswer'
 import { ErrorState, Skeleton } from '../../ui'
 import { periodsFor, summarise, type EarningBooking, type PeriodKey } from './earnings'
 import { EarningsStoreContext } from './earningsStore'
@@ -58,6 +59,8 @@ export function OwnerEarnings() {
   }, [clock])
   const [bookings, setBookings] = useState<EarningBooking[] | null>(null)
   const [failed, setFailed] = useState(false)
+  // The phone could not reach the server, with nothing kept on it; a later answer clears it (CX-013, audit 4).
+  const [offline, setOffline] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [chosen, setChosen] = useState<PeriodKey>('month')
 
@@ -68,20 +71,39 @@ export function OwnerEarnings() {
       })
       return
     }
-    return store.watch(periodsFor(today).earliest, today, setBookings, () => {
-      setFailed(true)
+    // No bookings from the phone's cache is not an answer: never "No completed visits yet" before the server says
+    // so; offline (or "online" with no internet, after a while) the error state instead (CX-013, audit 4).
+    const gate = serverGate(() => {
+      setOffline(true)
     })
+    const stop = store.watch(
+      periodsFor(today).earliest,
+      today,
+      (list, meta) => {
+        if (!gate.shows(!list.length, meta)) return
+        setOffline(false)
+        setBookings(list)
+      },
+      () => {
+        setFailed(true)
+      },
+    )
+    return () => {
+      gate.stop()
+      stop()
+    }
   }, [store, today, attempt])
 
   const summary = useMemo(() => (bookings ? summarise(bookings, today) : null), [bookings, today])
 
   let body
-  if (failed)
+  if (failed || offline)
     body = (
       <ErrorState
         message="Couldn't load earnings."
         onRetry={() => {
           setFailed(false)
+          setOffline(false)
           setBookings(null)
           setAttempt((n) => n + 1)
         }}

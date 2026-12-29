@@ -1,11 +1,12 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/routes'
 import { AuthBackendContext } from '../../auth/backend'
 import { axeViolations } from '../../test/axe'
 import { signedInOwner } from '../../test/fakeAuth'
+import type { AnswerMeta } from '../../firebase/serverAnswer'
 import type { EarningBooking } from './earnings'
 import { EarningsStoreContext, type EarningsStore } from './earningsStore'
 
@@ -217,5 +218,57 @@ describe('earnings screen', () => {
         expect.any(Function),
       )
     })
+  })
+})
+
+describe('offline: an empty answer from the phone cache is not an answer (audit 2026-12-29, finding 4)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+  /** The store's first answer is the phone's empty cache; `server` answers later. */
+  function cachedEmpty() {
+    let listener: ((l: EarningBooking[], meta?: AnswerMeta) => void) | undefined
+    const store = {
+      now: () => NOW,
+      watch: vi.fn((_from: string, _to: string, cb: (l: EarningBooking[], meta?: AnswerMeta) => void) => {
+        listener = cb
+        cb([], { fromCache: true })
+        return () => undefined
+      }),
+    } satisfies EarningsStore
+    const server = (l: EarningBooking[]) => {
+      act(() => {
+        listener?.(l, { fromCache: false })
+      })
+    }
+    return { store, server }
+  }
+
+  it('offline: says it could not load, never "No completed visits yet", until the server answers', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { store, server } = cachedEmpty()
+    setup(store)
+    expect(await screen.findByText("Couldn't load earnings.")).toBeInTheDocument()
+    expect(screen.queryByText(/No completed visits yet/)).not.toBeInTheDocument()
+    server(BOOKINGS)
+    expect(await screen.findByRole('button', { name: 'Today ₹900' })).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load earnings.")).not.toBeInTheDocument()
+  })
+
+  it('online: keeps loading; after 10 s with no server answer it says it could not load', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    const { store } = cachedEmpty()
+    setup(store)
+    await waitFor(() => {
+      expect(store.watch).toHaveBeenCalled()
+    })
+    expect(screen.getByLabelText('Loading earnings')).toBeInTheDocument()
+    expect(screen.queryByText(/No completed visits yet/)).not.toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(await screen.findByText("Couldn't load earnings.")).toBeInTheDocument()
   })
 })

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OwnerReview } from './reviewAdminStore'
 
 let snapshot: { next: (s: unknown) => void; error: () => void } | null = null
+let options: unknown
 const names = new Map<string, () => Promise<unknown>>()
 const updates: { path: string; data: unknown }[] = []
 
@@ -33,8 +34,19 @@ vi.mock('firebase/firestore', () => {
       updates.push({ path: ref.path, data })
       return Promise.resolve()
     },
-    onSnapshot: (_q: unknown, next: (s: unknown) => void, error: () => void) => {
-      snapshot = { next, error }
+    onSnapshot: (_q: unknown, ...args: unknown[]) => {
+      options = typeof args[0] === 'function' ? undefined : args[0]
+      const [next, error] = (options === undefined ? args : args.slice(1)) as [
+        (s: unknown) => void,
+        () => void,
+      ]
+      // A snapshot without metadata is the server's (most tests); audit 4's test says where it came from.
+      snapshot = {
+        next: (s) => {
+          next({ metadata: { fromCache: false }, ...(s as object) })
+        },
+        error,
+      }
       return () => undefined
     },
   }
@@ -127,6 +139,22 @@ describe('firebaseReviewAdminStore', () => {
     await flush()
     expect(onError).toHaveBeenCalled()
     expect(cb).not.toHaveBeenCalled()
+  })
+
+  it('listens with metadata changes and says whether each answer came from the phone cache (audit 4)', async () => {
+    const got: unknown[][] = []
+    firebaseReviewAdminStore().watch((...a) => {
+      got.push(a)
+    }, vi.fn())
+    expect(options).toEqual({ includeMetadataChanges: true })
+    snapshot?.next({ docs: [], metadata: { fromCache: true } })
+    await flush()
+    snapshot?.next({ docs: [], metadata: { fromCache: false } })
+    await flush()
+    expect(got).toEqual([
+      [[], { fromCache: true }],
+      [[], { fromCache: false }],
+    ])
   })
 
   it('setShown writes the approval and server time only', async () => {
