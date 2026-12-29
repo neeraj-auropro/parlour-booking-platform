@@ -281,9 +281,11 @@ service cloud.firestore {
     // inside the notice and window by the server's clock (C-030), and a time the picker offers (C-026).
     function requestTimeOk(b, s, r, midnight, st) {
       let at = midnight + duration.value(st - 330, 'm');
-      // Notice and window were validated when saved (SET-010); missing values use the defaults.
+      // Notice and window were validated when saved (SET-010); missing values use the defaults. A window saved
+      // before the 60-day limit still stops at 60 days, the most customers are offered (C-089).
       return at >= request.time + duration.value(r.get('minNoticeHours', 2), 'h')
         && at <= request.time + duration.value(r.get('windowDays', 14) * 24, 'h')
+        && at <= request.time + duration.value(60 * 24, 'h')
         && offeredTime(s, r, midnight.dayOfWeek(), st, st + b.minutes);
     }
 
@@ -416,7 +418,7 @@ service cloud.firestore {
         || (resource != null && 'breaks' in resource.data && request.resource.data.breaks == resource.data.breaks)
         || validBreaks(request.resource.data.breaks);
     }
-    // SET-010: booking rules — window 1–365 days, notice 0–72 hours, slot step 5/10/15/20/30/60 minutes.
+    // SET-010: booking rules — window 1–60 days (the most customers are offered, C-089), notice 0–72 hours, slot step 5/10/15/20/30/60 minutes.
     // SET-011: request expiry 1–72 hours, cancellation cut-off 0–72 hours. Absent keys use the defaults.
     // Only keys that change are checked, so a broken value saved elsewhere never blocks saving another rule.
     function wholeIn(r, k, lo, hi) {
@@ -429,7 +431,7 @@ service cloud.firestore {
     function validRules(r) {
       return r is map
         && r.keys().hasOnly(['windowDays', 'minNoticeHours', 'slotStepMinutes', 'requestExpiryHours', 'cancelCutoffHours'])
-        && (ruleKept(r, 'windowDays') || wholeIn(r, 'windowDays', 1, 365))
+        && (ruleKept(r, 'windowDays') || wholeIn(r, 'windowDays', 1, 60))
         && (ruleKept(r, 'minNoticeHours') || wholeIn(r, 'minNoticeHours', 0, 72))
         && (ruleKept(r, 'slotStepMinutes') || !('slotStepMinutes' in r) || r.slotStepMinutes in slotSteps())
         && (ruleKept(r, 'requestExpiryHours') || wholeIn(r, 'requestExpiryHours', 1, 72))

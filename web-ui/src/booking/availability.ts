@@ -6,6 +6,7 @@ import type { RequestRules } from './requestRules'
 import {
   DAYS,
   dayOf,
+  MAX_WINDOW_DAYS,
   parlourDate,
   startTimes,
   withinBookingWindow,
@@ -93,10 +94,10 @@ export function nearestFree(times: DaySlots['times'], target: string, n = 4): st
     .sort()
 }
 
-/** Parlour dates from today to the end of the booking window, at most 60 days ahead. */
+/** Parlour dates from today to the end of the booking window, at most MAX_WINDOW_DAYS (60) days ahead. */
 export function bookingDays(now: Date, rules: { windowDays: number }): string[] {
   const [y, m, d] = parlourDate(now).split('-').map(Number)
-  const count = Math.min(Math.max(0, Math.floor(rules.windowDays)), 60)
+  const count = Math.min(Math.max(0, Math.floor(rules.windowDays)), MAX_WINDOW_DAYS)
   return Array.from({ length: count + 1 }, (_, i) =>
     new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10),
   )
