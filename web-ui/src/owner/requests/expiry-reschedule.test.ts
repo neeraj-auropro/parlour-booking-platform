@@ -3,7 +3,7 @@
 // reschedule re-checks closures added since (11). The stores run against an in-memory Firestore that records commits.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { confirmProblem } from './confirm'
-import { expiresAt, type PendingRequest } from './requestStore'
+import { expiresAt, rescheduleEnds, type PendingRequest } from './requestStore'
 
 type Data = Record<string, unknown>
 interface Write {
@@ -13,6 +13,8 @@ interface Write {
 }
 const docs = new Map<string, Data>()
 const commits: Write[][] = []
+/** The next transaction is refused by the rules (as the server would, by its clock). */
+let denyNext = false
 
 const snap = (path: string) => {
   const data = docs.get(path)
@@ -47,6 +49,10 @@ vi.mock('firebase/firestore', () => ({
   serverTimestamp: () => 'server-time',
   deleteField: () => 'delete',
   runTransaction: async (_db: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+    if (denyNext) {
+      denyNext = false
+      throw Object.assign(new Error('denied'), { code: 'permission-denied' })
+    }
     const writes: Write[] = []
     const tx = {
       get: (ref: { path: string }) => Promise.resolve(snap(ref.path)),
@@ -108,6 +114,7 @@ const changedBooking = (id: string) => commits.flat().filter((w) => w.path === `
 beforeEach(() => {
   docs.clear()
   commits.length = 0
+  denyNext = false
   const hours = { open: '09:00', close: '21:00' }
   docs.set('settings/parlour', {
     hours: { mon: hours, tue: hours, wed: hours, thu: hours, fri: hours, sat: hours, sun: hours },
@@ -227,6 +234,40 @@ describe('finding 11: approving a reschedule re-checks closures added since it w
   })
 })
 
+describe('finding 9: a reschedule request ends at requestedAt + expiryHours or the visit start (owner app)', () => {
+  const move = (requestedAt: Date | null) =>
+    request({
+      date: '2026-12-16',
+      start: '16:00',
+      status: 'confirmed',
+      expiryHours: 4,
+      reschedule: { date: '2026-12-18', start: '12:00', requestedAt },
+    })
+
+  it('finding 9: rescheduleEnds is requestedAt + expiryHours, capped at the visit start', () => {
+    const ends = (r: PendingRequest) => rescheduleEnds(r).toISOString()
+    expect(ends(move(new Date('2026-12-16T10:00:00+05:30')))).toBe(
+      new Date('2026-12-16T14:00:00+05:30').toISOString(),
+    )
+    expect(ends(move(new Date('2026-12-16T13:00:00+05:30')))).toBe(
+      new Date('2026-12-16T16:00:00+05:30').toISOString(),
+    )
+    // Not stamped yet: only the visit start limits it.
+    expect(ends(move(null))).toBe(new Date('2026-12-16T16:00:00+05:30').toISOString())
+  })
+
+  it('finding 9: an approve the rules refuse (expired by the server clock) is reported as expired, not as a lost connection', async () => {
+    docs.set(
+      'bookings/b1',
+      booking({ status: 'confirmed', reschedule: { date: D2, start: '12:00', requestedAt: new Date() } }),
+    )
+    denyNext = true
+    expect(await firebaseRequestStore().approveReschedule(request({ status: 'confirmed' }))).toMatchObject({
+      kind: 'expired',
+    })
+  })
+})
+
 describe('Worker expiry job (findings 2 and 9)', () => {
   const ROOT = 'projects/p/databases/(default)/documents'
   const restDoc = (id: string, fields: Data) => ({
@@ -324,6 +365,20 @@ describe('Worker expiry job (findings 2 and 9)', () => {
         updateMask: { fieldPaths: ['reschedule'] },
         currentDocument: { updateTime: '2026-12-29T00:00:00Z' },
       },
+      // Her bell says the asked time wasn't approved (the same item as the owner keeping the booking), about the asked time.
+      {
+        update: {
+          name: `${ROOT}/notifications/c1/items/m1_reschedule-declined`,
+          fields: {
+            bookingId: { stringValue: 'm1' },
+            kind: { stringValue: 'reschedule-declined' },
+            date: { stringValue: D2 },
+            start: { stringValue: '12:00' },
+            read: { booleanValue: false },
+          },
+        },
+        updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+      },
       { update: { name: `${ROOT}/slots/${D2}`, fields: {} }, updateMask: { fieldPaths: ['holds.`m1_new`'] } },
     ])
   })
@@ -351,5 +406,37 @@ describe('Worker expiry job (findings 2 and 9)', () => {
       ],
     )
     expect(await expireRequests(fs, new Date())).toMatchObject({ expired: [], movesExpired: ['m3'] })
+  })
+})
+
+describe('Worker expiry job: one failing query never loses the run', () => {
+  it('finding 9: if the reschedule query fails, the requests already expired are still reported (so they are pushed)', async () => {
+    const ROOT = 'projects/p/databases/(default)/documents'
+    const fs = {
+      root: ROOT,
+      get: () => Promise.resolve(null),
+      runQuery: (q: unknown) =>
+        JSON.stringify(q).includes('reschedule')
+          ? Promise.reject(new Error('runQuery failed: 429'))
+          : Promise.resolve([
+              {
+                name: `${ROOT}/bookings/old`,
+                updateTime: 't',
+                fields: {
+                  status: { stringValue: 'requested' },
+                  date: { stringValue: '2026-12-16' },
+                  start: { stringValue: '16:00' },
+                  createdAt: { timestampValue: '2026-12-16T00:00:00Z' },
+                  expiryHours: { integerValue: '4' },
+                },
+              },
+            ]),
+      commit: () => Promise.resolve(true),
+    }
+    expect(await expireRequests(fs, new Date())).toEqual({
+      expired: ['old'],
+      movesExpired: [],
+      failed: [{ id: 'reschedules', error: 'runQuery failed: 429' }],
+    })
   })
 })

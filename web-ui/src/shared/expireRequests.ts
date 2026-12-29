@@ -159,7 +159,11 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<ExpiryRe
       failed.push({ id, error: e instanceof Error ? e.message : 'unknown' })
     }
   }
-  const movesExpired = await expireReschedules(fs, now, failed)
+  // One failing query never loses the requests already expired (their pushes follow from `expired`).
+  const movesExpired = await expireReschedules(fs, now, failed).catch((e: unknown) => {
+    failed.push({ id: 'reschedules', error: e instanceof Error ? e.message : 'unknown' })
+    return []
+  })
   return { expired, movesExpired, failed }
 }
 
@@ -204,6 +208,23 @@ async function expireReschedules(
       },
     ]
     const date = move.date?.stringValue ?? ''
+    // Her bell says the asked time wasn't approved, as when the owner keeps the booking (NTF-001: one item per booking
+    // and kind), about the asked time — so she doesn't come at it.
+    const customerId = d.fields.customerId?.stringValue ?? ''
+    if (/^[A-Za-z0-9_-]+$/.test(customerId))
+      writes.push({
+        update: {
+          name: `${fs.root}/notifications/${customerId}/items/${id}_reschedule-declined`,
+          fields: {
+            bookingId: { stringValue: id },
+            kind: { stringValue: 'reschedule-declined' },
+            date: { stringValue: date },
+            start: { stringValue: move.start?.stringValue ?? '' },
+            read: { booleanValue: false },
+          },
+        },
+        updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+      })
     if (/^\d{4}-\d{2}-\d{2}$/.test(date))
       writes.push({
         update: { name: `${fs.root}/slots/${date}`, fields: {} },

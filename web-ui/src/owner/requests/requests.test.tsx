@@ -369,6 +369,43 @@ describe('pending requests', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Moved: Meena, Thu 17 Dec · 5:30 PM')
   })
 
+  it('audit finding 9: a reschedule request past its expiry hours leaves the list; a fresh one stays', async () => {
+    const store = memoryStore([
+      request('m1', {
+        customerName: 'Meena',
+        status: 'confirmed',
+        reschedule: { date: '2026-12-17', start: '17:30', requestedAt: ago(5 * 60) },
+      }),
+      request('m2', {
+        customerName: 'Sneha',
+        status: 'confirmed',
+        reschedule: { date: '2026-12-17', start: '18:30', requestedAt: ago(60) },
+      }),
+    ])
+    setup(store)
+    const section = await screen.findByRole('region', { name: 'Reschedule requests' })
+    expect(within(section).getByText('Sneha')).toBeInTheDocument()
+    expect(within(section).queryByText('Meena')).not.toBeInTheDocument()
+  })
+
+  it('audit finding 11: when a day off now covers the asked time, the card says so and nothing moves', async () => {
+    const store = memoryStore([
+      request('m1', {
+        customerName: 'Meena',
+        status: 'confirmed',
+        reschedule: { date: '2026-12-17', start: '17:30' },
+      }),
+    ])
+    vi.mocked(store.approveReschedule).mockResolvedValueOnce({ kind: 'blocked', reason: 'Wedding' })
+    setup(store)
+    const section = await screen.findByRole('region', { name: 'Reschedule requests' })
+    await userEvent.click(within(section).getByRole('button', { name: 'Approve Meena, Thu 17 Dec 5:30 PM' }))
+    expect(
+      await within(section).findByText('Thu 17 Dec · 5:30 PM is inside a day off (Wedding).'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/^Moved:/)).not.toBeInTheDocument()
+  })
+
   it('V-1: if the owner declines the reschedule, the original confirmed booking remains as it was', async () => {
     const store = memoryStore([
       request('m1', {

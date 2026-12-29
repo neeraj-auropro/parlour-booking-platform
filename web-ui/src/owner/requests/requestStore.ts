@@ -21,8 +21,8 @@ export interface PendingRequest {
    * reschedule request (BKG-013).
    */
   status?: string
-  /** BKG-013: the new time she asked for. */
-  reschedule?: { date: string; start: string } | null
+  /** BKG-013: the new time she asked for, and when (null until the server has set it). */
+  reschedule?: { date: string; start: string; requestedAt?: Date | null } | null
   suggestedDate?: string
   suggestedStart?: string
   suggestedAt?: Date | null
@@ -95,6 +95,16 @@ const capped = (answer: number, start: number) =>
  */
 export const expiresAt = (r: PendingRequest, now: Date) =>
   capped((r.createdAt ?? now).getTime() + r.expiryHours * 3_600_000, startMs(r.date, r.start))
+
+/**
+ * When a reschedule request stops waiting (audit 2026-12-29, finding 9): requestedAt + expiryHours, or the booking's
+ * own start if that comes first. The Worker then withdraws it; the rules refuse approving it from then on.
+ */
+export const rescheduleEnds = (r: PendingRequest) =>
+  capped(
+    r.reschedule?.requestedAt ? r.reschedule.requestedAt.getTime() + r.expiryHours * 3_600_000 : Infinity,
+    startMs(r.date, r.start),
+  )
 
 /** When a suggestion stops waiting: her time to answer, or the suggested start, whichever is first (BKG-009). */
 export const suggestionEnds = (r: PendingRequest, now: Date) =>

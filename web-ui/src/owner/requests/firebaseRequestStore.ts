@@ -25,7 +25,7 @@ import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
 import { writeNotice } from '../../notifications/writeNotice'
 import { requestPush } from '../../notifications/pushClient'
 import { closureProblem, confirmProblem, rescheduleHolds, type DayBooking } from './confirm'
-import { expiresAt, type PendingRequest, type RequestStore } from './requestStore'
+import { expiresAt, rescheduleEnds, type PendingRequest, type RequestStore } from './requestStore'
 
 /** The day's holds without this request's own. */
 const without = (held: Held, id: string): Held =>
@@ -168,7 +168,7 @@ export function firebaseRequestStore(): RequestStore {
     async approveReschedule(r) {
       const ref = doc(db, 'bookings', r.id)
       const blocks = await readBlocks()
-      return runTransaction(db, async (tx) => {
+      const attempt = runTransaction(db, async (tx) => {
         const b = await tx.get(ref)
         const to: unknown = b.get('reschedule')
         if (!to || typeof to !== 'object' || b.get('status') !== 'confirmed') throw new Error('changed')
@@ -191,6 +191,12 @@ export function firebaseRequestStore(): RequestStore {
           r.id,
         )
         return null
+      })
+      // The rules judge its expiry by the server's clock: a refusal means it expired meanwhile (finding 9).
+      return attempt.catch((e: unknown) => {
+        if ((e as { code?: unknown }).code === 'permission-denied')
+          return { kind: 'expired' as const, at: rescheduleEnds(r) }
+        throw e
       })
     },
     // BKG-013 V-1: the booking stays exactly as it was; only the request and its hold go.
@@ -322,6 +328,10 @@ export function firebaseRequestStore(): RequestStore {
               ? {
                   date: str((r as Record<string, unknown>).date),
                   start: str((r as Record<string, unknown>).start),
+                  requestedAt:
+                    (r as Record<string, unknown>).requestedAt instanceof Timestamp
+                      ? ((r as Record<string, unknown>).requestedAt as Timestamp).toDate()
+                      : null,
                 }
               : null,
         }

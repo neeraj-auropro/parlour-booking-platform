@@ -14,6 +14,7 @@ import { firebaseRequestStore } from './firebaseRequestStore'
 import {
   expiresAt,
   menuMinutes,
+  rescheduleEnds,
   suggestionEnds,
   RequestStoreContext,
   type PendingRequest,
@@ -229,7 +230,15 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
 
   const now = store.now()
   // BKG-013: confirmed bookings she asked to move, apart from the waiting requests.
-  const moving = data.requests.filter((r) => r.status === 'confirmed' && r.reschedule)
+  // A move past its time to answer leaves the list (the Worker withdraws it), unless she has just tapped it.
+  const moving = data.requests.filter(
+    (r) =>
+      r.status === 'confirmed' &&
+      r.reschedule &&
+      (rescheduleEnds(r) > now ||
+        busy.has(r.id) ||
+        now.getTime() - (refused[r.id]?.at ?? -Infinity) < 60_000),
+  )
   // BKG-009: suggestions waiting for her answer, apart from the requests waiting for the owner.
   const awaiting = data.requests
     .filter((r) => r.status === 'suggested' && suggestionEnds(r, now) > now)
