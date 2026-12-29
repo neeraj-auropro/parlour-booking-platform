@@ -1,5 +1,5 @@
 // ADM-004: the owner's customer record reads the customer, her bookings and the owner's private note
-// (customerNotes/{uid}, C-088). Only the owner may read or write a note: never the customer, not even her own (V-1).
+// (customerNotes/{uid}, C-090). Only the owner may read or write a note: never the customer, not even her own (V-1).
 // Runs inside the emulators: npm run test:rules
 import { serverTimestamp } from 'firebase/firestore'
 import { afterAll, beforeAll, describe, it } from 'vitest'

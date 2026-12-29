@@ -16,7 +16,7 @@ export interface HistoryRow extends PastBooking {
 const isHistory = (b: PastBooking): b is HistoryRow => b.status === 'done' || b.status === 'no-show'
 
 /**
- * ADM-004 (C-088): her visits (Done) and no-shows, newest first. Requests, suggestions, declined, expired, cancelled
+ * ADM-004 (C-090): her visits (Done) and no-shows, newest first. Requests, suggestions, declined, expired, cancelled
  * and upcoming confirmed bookings are not part of her history.
  */
 export function historyRows(bookings: PastBooking[]): HistoryRow[] {

@@ -1,13 +1,8 @@
 import { Link } from 'react-router'
-import { Placeholder } from '../app/Placeholder'
 import { OwnerAccount } from './OwnerAccount'
 
 // data-area marks owner-only code so the FND-005 V-1 build test can find it in every owner chunk.
-export const OwnerCalendar = () => (
-  <div data-area="owner-area">
-    <Placeholder title="Calendar" story="ADM-002" />
-  </div>
-)
+export { OwnerCalendar } from './calendar/OwnerCalendar'
 export { OwnerToday } from './today/OwnerToday'
 export { OwnerRequests } from './requests/OwnerRequests'
 export { OwnerNotifications } from './OwnerNotifications'

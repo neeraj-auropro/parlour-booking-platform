@@ -70,7 +70,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ADM-004 (C-088): the owner's private note about a customer. Only the owner reads or writes it — never the
+    // ADM-004 (C-090): the owner's private note about a customer. Only the owner reads or writes it — never the
     // customer, not even her own (V-1); that is why it is not a field of customers/{uid}, which she can read.
     // Exactly the text (up to 1000 characters) and the server's time; never deleted (empty text clears it).
     match /customerNotes/{uid} {

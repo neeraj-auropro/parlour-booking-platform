@@ -14,7 +14,7 @@ Branch `story/ADM-004-customer-history`, cut from `dev` at `b8405da` (ADM-003 me
 
 **Approval:** approved 2026-12-28 under the standing approval D-007, relayed by the parent session
 ("Parlour booking platform setup") with the task. Open points are decided by common salon-app practice
-(standing instruction of 2026-12-11) and recorded as C-088.
+(standing instruction of 2026-12-11) and recorded as C-090.
 
 ### Approach
 The owner's customer record (prototype `#owner-customer`) is a new owner screen at `/owner/customers/:uid`.
@@ -36,7 +36,7 @@ because the customer can read her own record.
 **Ways in, as in the prototype:** each row of the ADM-003 list becomes a link to the record, and the owner's booking
 page gets a "Customer history" link.
 
-**Decided (market practice), C-088:**
+**Decided (market practice), C-090:**
 1. History lists **Done** and **No-show** bookings only. Requests, suggestions, declined, expired, cancelled and
    upcoming confirmed bookings are not visits (as C-086 counts visits).
 2. Lines read "15 Nov · services · Done/No-show", with the year when it isn't this year (as C-086). Items are named as
@@ -63,7 +63,7 @@ page gets a "Customer history" link.
 | `web-ui/tests/rules/default-deny.test.ts` | Remove `customerNotes/c1` from "not opened yet": ADM-004 opens it to the owner only and its own test proves the rest |
 | `web-ui/e2e/customer-history.spec.ts` | E2E on both phones |
 | `web-ui/e2e/evidence.spec.ts` | `EVIDENCE_STORY=ADM-004` screenshots |
-| `knowledge/clarification-index.md` | C-088 |
+| `knowledge/clarification-index.md` | C-090 |
 
 ### Data & rules
 - **Reads:** `customers/{uid}` (owner may get: existing rule); `bookings` where `customerId == uid` (owner may list:
@@ -124,7 +124,7 @@ rules   customer-history + default-deny (rules unchanged): 3 failed | 1 passed
   - list rows are now links (with a "›");
   - "Customer history" on the booking page;
   - the `customerNotes` rule;
-  - C-088;
+  - C-090;
   - ADM-003's day wording moved into a shared `dayLabel()`.
   - ADM-003's row expectations gained the "›" (an intended change: rows are links now).
 - **After**: `history` + `customers` + `booking` tests 14 + 15 passed; rules (customer-history, default-deny,
@@ -138,7 +138,7 @@ restored: rules 10/10, history 6/6
 ```
 
 ### 2026-12-28 night: independent review and fixes
-An independent review subagent read the story, the prototype, C-088, the plan and the diff. It found nothing that must be fixed.
+An independent review subagent read the story, the prototype, C-090, the plan and the diff. It found nothing that must be fixed.
 
 | # | Finding | Done |
 |---|---|---|
@@ -147,7 +147,7 @@ An independent review subagent read the story, the prototype, C-088, the plan an
 | 3 should | "Note saved." appeared already filled, which some screen readers don't announce | The status is always in the page and only its text changes; the test asserts that |
 | 4 should | Opening another customer kept the previous record and note until the new load finished | The screen is keyed on the customer; test: no note is shown or saved across customers |
 | nit | Loading had no heading | "Customer" heading while loading |
-| nit | A note of only spaces was saved as is | Saved trimmed: only spaces clears it (C-088) |
+| nit | A note of only spaces was saved as is | Saved trimmed: only spaces clears it (C-090) |
 | nit | The evidence block didn't check the write | Re-reads the note and checks its text |
 | nit | The validation test was titled V-1 | Retitled AC-1 (data validation); V-1 tests stay on who can read |
 | nit | A note can be created for an unknown uid | Not changed: the owner saves only from an existing customer's screen, and checking would cost a read on every save |
@@ -178,7 +178,7 @@ evidence (ADM-004) exit=0
 
 ### 2026-12-29 night: checks on the merged branch (new test rule)
 dev moved again (CX-002, `2385825`). It merged with one conflict in the clarification index: CX-002 had taken C-087.
-ADM-004's decision is now **C-088** everywhere it is cited. One local full suite was spoiled by a failed `npm ci`
+ADM-004's decision is now **C-090** everywhere it is cited. One local full suite was spoiled by a failed `npm ci`
 (exit 127, a broken `node_modules`). A lone `npm ci` fixed it.
 
 From 00:10 on 29 Dec the full suite runs on GitHub CI (user's decision, relayed by the parent session). The local
@@ -233,5 +233,8 @@ error: the AC-1 copy failed, as it should.
 ADM-004's record store had the same gap: offline it could show "Customer not found", "No visits yet" or an empty note.
 It now reads all three from the server (`getDocFromServer`, `getDocsFromServer`), so offline it shows the error with
 Try again. `firebaseCustomerRecordStore.test.ts`, written first, failed against the cache reads (2 failed, 1 passed)
-and passes now. Merge conflicts were only additions on both sides (`booking.test.tsx`, clarification index C-088/C-089);
+and passes now. Merge conflicts were only additions on both sides (`booking.test.tsx`, clarification index C-090/C-089);
 both sides were kept.
+
+### 2026-12-30: dev `9f6296f` merged (#151 ADM-002)
+ADM-002 had also taken C-088, so ADM-004's decision is renumbered again, to **C-090**, everywhere it is cited.

@@ -2,7 +2,7 @@ import { createContext } from 'react'
 import type { Customer } from './customers'
 import type { PastBooking } from './history'
 
-/** ADM-004: one customer's record as the owner sees it (prototype `#owner-customer`, C-088). */
+/** ADM-004: one customer's record as the owner sees it (prototype `#owner-customer`, C-090). */
 export interface CustomerRecord {
   customer: Customer
   /** All her bookings, any status, any order: the screen keeps the visits and no-shows. */
