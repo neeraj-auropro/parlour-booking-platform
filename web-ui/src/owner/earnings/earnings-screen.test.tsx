@@ -227,13 +227,13 @@ describe('offline: an empty answer from the phone cache is not an answer (audit 
     vi.useRealTimers()
   })
   /** The store's first answer is the phone's empty cache; `server` answers later. */
-  function cachedEmpty() {
+  function cachedEmpty(cached: EarningBooking[] = []) {
     let listener: ((l: EarningBooking[], meta?: AnswerMeta) => void) | undefined
     const store = {
       now: () => NOW,
       watch: vi.fn((_from: string, _to: string, cb: (l: EarningBooking[], meta?: AnswerMeta) => void) => {
         listener = cb
-        cb([], { fromCache: true })
+        cb(cached, { fromCache: true })
         return () => undefined
       }),
     } satisfies EarningsStore
@@ -254,6 +254,19 @@ describe('offline: an empty answer from the phone cache is not an answer (audit 
     server(BOOKINGS)
     expect(await screen.findByRole('button', { name: 'Today ₹900' })).toBeInTheDocument()
     expect(screen.queryByText("Couldn't load earnings.")).not.toBeInTheDocument()
+  })
+
+  it('offline: a part of the bookings kept on this phone is not shown either, so the totals are never too low (review)', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    // Today's requests, kept from the Today screen, but not the month's completed visits.
+    const { store, server } = cachedEmpty([
+      { ...done('2026-12-23', 900, [['Fruit facial', 900]]), status: 'confirmed' },
+    ])
+    setup(store)
+    expect(await screen.findByText("Couldn't load earnings.")).toBeInTheDocument()
+    expect(screen.queryByText(/No completed visits yet/)).not.toBeInTheDocument()
+    server(BOOKINGS)
+    expect(await screen.findByRole('button', { name: 'Today ₹900' })).toBeInTheDocument()
   })
 
   it('online: keeps loading; after 10 s with no server answer it says it could not load', async () => {

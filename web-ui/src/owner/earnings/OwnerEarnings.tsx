@@ -71,8 +71,9 @@ export function OwnerEarnings() {
       })
       return
     }
-    // No bookings from the phone's cache is not an answer: never "No completed visits yet" before the server says
-    // so; offline (or "online" with no internet, after a while) the error state instead (CX-013, audit 4).
+    // Bookings from the phone's cache are not an answer, even when some are there: the cache holds whatever other
+    // screens kept (today's requests, say), so totals from it would be too low. Nothing shows before the server has
+    // answered; offline (or "online" with no internet, after a while) the error state instead (CX-013, audit 4).
     const gate = serverGate(() => {
       setOffline(true)
     })
@@ -80,7 +81,7 @@ export function OwnerEarnings() {
       periodsFor(today).earliest,
       today,
       (list, meta) => {
-        if (!gate.shows(!list.length, meta)) return
+        if (!gate.shows(true, meta)) return
         setOffline(false)
         setBookings(list)
       },
