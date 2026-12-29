@@ -43,11 +43,7 @@ export function Dialog({ open, title, onClose, children, variant = 'dialog' }: D
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
-      // The page behind doesn't scroll while a dialog is open, so a panel taller than the screen scrolls itself
-      // (long time grids, a short phone in landscape): its last item and its buttons are always reachable.
-      className={`fixed inset-0 z-50 flex justify-center overflow-y-auto bg-ink/40 ${
-        sheet ? 'items-end' : 'items-center p-4'
-      }`}
+      className={`fixed inset-0 z-50 flex justify-center bg-ink/40 ${sheet ? 'items-end' : 'items-center p-4'}`}
     >
       <div
         ref={panel}
@@ -56,8 +52,10 @@ export function Dialog({ open, title, onClose, children, variant = 'dialog' }: D
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        // A sheet keeps the content width on a wide screen (an iPad), like the page above it.
-        className={`flex max-h-[90dvh] w-full max-w-content flex-col gap-4 overflow-y-auto bg-surface p-5 text-ink shadow-card ${
+        // The page behind doesn't scroll while a dialog is open, so a panel taller than the screen (long time
+        // grids, a short phone) scrolls itself and its last item and buttons stay reachable; the scroll never
+        // reaches the page. A sheet keeps the content width on a wide screen (an iPad), like the page above it.
+        className={`flex max-h-[90dvh] w-full max-w-content flex-col gap-4 overflow-y-auto overscroll-contain bg-surface p-5 text-ink shadow-card ${
           sheet ? 'rounded-t-sheet' : 'rounded-card'
         }`}
       >

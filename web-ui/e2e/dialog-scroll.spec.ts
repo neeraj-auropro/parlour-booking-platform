@@ -17,7 +17,7 @@ async function requestAt(page: Page) {
   await page.getByRole('link', { name: 'Pick a time' }).click()
   await page
     .getByRole('group', { name: 'Day' })
-    .getByRole('button', { name: shortDate(DAY).split(' ').slice(0, 2).join(' ') })
+    .getByRole('button', { name: shortDate(DAY), exact: true })
     .click()
   await page
     .getByRole('group', { name: 'Free times' })
@@ -61,6 +61,10 @@ test('a dialog taller than a short phone screen scrolls: its last time and its b
     await expect(last).toBeVisible()
     // The grid is longer than the screen (the point of the test).
     expect(await owner.evaluate("document.querySelector('[role=dialog]').scrollHeight")).toBeGreaterThan(600)
+    // ...and the panel itself is what scrolls (not the page behind, which is locked).
+    expect(
+      await owner.evaluate("(d => d.scrollHeight - d.clientHeight)(document.querySelector('[role=dialog]'))"),
+    ).toBeGreaterThan(0)
     await last.scrollIntoViewIfNeeded()
     await expect(last).toBeInViewport({ ratio: 1 })
     await last.click()
@@ -91,6 +95,8 @@ test('a bottom sheet keeps the content width on a wide screen (iPad)', async ({ 
     await expect(sheet).toBeVisible()
     const box = await sheet.boundingBox()
     expect(box?.width).toBeLessThanOrEqual(400)
+    // still a bottom sheet: anchored to the bottom edge (within a pixel)
+    expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) - 768)).toBeLessThanOrEqual(1)
     // centred: equal space on both sides (within a pixel)
     expect(Math.abs((box?.x ?? 0) * 2 + (box?.width ?? 0) - 1024)).toBeLessThanOrEqual(1)
   } finally {
