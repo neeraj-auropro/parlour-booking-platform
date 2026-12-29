@@ -7,6 +7,8 @@ import { pushEvent, restPushStore, type PushMessage, type PushSender } from '../
 import { FIRESTORE_HOST, rulesHarness, UID, type Harness } from './harness'
 
 const NAME = 'ntf004-push'
+/** When owner2 signed out everywhere: her sessions from before it are no longer hers (ACC-001, firestore.rules). */
+const CUT = Date.now() - 600_000
 let h: Harness
 const store = () =>
   restPushStore(
@@ -51,6 +53,31 @@ beforeAll(async () => {
       read: false,
     })
     await db.doc(`pushTokens/${UID.customer}`).set({ tokens: { 'her-phone': true } })
+    // Audit 14: an owner who used "sign out everywhere" (sessionsValidAfter), and a declined booking to push.
+    await db
+      .doc('users/owner2')
+      .set({ role: 'owner', email: 'owner2@parlour.test', sessionsValidAfter: new Date(CUT) })
+    await db.doc('bookings/b2').set({
+      customerId: UID.customer,
+      date: '2026-12-30',
+      start: '17:30',
+      minutes: 60,
+      items: [{ kind: 'service', id: 's5', name: 'Fruit facial', minutes: 60, price: 900 }],
+      totalPrice: 900,
+      status: 'declined',
+      note: '',
+      expiryHours: 4,
+      createdAt: new Date(),
+      declinedAt: new Date(),
+    })
+    await db.doc(`notifications/${UID.customer}/items/b2_declined`).set({
+      bookingId: 'b2',
+      kind: 'declined',
+      date: '2026-12-30',
+      start: '17:30',
+      at: new Date(),
+      read: false,
+    })
   })
 })
 afterAll(async () => {
@@ -143,5 +170,21 @@ describe('NTF-004 on the emulator', () => {
     await h.expect((db) => db.doc(`pushTokens/${UID.customer}`).set({ tokens: { x: true } }), NOBODY)
     // Nor can anyone pre-create the once-only records to block pushes.
     await h.expect((db) => db.doc('pushSent/x').set({}), NOBODY)
+    // The reminder job's cursor (audit 29 Dec, finding 6) is the Worker's alone too.
+    await h.expect((db) => db.doc('jobs/reminders').get(), NOBODY)
+    await h.expect((db) => db.doc('jobs/reminders').set({ upTo: new Date() }), NOBODY)
+  })
+
+  it('V-1 (audit 29 Dec, 14): an owner session from before "sign out everywhere" cannot push as the owner', async () => {
+    const { sent, sender } = recorder()
+    const call = (authTime: Date) =>
+      pushEvent({ store: store(), sender, now: new Date() }, { uid: 'owner2', authTime }, 'b2', 'declined')
+    // Signed in an hour before she signed out everywhere: refused, nothing sent (the rules refuse that session too).
+    expect(await call(new Date(CUT - 3_600_000))).toEqual({ status: 'refused', reason: 'caller' })
+    expect(sent).toEqual([])
+    // Signed in at the very moment she signed out everywhere: not after it, so refused (the rules: strictly later).
+    expect(await call(new Date(CUT))).toEqual({ status: 'refused', reason: 'caller' })
+    // Signed in again afterwards: hers.
+    expect(await call(new Date(CUT + 60_000))).toEqual({ status: 'done', sent: 1, failed: 0 })
   })
 })

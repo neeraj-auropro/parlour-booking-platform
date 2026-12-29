@@ -1,4 +1,4 @@
-import { collection, doc, onSnapshot } from 'firebase/firestore'
+import { doc, onSnapshot } from 'firebase/firestore'
 import { getFirebase } from '../firebase'
 import { cacheParts, WITH_METADATA } from '../firebase/serverAnswer'
 import type { ParlourSettings } from './availability'
@@ -6,6 +6,8 @@ import type { Block } from './blocks'
 import { firebaseMenuStore } from './firebaseMenuStore'
 import { readHolds } from './holds'
 import { readSettings } from './readSettings'
+import { parlourDate } from './slots'
+import { upcomingBlocks } from './upcomingBlocks'
 import type { MenuData } from './selection'
 import type { SlotStore } from './slotStore'
 
@@ -35,7 +37,8 @@ export function firebaseSlotStore(): SlotStore {
           onError,
         ),
         onSnapshot(
-          collection(db, 'blocks'),
+          // Blocks ending today or later: the times offered never reach back into the past.
+          upcomingBlocks(db, parlourDate(new Date())),
           WITH_METADATA,
           (snap) => {
             parts.note('blocks', snap.metadata.fromCache)

@@ -18,6 +18,8 @@ import { bookingDays, daySlots, type Held } from '../../booking/availability'
 import type { Block } from '../../booking/blocks'
 import { readSettings } from '../../booking/readSettings'
 import { readHolds } from '../../booking/holds'
+import { parlourDate } from '../../booking/slots'
+import { upcomingBlocks } from '../../booking/upcomingBlocks'
 import { firebaseMenuStore } from '../../booking/firebaseMenuStore'
 import type { MenuData, SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
@@ -60,9 +62,9 @@ const told = (bookingId: string, b: { get: (f: string) => unknown }) => ({
 
 export function firebaseRequestStore(): RequestStore {
   const { db } = getFirebase()
-  /** Every closed day and closed hours (C-032). */
-  async function readBlocks(): Promise<Block[]> {
-    const blockSnap = await getDocs(collection(db, 'blocks'))
+  /** Closed days and closed hours (C-032) ending on `from` or later: past blocks are never read (audit finding 7). */
+  async function readBlocks(from: string): Promise<Block[]> {
+    const blockSnap = await getDocs(upcomingBlocks(db, from))
     return blockSnap.docs.map((d) => ({
       id: d.id,
       from: str(d.get('from')),
@@ -81,7 +83,7 @@ export function firebaseRequestStore(): RequestStore {
   async function dayData(date: string) {
     const [settings, blocks, slot] = await Promise.all([
       getDoc(doc(db, 'settings', 'parlour')),
-      readBlocks(),
+      readBlocks(date),
       getDoc(doc(db, 'slots', date)),
     ])
     return {
@@ -97,7 +99,7 @@ export function firebaseRequestStore(): RequestStore {
     async confirm(r) {
       const [settings, blocks, daySnap, slot] = await Promise.all([
         getDoc(doc(db, 'settings', 'parlour')),
-        readBlocks(),
+        readBlocks(r.date),
         getDocs(query(collection(db, 'bookings'), where('date', '==', r.date))),
         getDoc(doc(db, 'slots', r.date)),
       ])
@@ -167,7 +169,8 @@ export function firebaseRequestStore(): RequestStore {
     // hours added there since she asked refuse it (audit finding 11).
     async approveReschedule(r) {
       const ref = doc(db, 'bookings', r.id)
-      const blocks = await readBlocks()
+      // The day she asked for is only known inside the transaction, and it is never in the past: today's onwards.
+      const blocks = await readBlocks(parlourDate(new Date()))
       const attempt = runTransaction(db, async (tx) => {
         const b = await tx.get(ref)
         const to: unknown = b.get('reschedule')
