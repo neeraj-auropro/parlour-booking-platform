@@ -105,7 +105,7 @@ Defects that pass casual review. Each needs its own test.
 | [NTF-006](../../../notifications/reminders/owner-morning-summary/owner-morning-summary.story.md) | Morning summary | Cross-module | S4 |
 | [NTF-007](../../../notifications/whatsapp-fallback/whatsapp-buttons/whatsapp-buttons.story.md) | WhatsApp message buttons | Cross-module | S4 |
 
-**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`, `admin-dashboard`
+**Module prerequisites (fully merged):** `accounts-access`, `notifications`, `customer-experience`
 
 **This story unblocks:**
 
