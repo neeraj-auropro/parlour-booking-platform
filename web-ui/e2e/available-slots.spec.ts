@@ -52,7 +52,7 @@ async function pickTimeFor(page: Page, service: RegExp, date: string) {
   await page.getByRole('link', { name: 'Pick a time' }).click()
   await page
     .getByRole('group', { name: 'Day' })
-    .getByRole('button', { name: shortDate(date).split(' ').slice(0, 2).join(' ') })
+    .getByRole('button', { name: shortDate(date), exact: true })
     .click()
   return page.getByRole('group', { name: 'Free times' })
 }
