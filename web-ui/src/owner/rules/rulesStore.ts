@@ -8,14 +8,8 @@ export interface BookingRules extends RequestRules {
   slotStepMinutes: number
 }
 
-/** Placeholders until the person decides (C-008, C-021); the same defaults as the rules and the app. */
-export const DEFAULT_RULES: BookingRules = {
-  windowDays: 14,
-  minNoticeHours: 2,
-  slotStepMinutes: 15,
-  requestExpiryHours: 4,
-  cancelCutoffHours: 3,
-}
+/** The defaults for rules she has not saved: the same ones customers' screens use (go-live P4). */
+export { DEFAULT_RULES } from '../../booking/defaults'
 export const SLOT_STEPS = [5, 10, 15, 20, 30, 60] as const
 
 export interface RulesData {

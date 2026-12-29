@@ -6,6 +6,7 @@ import { calendarFile, messageLink } from './calendar'
 import { CHIP_TONE, statusChip, statusSteps, type StepState } from './statusSteps'
 import { timeLabel } from './availability'
 import { shortDate } from './blocks'
+import { DEFAULT_RULES } from './defaults'
 import { BookingStoreContext, type ParlourContact, type SavedBooking } from './bookingStore'
 import { firebaseBookingStore } from './firebaseBookingStore'
 import { answerBy } from './answerBy'
@@ -58,7 +59,7 @@ export default function BookingStatus() {
       (p, meta) => {
         if (!gate.shows(p === null, meta)) return
         // No settings document on the server: the parlour has not set any, so the defaults are the rules (SET-011).
-        setParlour(p ?? { cancelCutoffHours: 3, phone: '', name: '' })
+        setParlour(p ?? { cancelCutoffHours: DEFAULT_RULES.cancelCutoffHours, phone: '', name: '' })
       },
       () => {
         setParlourUnreachable(true)

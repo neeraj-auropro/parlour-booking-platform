@@ -1,4 +1,5 @@
 import { collection, doc, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore'
+import { DEFAULT_CAPACITY } from '../../booking/defaults'
 import { MAX_WINDOW_DAYS } from '../../booking/slots'
 import { getFirebase } from '../../firebase'
 import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
@@ -27,7 +28,7 @@ export function firebaseRulesStore(): RulesStore {
   return {
     watch(cb, onError) {
       let rules: BookingRules | undefined
-      let capacity = 1
+      let capacity = DEFAULT_CAPACITY
       let services: Service[] | undefined
       let saved = false
       const parts = cacheParts()
@@ -44,7 +45,8 @@ export function firebaseRulesStore(): RulesStore {
             saved = snap.exists() && snap.get('rules') !== undefined
             rules = readRules(snap.get('rules'))
             const c: unknown = snap.get('capacity')
-            capacity = typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= 20 ? c : 1
+            capacity =
+              typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= 20 ? c : DEFAULT_CAPACITY
             emit()
           },
           onError,
