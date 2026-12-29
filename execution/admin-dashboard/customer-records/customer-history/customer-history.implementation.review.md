@@ -197,3 +197,17 @@ their own spans. The evidence spec now matches History's own line.
 evidence (ADM-004)  4 passed: android and iphone, light and dark, plus tablet and laptop   (slot 1, 00:45–00:49)
 ```
 The full suite runs on GitHub CI for this PR.
+
+### 2026-12-29 evening: `/review-pr` on PR #155 and fixes
+An independent review (subagent, `/review-pr` procedure) was posted on the PR. It found nothing blocking.
+
+| # | Finding | Done |
+|---|---|---|
+| 1 should | The AC-1 e2e seeds 2026 dates and expects lines without a year, so it fails from 1 Jan 2027 | The spec fixes the phone's clock at 20 Dec 2026 (`page.clock.setFixedTime`, as `available-slots` and `open-now` do). A copy with the clock at 5 Jan 2027 failed ("15 Nov 2026 · …"); the fixed spec passes on both phones. ADM-003's `customer-list` spec, also named, passed with the 2027 clock: its `last 15 Nov` pattern has no end anchor, so it was left unchanged |
+| 2 should | Text typed during a slow save was replaced by the saved text, and "Note saved." still showed | The note is read-only while saving. A new screen test types during a pending save; it failed first, then passed |
+| 3 should | The `/review-pr` box was ticked before any review was on the PR | This review is that `/review-pr`; it is recorded here |
+| notes | Back adds a history entry; an empty `customerId` links to the list; malformed bookings would show a broken line | Not changed: the other owner screens' Back links do the same, and the rules make the other two impossible |
+| notes | Header row differs slightly from the prototype (one `h1`); the box and the rule both count characters; the contract is met | Agreed, nothing to change |
+
+Checks before pushing these fixes: `npm run check` (maxWorkers=2) 629/629 passed · build exit 0 · generate: no diff ·
+lint-plan passed · e2e customer-history + customer-list, android + iphone: 6 passed (slot 1).

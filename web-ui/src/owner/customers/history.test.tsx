@@ -154,6 +154,34 @@ describe('customer record screen', () => {
     expect(note).toHaveValue('Prefers mornings, likes chai')
   })
 
+  it('AC-1: while a slow save is in flight the note cannot change, so "Note saved." is always true', async () => {
+    let finish: () => void = () => undefined
+    const store = recordStore(
+      () => Promise.resolve(RECORD),
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+    )
+    renderAt('/owner/customers/c1', store)
+    const note = await screen.findByRole('textbox', { name: 'Private note' })
+    await userEvent.clear(note)
+    await userEvent.type(note, 'Prefers mornings')
+    await userEvent.click(screen.getByRole('button', { name: 'Save note' }))
+    await waitFor(() => {
+      expect(note).toHaveAttribute('readonly')
+    })
+    await userEvent.type(note, ', likes chai')
+    expect(note).toHaveValue('Prefers mornings')
+    finish()
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Note saved.')
+    })
+    expect(note).not.toHaveAttribute('readonly')
+    expect(note).toHaveValue('Prefers mornings')
+    expect(store.saveNote).toHaveBeenCalledTimes(1)
+  })
+
   it('AC-1: loading, then an error with Try again, then the record', async () => {
     let rejectFirst: (e: Error) => void = () => undefined
     const first = new Promise<CustomerRecord | null>((_, reject) => {

@@ -58,6 +58,9 @@ test('AC-1: the owner opens a customer from the list and sees every visit, no-sh
   // Not visits: no owner queue lists a cancelled booking, so other specs never see it.
   await past('adm4-4', '2026-12-02', 'cancelled', 'Pedicure')
 
+  // The seeded visits are in 2026 and the lines leave out this year, so the phone's clock is fixed in Dec 2026:
+  // from 1 Jan 2027 they would read "15 Nov 2026".
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00+05:30'))
   await page.goto('/owner')
   await page.getByLabel('Email').fill(OWNER.email)
   await page.getByLabel('Password').fill(OWNER.password)

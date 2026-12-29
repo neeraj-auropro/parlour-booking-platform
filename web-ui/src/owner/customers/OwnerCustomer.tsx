@@ -178,6 +178,8 @@ function CustomerRecordScreen({ uid }: { uid: string }) {
           placeholder="Preferences, allergies, anything to remember"
           className={`${FIELD_CONTROL} border-line py-2`}
           value={note}
+          // Held while saving: text typed during a slow save would be replaced by the saved text, unsaved.
+          readOnly={saving}
           onChange={(e) => {
             setNote(e.target.value)
             setSaved('idle')
