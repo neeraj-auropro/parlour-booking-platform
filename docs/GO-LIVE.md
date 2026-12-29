@@ -97,7 +97,10 @@ so the first owner is made by hand, once.
       `node scripts/launch-seed.mjs --project <id> --dry-run` (checks the data; no sign-in), then
       `npx firebase-tools@15.38.1 login` (she or the developer signs in), then
       `node scripts/launch-seed.mjs --project <id>`. It writes settings, categories, services, packages and
-      offers once, and refuses if the project already has any of them (`--force` replaces only its own).
+      offers once, and refuses if the project already has any of them. `--force` replaces only its own
+      documents, but the **whole** `settings/parlour` document, so fields typed there by hand are lost.
+      With no `firebase login`, the CLI falls back to Google's default credentials (gcloud or
+      `GOOGLE_APPLICATION_CREDENTIALS`) if this computer has any: sign in first so it writes as the right account.
       *Evidence:* it prints "Wrote <id>: …", and the home page and menu show the details.
 - [ ] **4.1 Contact details** — *person*. These have no owner screen yet (go-live P6), so they are typed in
       the console: Firestore → collection `settings` → document `parlour` (create it if missing), string

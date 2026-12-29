@@ -30,6 +30,17 @@ const load = createRequire(path.join(cli, 'package.json'))
 const auth = load('./lib/auth.js')
 const { requireAuth } = load('./lib/requireAuth.js')
 const apiv2 = load('./lib/apiv2.js')
+// The CLI's internals are not a public API: if this pinned version ever lacks them, say so plainly.
+if (
+  typeof auth.getProjectDefaultAccount !== 'function' ||
+  typeof requireAuth !== 'function' ||
+  typeof apiv2.getAccessToken !== 'function'
+) {
+  console.error(
+    `launch-token: firebase-tools ${VERSION} no longer has the sign-in functions this helper uses`,
+  )
+  process.exit(1)
+}
 
 try {
   // As the CLI's own commands do: the account signed in for this folder (or the default one), then requireAuth.
@@ -44,7 +55,14 @@ try {
   const token = await apiv2.getAccessToken()
   if (!token) throw new Error('no token')
   process.stdout.write(`TOKEN ${token}\n`)
-} catch {
-  console.error('launch-token: not signed in to the Firebase CLI. Run `firebase login` yourself first.')
+} catch (e) {
+  // Only the CLI's own "please log in" is reported as not signed in; anything else (network, an expired login)
+  // is shown as it is. Neither message carries a token.
+  const message = e instanceof Error ? e.message : String(e)
+  console.error(
+    /firebase login|authenticat/i.test(message)
+      ? 'launch-token: not signed in to the Firebase CLI. Run `firebase login` yourself first.'
+      : `launch-token: could not get a token from the Firebase CLI login: ${message}`,
+  )
   process.exit(1)
 }

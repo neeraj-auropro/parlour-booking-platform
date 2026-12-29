@@ -10,7 +10,7 @@
 //   - a demo- project only with --emulator, and --emulator only with a demo- project;
 //   - the data passes the checks the owner's screens pass (firestore.rules), so the app can read and edit it;
 //   - if the project already has any parlour data it writes nothing, unless --force. --force replaces only
-//     the seed's own documents (same IDs) and settings/parlour; documents the owner added are kept.
+//     the seed's own documents (same IDs) and the WHOLE settings/parlour; documents the owner added are kept.
 //     Each write also carries "must not exist yet" without --force, so a race can't overwrite either.
 //
 // Access: the Firebase CLI's own login, at run time only (`firebase login`, done by the person). The token
@@ -108,7 +108,7 @@ export function checkLaunchData(data, now) {
     if (onlyKeys('settings.hours', s.hours, DAYS))
       for (const day of DAYS) {
         const h = s.hours[day]
-        if (h === undefined || h === null) continue
+        if (h === null || !(day in s.hours)) continue // a missing day is reported above
         const ok =
           typeof h === 'object' &&
           Object.keys(h).sort().join() === 'close,open' &&
@@ -324,7 +324,8 @@ async function main(argv) {
   if (existing.length && !opts.force)
     throw new Error(
       `${opts.project} already has data (${existing.join(', ')}). Nothing was written. ` +
-        "Run again with --force to replace the seed's own documents and settings/parlour; the owner's others are kept.",
+        "Run again with --force to replace the seed's own documents and the WHOLE settings/parlour document " +
+        "(fields typed there by hand are lost); the owner's other documents are kept.",
     )
   const r = await request(`${api}/${root}:commit`, token, {
     method: 'POST',

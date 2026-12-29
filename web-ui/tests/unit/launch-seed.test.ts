@@ -104,6 +104,7 @@ describe('checks', () => {
         /hours\.mon/,
       ],
       ['day missing', (d) => delete (d.settings.hours as Record<string, unknown>).sun, /hours\.sun/],
+      ['day undefined', (d) => ((d.settings.hours as Record<string, unknown>).sun = undefined), /hours\.sun/],
       ['breaks', (d) => (d.settings.breaks = [{ start: '14:30', end: '13:30' }]), /breaks/],
       ['window', (d) => ((d.settings.rules as Record<string, unknown>).windowDays = 61), /windowDays/],
       [
