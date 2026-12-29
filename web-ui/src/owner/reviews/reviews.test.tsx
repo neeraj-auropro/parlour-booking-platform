@@ -34,7 +34,10 @@ const SHOWN: OwnerReview = {
 const HIDDEN: OwnerReview = { ...WAITING, id: 'x1', rating: 2, comment: 'Too slow.', decided: true }
 
 function memoryStore(list: OwnerReview[] | 'never' | 'fail' = [WAITING]) {
-  let push: (l: OwnerReview[]) => void = () => undefined
+  // Pushing before the screen has subscribed would be lost; fail loudly instead of waiting for data that never comes.
+  let push: (l: OwnerReview[]) => void = () => {
+    throw new Error('push() before the screen called watch()')
+  }
   const store = {
     push: (l: OwnerReview[]) => {
       act(() => {
@@ -215,6 +218,11 @@ describe('approve reviews', () => {
     const never = memoryStore('never')
     setup(never)
     expect(await screen.findByRole('status', { name: 'Loading reviews' })).toBeInTheDocument()
+    // The skeleton can show before React has run the effect that subscribes (the route is lazy, and under load the
+    // scheduler splits the work), so wait for the subscription before pushing data through it.
+    await waitFor(() => {
+      expect(never.watch).toHaveBeenCalled()
+    })
     never.push([])
     expect(screen.getByRole('heading', { name: 'No reviews yet' })).toBeInTheDocument()
   })

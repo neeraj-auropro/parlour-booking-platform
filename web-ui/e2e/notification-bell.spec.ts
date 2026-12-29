@@ -47,7 +47,7 @@ async function requestBooking(page: Page) {
   await page.getByRole('link', { name: 'Pick a time' }).click()
   await page
     .getByRole('group', { name: 'Day' })
-    .getByRole('button', { name: shortDate(DAY).split(' ').slice(0, 2).join(' ') })
+    .getByRole('button', { name: shortDate(DAY), exact: true })
     .click()
   await page
     .getByRole('group', { name: 'Free times' })
