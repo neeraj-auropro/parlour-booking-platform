@@ -16,8 +16,7 @@ import {
 } from 'firebase/firestore'
 import { bookingDays, daySlots, type Held } from '../../booking/availability'
 import type { Block } from '../../booking/blocks'
-import { DEFAULT_CAPACITY } from '../../booking/defaults'
-import { readSettings } from '../../booking/readSettings'
+import { readCapacity, readSettings } from '../../booking/readSettings'
 import { readHolds } from '../../booking/holds'
 import { parlourDate } from '../../booking/slots'
 import { upcomingBlocks } from '../../booking/upcomingBlocks'
@@ -123,9 +122,7 @@ export function firebaseRequestStore(): RequestStore {
             .catch(() => 'a customer'),
         })),
       ])
-      const raw: unknown = settings.get('capacity')
-      const capacity =
-        typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 20 ? raw : DEFAULT_CAPACITY
+      const capacity = readCapacity(settings.get('capacity'))
       const ref = doc(db, 'bookings', r.id)
       try {
         const problem = await runTransaction(db, async (tx) => {

@@ -3,6 +3,8 @@
 // fetch is used (no dependencies), so the same code runs in the Workers runtime (worker/src/index.ts imports it from
 // here), in the web app's emulator tests and end to end. It lives in web-ui so web-ui stays self-contained (its
 // scaffold tests copy only this folder); the app itself never imports it. Sign-in is worker/src/serviceAccount.ts.
+import { DEFAULT_RULES } from '../booking/defaults'
+
 /** The two Firestore REST calls the job needs. */
 export interface Firestore {
   /** Documents of a structured query (each with name, fields, updateTime). */
@@ -112,7 +114,7 @@ export async function expireRequests(fs: Firestore, now: Date): Promise<ExpiryRe
     // A suggestion's time to answer counts from when it was made, and its hold is on the suggested day.
     const suggested = d.fields.status?.stringValue === 'suggested'
     const created = Date.parse((suggested ? d.fields.suggestedAt : d.fields.createdAt)?.timestampValue ?? '')
-    const hours = Number(d.fields.expiryHours?.integerValue ?? '4')
+    const hours = Number(d.fields.expiryHours?.integerValue ?? String(DEFAULT_RULES.requestExpiryHours))
     // A suggestion also ends when its suggested time starts, whichever comes first (BKG-009).
     // A request also ends when its own time starts (audit finding 2).
     const startsAt = suggested
@@ -193,7 +195,7 @@ async function expireReschedules(
     if (d.fields.status?.stringValue !== 'confirmed') continue
     const move = d.fields.reschedule?.mapValue?.fields ?? {}
     const asked = Date.parse(move.requestedAt?.timestampValue ?? '')
-    const hours = Number(d.fields.expiryHours?.integerValue ?? '4')
+    const hours = Number(d.fields.expiryHours?.integerValue ?? String(DEFAULT_RULES.requestExpiryHours))
     const deadline = Math.min(
       asked + hours * HOUR,
       startMs(d.fields.date?.stringValue, d.fields.start?.stringValue),

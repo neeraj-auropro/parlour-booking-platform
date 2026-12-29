@@ -4,10 +4,11 @@ import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/routes'
+import { readRules } from '../owner/rules/firebaseRulesStore'
 import { DEFAULT_RULES as OWNER_DEFAULTS } from '../owner/rules/rulesStore'
 import { BookingStoreContext, type BookingStore, type SavedBooking } from './bookingStore'
 import { DEFAULT_CAPACITY, DEFAULT_RULES } from './defaults'
-import { readSettings } from './readSettings'
+import { readCapacity, readSettings, readSlotStep } from './readSettings'
 
 vi.mock('./defaults', () => ({
   DEFAULT_RULES: {
@@ -18,6 +19,7 @@ vi.mock('./defaults', () => ({
     cancelCutoffHours: 30,
   },
   DEFAULT_CAPACITY: 3,
+  SLOT_STEPS: [5, 10, 15, 20, 30, 60],
 }))
 
 describe('one set of booking-rule defaults (go-live P4)', () => {
@@ -27,8 +29,19 @@ describe('one set of booking-rule defaults (go-live P4)', () => {
     expect(s.capacity).toBe(DEFAULT_CAPACITY)
   })
 
-  it("the owner's rules screen uses the same defaults", () => {
+  it("the owner's rules screen reads missing or broken rules as the same defaults", () => {
     expect(OWNER_DEFAULTS).toBe(DEFAULT_RULES)
+    expect(readRules(undefined)).toEqual(DEFAULT_RULES)
+    expect(
+      readRules({ windowDays: 0, minNoticeHours: 'x', slotStepMinutes: 7, requestExpiryHours: 99 }),
+    ).toEqual(DEFAULT_RULES)
+  })
+
+  it('the shared readers (owner rules, requests, services) use the shared step and capacity', () => {
+    expect(readSlotStep(7)).toBe(DEFAULT_RULES.slotStepMinutes)
+    expect(readSlotStep(20)).toBe(20)
+    expect(readCapacity(0)).toBe(DEFAULT_CAPACITY)
+    expect(readCapacity(4)).toBe(4)
   })
 
   it('with no settings on the server, the booking page uses the shared cancel cut-off', async () => {

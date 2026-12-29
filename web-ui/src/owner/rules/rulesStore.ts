@@ -9,8 +9,7 @@ export interface BookingRules extends RequestRules {
 }
 
 /** The defaults for rules she has not saved: the same ones customers' screens use (go-live P4). */
-export { DEFAULT_RULES } from '../../booking/defaults'
-export const SLOT_STEPS = [5, 10, 15, 20, 30, 60] as const
+export { DEFAULT_RULES, SLOT_STEPS } from '../../booking/defaults'
 
 export interface RulesData {
   rules: BookingRules
