@@ -227,3 +227,11 @@ it checked the first review's fixes.
 Checks before pushing these fixes: `npm run check` (maxWorkers=2) 629/629 · build exit 0 · generate: no diff · lint-plan passed
 · rules customer-history 3/3 · e2e customer-history + customer-list, android + iphone: 6 passed · planted console
 error: the AC-1 copy failed, as it should.
+
+### 2026-12-29 night: dev `f8e2b5d` merged (#160, audit finding 4)
+#160 made the owner screens read from the server, so offline an empty phone cache can't read as "nothing here".
+ADM-004's record store had the same gap: offline it could show "Customer not found", "No visits yet" or an empty note.
+It now reads all three from the server (`getDocFromServer`, `getDocsFromServer`), so offline it shows the error with
+Try again. `firebaseCustomerRecordStore.test.ts`, written first, failed against the cache reads (2 failed, 1 passed)
+and passes now. Merge conflicts were only additions on both sides (`booking.test.tsx`, clarification index C-088/C-089);
+both sides were kept.

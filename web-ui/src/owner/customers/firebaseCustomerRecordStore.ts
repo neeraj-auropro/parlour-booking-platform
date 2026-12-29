@@ -1,4 +1,13 @@
-import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore'
+import {
+  collection,
+  doc,
+  getDocFromServer,
+  getDocsFromServer,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from 'firebase/firestore'
 import { readBooking } from '../../booking/firebaseBookingStore'
 import { getFirebase } from '../../firebase'
 import type { CustomerRecordStore } from './customerRecordStore'
@@ -15,10 +24,12 @@ export function firebaseCustomerRecordStore(): CustomerRecordStore {
   return {
     now: () => new Date(),
     async load(uid) {
+      // From the server: offline, the phone cache could answer "not found", "No visits yet" or an empty note. This
+      // rejects instead, into the screen's error state (as audit 2026-12-29 finding 4 for the other owner screens).
       const [customer, bookings, note] = await Promise.all([
-        getDoc(doc(db, 'customers', uid)),
-        getDocs(query(collection(db, 'bookings'), where('customerId', '==', uid))),
-        getDoc(doc(db, 'customerNotes', uid)),
+        getDocFromServer(doc(db, 'customers', uid)),
+        getDocsFromServer(query(collection(db, 'bookings'), where('customerId', '==', uid))),
+        getDocFromServer(doc(db, 'customerNotes', uid)),
       ])
       if (!customer.exists()) return null
       const past: PastBooking[] = []
