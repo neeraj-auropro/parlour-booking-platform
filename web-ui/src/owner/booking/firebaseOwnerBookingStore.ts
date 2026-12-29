@@ -1,6 +1,7 @@
 import { doc, increment, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore'
 import type { SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
+import { cacheParts, WITH_METADATA } from '../../firebase/serverAnswer'
 import { writeNotice } from '../../notifications/writeNotice'
 import type { OwnerBookingData, OwnerBookingStore } from './ownerBookingStore'
 
@@ -30,13 +31,16 @@ export function firebaseOwnerBookingStore(): OwnerBookingStore {
       let customer: OwnerBookingData['customer'] | undefined
       let stopCustomer: (() => void) | undefined
       let watching = ''
+      const parts = cacheParts()
       const emit = () => {
-        if (booking === null) cb(null)
-        else if (booking && customer) cb({ booking, customer })
+        if (booking === null) cb(null, parts.meta())
+        else if (booking && customer) cb({ booking, customer }, parts.meta())
       }
       const stopBooking = onSnapshot(
         doc(db, 'bookings', id),
+        WITH_METADATA,
         (snap) => {
+          parts.note('booking', snap.metadata.fromCache)
           if (!snap.exists()) {
             booking = null
             emit()
@@ -69,11 +73,14 @@ export function firebaseOwnerBookingStore(): OwnerBookingStore {
             declineReason: str(snap.get('declineReason')),
           }
           if (booking.customerId !== watching) {
+            parts.forget('customer')
             watching = booking.customerId
             stopCustomer?.()
             stopCustomer = onSnapshot(
               doc(db, 'customers', watching),
+              WITH_METADATA,
               (c) => {
+                parts.note('customer', c.metadata.fromCache)
                 customer = { name: str(c.get('name')) || 'Customer', phone: str(c.get('phone')) }
                 emit()
               },

@@ -21,8 +21,8 @@ export interface PendingRequest {
    * reschedule request (BKG-013).
    */
   status?: string
-  /** BKG-013: the new time she asked for. */
-  reschedule?: { date: string; start: string } | null
+  /** BKG-013: the new time she asked for, and when (null until the server has set it). */
+  reschedule?: { date: string; start: string; requestedAt?: Date | null } | null
   suggestedDate?: string
   suggestedStart?: string
   suggestedAt?: Date | null
@@ -49,8 +49,11 @@ export interface RequestStore {
   confirm: (r: PendingRequest) => Promise<Problem | null>
   /** BKG-008: declines a still-waiting request with the reason she gave and frees its time; else the problem. */
   decline: (r: PendingRequest, reason: string) => Promise<Problem | null>
-  /** BKG-013: moves the confirmed booking to the time she asked for (its hold moves too). */
-  approveReschedule: (r: PendingRequest) => Promise<void>
+  /**
+   * BKG-013: moves the confirmed booking to the time she asked for (its hold moves too), unless a day off or closed
+   * hours now cover that time, which is returned instead (then nothing changes).
+   */
+  approveReschedule: (r: PendingRequest) => Promise<Problem | null>
   /** BKG-013: keeps the booking as it was; the asked time's hold is freed. */
   declineReschedule: (r: PendingRequest) => Promise<void>
   /** BKG-009: the days she may suggest, and the free start times on `date` that fit the request (its hold ignored). */
@@ -78,13 +81,34 @@ export function menuMinutes(items: readonly SelectedItem[], menu: MenuData): num
   return total
 }
 
-/** When an unanswered request auto-declines (C-031, C-037): createdAt + expiryHours. */
+/** The moment a parlour date and HH:MM begins (parlour time), in ms; NaN if malformed. */
+const startMs = (date: string | undefined, start: string | undefined) =>
+  Date.parse(`${date ?? ''}T${start ?? ''}:00+05:30`)
+
+/** `answer` capped at the visit start, when that is known. */
+const capped = (answer: number, start: number) =>
+  new Date(Number.isFinite(start) ? Math.min(answer, start) : answer)
+
+/**
+ * When an unanswered request auto-declines (C-031, C-037): createdAt + expiryHours, or its visit start if that comes
+ * first (audit 2026-12-29, finding 2), so a request never waits past its own time.
+ */
 export const expiresAt = (r: PendingRequest, now: Date) =>
-  new Date((r.createdAt ?? now).getTime() + r.expiryHours * 3_600_000)
+  capped((r.createdAt ?? now).getTime() + r.expiryHours * 3_600_000, startMs(r.date, r.start))
+
+/**
+ * When a reschedule request stops waiting (audit 2026-12-29, finding 9): requestedAt + expiryHours, or the booking's
+ * own start if that comes first. The Worker then withdraws it; the rules refuse approving it from then on.
+ */
+export const rescheduleEnds = (r: PendingRequest) =>
+  capped(
+    r.reschedule?.requestedAt ? r.reschedule.requestedAt.getTime() + r.expiryHours * 3_600_000 : Infinity,
+    startMs(r.date, r.start),
+  )
 
 /** When a suggestion stops waiting: her time to answer, or the suggested start, whichever is first (BKG-009). */
-export function suggestionEnds(r: PendingRequest, now: Date): Date {
-  const answer = (r.suggestedAt ?? now).getTime() + r.expiryHours * 3_600_000
-  const start = Date.parse(`${r.suggestedDate ?? ''}T${r.suggestedStart ?? ''}:00+05:30`)
-  return new Date(Number.isFinite(start) ? Math.min(answer, start) : answer)
-}
+export const suggestionEnds = (r: PendingRequest, now: Date) =>
+  capped(
+    (r.suggestedAt ?? now).getTime() + r.expiryHours * 3_600_000,
+    startMs(r.suggestedDate, r.suggestedStart),
+  )

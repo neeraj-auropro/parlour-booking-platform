@@ -38,6 +38,12 @@ never need each other's unmerged code.
 | 7 | **Review** | `/review-pr <N>` | Findings as PR comments; fixes pushed to the same branch | Reviewer boxes ticked |
 | 8 | **Merge** | `python tools/run.py merge <N>` | Squash-merged, branch kept; *Sync issue status* closes the issue and flips later issues to `status:ready` | The command refuses unless every check is green (C-007) |
 
+**Before every push** (steps 4–7): run the local checks in [CONTRIBUTING §2c](../CONTRIBUTING.md#2c-before-every-push):
+`npm run check`, build, `generate` with no diff, `lint-plan`, the rules tests if rules changed, and
+the story's own e2e specs (plus any touched spec) on both phones in one emulator run, at most two
+emulator runs at once. GitHub CI then runs the full suite: unit, rules, every e2e spec on Android
+and iPhone, scaffold and Worker. A PR merges only with all 5 checks green and CLEAN.
+
 ## Merging
 
 Merge **only** with `python tools/run.py merge <N>` (or `make merge PR=<N>`). Never use GitHub's
