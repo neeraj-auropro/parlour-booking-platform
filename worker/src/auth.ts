@@ -11,7 +11,8 @@ export function firebaseKeys(): JWTVerifyGetKey {
   return createRemoteJWKSet(new URL(FIREBASE_JWKS_URL))
 }
 
-export type Verification = { uid: string } | 'invalid' | 'unavailable'
+/** A valid token's user and when she signed in (`auth_time`): "sign out everywhere" ends sessions from before it. */
+export type Verification = { uid: string; authTime: Date } | 'invalid' | 'unavailable'
 
 /**
  * Verifies a Firebase ID token as Google documents it (FND-008 V-1): header `alg` RS256 with a
@@ -44,7 +45,7 @@ export async function verifyFirebaseToken(
     if (typeof payload.iat !== 'number' || payload.iat > now + LEEWAY) return 'invalid'
     if (typeof authTime !== 'number' || authTime > now + LEEWAY) return 'invalid'
     if (typeof payload.sub !== 'string' || payload.sub === '' || payload.sub.length > 128) return 'invalid'
-    return { uid: payload.sub }
+    return { uid: payload.sub, authTime: new Date(authTime * 1000) }
   } catch (e) {
     // A timeout, or a non-jose error (network failure fetching Google's keys), is an outage.
     const outage = e instanceof errors.JWKSTimeout || !(e instanceof errors.JOSEError)

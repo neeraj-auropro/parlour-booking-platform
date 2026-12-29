@@ -18,6 +18,7 @@ import { bookingDays, daySlots, type Held } from '../../booking/availability'
 import type { Block } from '../../booking/blocks'
 import { readSettings } from '../../booking/readSettings'
 import { readHolds } from '../../booking/holds'
+import { upcomingBlocks } from '../../booking/upcomingBlocks'
 import { firebaseMenuStore } from '../../booking/firebaseMenuStore'
 import type { MenuData, SelectedItem } from '../../booking/selection'
 import { getFirebase } from '../../firebase'
@@ -64,7 +65,7 @@ export function firebaseRequestStore(): RequestStore {
   async function dayData(date: string) {
     const [settings, blockSnap, slot] = await Promise.all([
       getDoc(doc(db, 'settings', 'parlour')),
-      getDocs(collection(db, 'blocks')),
+      getDocs(upcomingBlocks(db, date)),
       getDoc(doc(db, 'slots', date)),
     ])
     const blocks: Block[] = blockSnap.docs.map((d) => ({
@@ -88,7 +89,7 @@ export function firebaseRequestStore(): RequestStore {
     async confirm(r) {
       const [settings, blockSnap, daySnap] = await Promise.all([
         getDoc(doc(db, 'settings', 'parlour')),
-        getDocs(collection(db, 'blocks')),
+        getDocs(upcomingBlocks(db, r.date)),
         getDocs(query(collection(db, 'bookings'), where('date', '==', r.date))),
       ])
       const blocks: Block[] = blockSnap.docs.map((d) => ({

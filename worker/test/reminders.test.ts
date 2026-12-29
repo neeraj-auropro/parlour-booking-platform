@@ -4,8 +4,10 @@ import type { PushMessage, PushSender } from '../../web-ui/src/shared/pushEvents
 import {
   dueReminders,
   sendReminders,
+  startRanges,
   type ReminderBooking,
   type ReminderStore,
+  type StartRange,
 } from '../../web-ui/src/shared/reminders'
 
 const HOUR = 3_600_000
@@ -25,11 +27,21 @@ const BOOKING: ReminderBooking = {
 
 function world(bookings: ReminderBooking[] = [BOOKING]) {
   const claimed = new Set<string>()
-  const asked: string[][] = []
+  const asked: StartRange[][] = []
+  let cursor: Date | null = null
   const store: ReminderStore = {
-    confirmedOn: (dates) => {
-      asked.push(dates)
-      return Promise.resolve(bookings.filter((b) => dates.includes(b.date)))
+    confirmedStarting: (ranges) => {
+      asked.push(ranges)
+      return Promise.resolve(
+        bookings.filter((b) =>
+          ranges.some((r) => r.date === b.date && b.start > r.after && b.start <= r.upTo),
+        ),
+      )
+    },
+    cursor: () => Promise.resolve(cursor),
+    setCursor: (upTo) => {
+      cursor = upTo
+      return Promise.resolve()
     },
     parlour: () => Promise.resolve({ name: 'Parlour', area: 'Your area' }),
     tokens: (bell) => Promise.resolve(bell === 'cust-1' ? ['her-phone'] : []),
@@ -39,7 +51,7 @@ function world(bookings: ReminderBooking[] = [BOOKING]) {
       return Promise.resolve()
     },
   }
-  return { store, asked, claimed }
+  return { store, asked, claimed, cursor: () => cursor }
 }
 const recorder = (answers: ('sent' | 'gone' | 'failed')[] = []) => {
   const sent: { token: string; m: PushMessage }[] = []
@@ -71,8 +83,14 @@ describe('NTF-005 reminders', () => {
       },
     ])
     // Today and tomorrow in the parlour's time zone.
-    expect(asked[0]).toEqual(['2026-12-29', '2026-12-30'])
-    // The next run (5 minutes later) sends nothing more.
+    // Only the starts whose reminder time has come (first run: as far back as each reminder stays due), not every
+    // booking of today and tomorrow (audit 29 Dec, finding 6).
+    expect(asked[0]).toEqual([
+      { date: '2026-12-29', after: '18:30', upTo: '23:59' },
+      { date: '2026-12-30', after: '', upTo: '16:30' },
+      { date: '2026-12-29', after: '16:30', upTo: '18:30' },
+    ])
+    // The next run sends nothing more.
     expect(await sendReminders({ store, sender, now: new Date(now.getTime() + 5 * 60_000) })).toEqual([])
     expect(sent).toHaveLength(1)
   })
@@ -144,7 +162,7 @@ describe('NTF-005 reminders', () => {
       { bookingId: 'b1', kind: '24h', sent: 0, failed: 1, gone: 0 },
     ])
     expect(retry.sent).toHaveLength(2)
-    // Nothing reached her phone, so it stays due: the next run (5 minutes later) tries again, and then it's done.
+    // Nothing reached her phone, so it stays due: the next run tries again, and then it's done.
     expect(await sendReminders({ store, sender: retry.sender, now: at(23.9) })).toEqual([
       { bookingId: 'b1', kind: '24h', sent: 1, failed: 0, gone: 0 },
     ])
@@ -217,5 +235,37 @@ describe('NTF-005 in the Worker cron', () => {
   it('AC-1: without the service account (or emulator) the reminders say they are not configured, never guess', async () => {
     const { runReminders } = await import('../src/index')
     expect(await runReminders({ FIREBASE_PROJECT_ID: 'demo-parlour' })).toBe('not configured')
+  })
+
+  it('reads by day ranges in parlour time, across midnight and the new year; nothing for an empty window', () => {
+    const at = (iso: string) => Date.parse(iso)
+    expect(startRanges(at('2026-12-31T23:10:00+05:30'), at('2027-01-01T01:15:30+05:30'))).toEqual([
+      { date: '2026-12-31', after: '23:10', upTo: '23:59' },
+      { date: '2027-01-01', after: '', upTo: '01:15' },
+    ])
+    expect(startRanges(at('2027-01-01T10:00:00+05:30'), at('2027-01-01T10:00:00+05:30'))).toEqual([])
+  })
+
+  it('C-090: a reminder that reaches no phone is retried on each run for an hour after its time, then given up', async () => {
+    const { store, cursor } = world()
+    const tries: Date[] = []
+    const sender: PushSender = {
+      send: () => {
+        tries.push(new Date())
+        return Promise.resolve('failed')
+      },
+    }
+    // Runs every 15 minutes from the 2-hour reminder's time (14:30) on.
+    const runs = [0, 15, 30, 45, 60, 75].map((m) => new Date(at(2).getTime() + m * 60_000))
+    const attempted: number[] = []
+    for (const now of runs) {
+      const before = tries.length
+      await sendReminders({ store, sender, now })
+      attempted.push(tries.length - before)
+    }
+    // Two tries per run (one retry) up to an hour after its time (the run at +60 was held for by the one before);
+    // then it is given up and the cursor moves on.
+    expect(attempted).toEqual([2, 2, 2, 2, 2, 0])
+    expect(cursor()).toEqual(runs[5])
   })
 })
