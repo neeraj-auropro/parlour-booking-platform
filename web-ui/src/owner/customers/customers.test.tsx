@@ -91,7 +91,11 @@ describe('customer list screen', () => {
       within(list)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['SSneha1 visit · last 2 Dec', 'PPriya Sharma3 visits · last 15 Nov', 'AananyaNo visits yet'])
+    ).toEqual([
+      'SSneha1 visit · last 2 Dec›',
+      'PPriya Sharma3 visits · last 15 Nov›',
+      'AananyaNo visits yet›',
+    ])
     expect(await axeViolations(container)).toEqual([])
     const search = screen.getByRole('searchbox', { name: 'Search' })
     expect(search).toHaveAttribute('placeholder', 'Name or phone')
@@ -102,14 +106,14 @@ describe('customer list screen', () => {
       within(list)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['PPriya Sharma3 visits · last 15 Nov'])
+    ).toEqual(['PPriya Sharma3 visits · last 15 Nov›'])
     await userEvent.clear(search)
     await userEvent.type(search, '91234')
     expect(
       within(list)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['SSneha1 visit · last 2 Dec'])
+    ).toEqual(['SSneha1 visit · last 2 Dec›'])
     await userEvent.clear(search)
     await userEvent.type(search, 'zz')
     expect(screen.getByRole('status')).toHaveTextContent('No customer matches “zz”.')

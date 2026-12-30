@@ -23,6 +23,7 @@ const ownerPage =
       | 'OwnerBooking'
       | 'OwnerNotifications'
       | 'OwnerCustomers'
+      | 'OwnerCustomer'
       | 'OwnerReviews',
   ) =>
   async () => {
@@ -111,6 +112,8 @@ export const routes: RouteObject[] = [
       { path: 'reviews', lazy: ownerPage('OwnerReviews') },
       { path: 'calendar', lazy: ownerPage('OwnerCalendar') },
       { path: 'customers', lazy: ownerPage('OwnerCustomers') },
+      // ADM-004: one customer's record (C-090).
+      { path: 'customers/:uid', lazy: ownerPage('OwnerCustomer') },
       { path: 'settings', lazy: ownerPage('OwnerSettings') },
       { path: 'settings/categories', lazy: ownerPage('OwnerCategories') },
       { path: 'settings/services', lazy: ownerPage('OwnerServices') },

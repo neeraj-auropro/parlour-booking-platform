@@ -310,3 +310,13 @@ describe('offline: an empty answer from the phone cache is not an answer (audit 
     expect(await screen.findByRole('heading', { name: 'Booking not found' })).toBeInTheDocument()
   })
 })
+
+describe('customer history link', () => {
+  it("AC-1: the booking page links to the customer's history (ADM-004, prototype #owner-booking)", async () => {
+    setup(memoryStore(BEFORE))
+    expect(await screen.findByRole('link', { name: 'Customer history' })).toHaveAttribute(
+      'href',
+      '/owner/customers/c1',
+    )
+  })
+})

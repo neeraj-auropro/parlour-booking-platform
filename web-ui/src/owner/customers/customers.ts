@@ -56,12 +56,14 @@ export function customerRows({
  */
 export function visitLine(r: CustomerRow, today: string): string {
   if (r.lastVisit === null) return 'No visits yet'
-  const [y, m, d] = r.lastVisit.split('-').map(Number)
-  const when =
-    r.lastVisit === today
-      ? 'today'
-      : `${String(d)} ${MONTHS[m - 1]}${String(y) === today.slice(0, 4) ? '' : ` ${String(y)}`}`
-  return `${String(r.visits)} ${r.visits === 1 ? 'visit' : 'visits'} · last ${when}`
+  return `${String(r.visits)} ${r.visits === 1 ? 'visit' : 'visits'} · last ${dayLabel(r.lastVisit, today)}`
+}
+
+/** "today", "15 Nov", or "2 Dec 2025" when it isn't this year; both dates are the parlour's (YYYY-MM-DD). */
+export function dayLabel(date: string, today: string): string {
+  if (date === today) return 'today'
+  const [y, m, d] = date.split('-').map(Number)
+  return `${String(d)} ${MONTHS[m - 1]}${String(y) === today.slice(0, 4) ? '' : ` ${String(y)}`}`
 }
 
 /**

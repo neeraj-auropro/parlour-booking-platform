@@ -70,6 +70,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ADM-004 (C-090): the owner's private note about a customer. Only the owner reads or writes it — never the
+    // customer, not even her own (V-1); that is why it is not a field of customers/{uid}, which she can read.
+    // Exactly the text (up to 1000 characters) and the server's time; never deleted (empty text clears it).
+    match /customerNotes/{uid} {
+      allow read: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['text', 'updatedAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     // ACC-003 V-1: a booking is readable only by its customer or the owner — a guessed ID is refused.
     // Creating and changing bookings arrives with BKG-003 and later stories.
     match /bookings/{id} {
