@@ -422,4 +422,15 @@ through the tokens.
 
 ## Built (so far)
 
-- 2026-12-31: story picked, plan pasted. Tests next.
+- 2026-12-31 05:14: story picked (issue #136, branch from dev `27b181a`), plan pasted with the approval above.
+- `@fontsource-variable/noto-sans-telugu` pinned **6.0.0** (`npm i -E`); the Telugu subset woff2 is 121,312 bytes as
+  measured. 6.0.1 (published 2026-12-30) was not taken: one day old. `npm audit` lists only the existing
+  `@grpc/grpc-js` (via firebase) and `cross-spawn` advisories, none from the font.
+- **Red first, seen failing** against stubs that throw `not implemented`:
+  - `src/i18n/choose.test.ts` (AC-1, AC-3, V-2 ×2), `format.test.ts` (AC-5 ×3), `translate.test.ts` (V-1 ×3): 10/10 fail.
+  - `tests/unit/fonts.test.ts` (V-5): the @font-face and font-stack tests fail; the "package CSS never imported" and
+    "pinned, OFL-1.1" guards pass, as they should before and after.
+  - `tests/unit/playwright-projects.test.ts` (V-6): the tablet/laptop test fails; the phones-unchanged guard passes.
+  - `tests/rules/language.test.ts` (AC-4, V-3): written, type-checked and linted; **not yet run** (needs the emulator,
+    next window).
+- Next: LanguagePicker/LanguageSync/I18nProvider/catalogue unit tests, prototype (V-7), e2e specs, then the code.
