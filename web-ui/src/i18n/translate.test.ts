@@ -27,6 +27,8 @@ describe('translate (LNG-001)', () => {
     expect(translateFrom(cat, 'en', 'home.left', { count: 3 })).toBe('3 days left')
     expect(translateFrom(cat, 'te', 'home.left', { count: 1 })).toBe('1 రోజు మిగిలింది')
     expect(translateFrom(cat, 'te', 'home.left', { count: 3 })).toBe('3 రోజులు మిగిలాయి')
+    // a key with no plural forms still fills {count}
+    expect(translateFrom(cat, 'en', 'home.hello', { count: 2, name: 'Asha' })).toBe('Hello Asha')
   })
 
   it('V-1: a missing or empty translation falls back to English, never to an empty string or the key', () => {

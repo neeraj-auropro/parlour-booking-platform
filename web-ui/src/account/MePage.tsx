@@ -4,6 +4,7 @@ import { AuthBackendContext, type AuthUser } from '../auth/backend'
 import { firebaseBackend } from '../auth/firebaseBackend'
 import { CustomerStoreContext } from '../booking/customerStore'
 import { firebaseCustomerStore } from '../booking/firebaseCustomerStore'
+import { LanguageRow } from '../i18n/LanguagePicker'
 import { Button, Skeleton } from '../ui'
 import { ConfirmNumber, ExistingAccount, SignInNotice } from './google'
 import { Profile } from './Profile'
@@ -66,6 +67,8 @@ export default function MePage() {
       <SignInNotice google={google} />
       <ExistingAccount google={google} />
       <ConfirmNumber google={google} />
+      {/* LNG-001 AC-2: her language, signed in or not */}
+      <LanguageRow />
     </section>
   )
 }

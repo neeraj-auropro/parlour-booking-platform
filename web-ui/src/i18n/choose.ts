@@ -1,4 +1,4 @@
-import type { Language } from './languages'
+import { isLanguage, LANG_KEY, type Language } from './languages'
 
 export interface LanguageSources {
   /** `customers/{uid}.language`, when signed in and the record has one */
@@ -9,22 +9,50 @@ export interface LanguageSources {
   browser?: readonly string[]
 }
 
-/** V-2 order: her record, then this phone, then the browser, then English. */
-export function chooseLanguage(sources: LanguageSources): Language {
-  throw new Error('not implemented', { cause: [sources] })
+/** The first browser language the app has ('te-IN' → 'te'), or null. */
+export function fromBrowser(browser: readonly string[] = []): Language | null {
+  for (const tag of browser) {
+    const base = tag.split('-')[0].toLowerCase()
+    if (isLanguage(base)) return base
+  }
+  return null
 }
 
-/** The phone's saved choice; null when none, invalid, or storage throws. */
+/** V-2 order: her record, then this phone, then the browser, then English. Anything unknown is skipped. */
+export function chooseLanguage({ record, stored, browser }: LanguageSources): Language {
+  if (isLanguage(record)) return record
+  if (isLanguage(stored)) return stored
+  return fromBrowser(browser) ?? 'en'
+}
+
+/** The phone's saved choice; null when none, invalid, or storage throws (private mode). */
 export function readStored(
   storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage,
 ): Language | null {
-  throw new Error('not implemented', { cause: [storage] })
+  try {
+    // no storage at all (some webviews) throws here and reads as no choice
+    const value = storage.getItem(LANG_KEY)
+    return isLanguage(value) ? value : null
+  } catch {
+    return null
+  }
 }
 
-/** Saves the choice on this phone; a storage that throws is ignored. */
+/** Saves the choice on this phone; a storage that throws is ignored (the choice lasts for this visit). */
 export function store(
   lang: Language,
   storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage,
 ): void {
-  throw new Error('not implemented', { cause: [lang, storage] })
+  try {
+    storage.setItem(LANG_KEY, lang)
+  } catch {
+    // blocked storage: nothing to keep
+  }
+}
+
+/** What the app starts in before any record is read: this phone's choice, then the browser, then English. */
+export function initialLanguage(): Language {
+  if (typeof navigator === 'undefined') return chooseLanguage({ stored: readStored() })
+  const browser = navigator.languages.length ? navigator.languages : [navigator.language]
+  return chooseLanguage({ stored: readStored(), browser })
 }

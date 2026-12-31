@@ -1,5 +1,7 @@
 // CX-004: offers are notices with an end time (C-074). Pure helpers shared by the home page and the owner screen.
 import { parlourDate, slotInstant } from '../booking/slots'
+import { translate } from '../i18n/catalogue'
+import type { Language } from '../i18n/languages'
 
 /** offers/{id}: a short title and the instant it ends (C-074). */
 export interface Offer {
@@ -11,24 +13,25 @@ export interface Offer {
 const MIN = 60_000
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
-const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`
 
 /**
  * "Ends in 2 days 4 hrs" (the prototype), "Ends in 5 hrs 20 min", "Ends in 35 min", "Ends in less than a minute"
- * (C-075). Counts down: parts are rounded down, and a zero part is left out.
+ * (C-075). Counts down: parts are rounded down, and a zero part is left out. In Telugu too (LNG-001 AC-5).
  */
-export function endsInLabel(msLeft: number): string {
-  if (msLeft < MIN) return 'Ends in less than a minute'
+export function endsInLabel(msLeft: number, lang: Language = 'en'): string {
+  if (msLeft < MIN) return translate(lang, 'home.offers.lessThanMinute')
   const days = Math.floor(msLeft / DAY)
   const hours = Math.floor((msLeft % DAY) / HOUR)
   const mins = Math.floor((msLeft % HOUR) / MIN)
+  const part = (key: 'home.offers.days' | 'home.offers.hours' | 'home.offers.minutes', count: number) =>
+    count ? translate(lang, key, { count }) : ''
   const parts =
     days > 0
-      ? [plural(days, 'day', 'days'), hours ? plural(hours, 'hr', 'hrs') : '']
+      ? [part('home.offers.days', days), part('home.offers.hours', hours)]
       : hours > 0
-        ? [plural(hours, 'hr', 'hrs'), mins ? `${String(mins)} min` : '']
-        : [`${String(mins)} min`]
-  return `Ends in ${parts.filter(Boolean).join(' ')}`
+        ? [part('home.offers.hours', hours), part('home.offers.minutes', mins)]
+        : [translate(lang, 'home.offers.minutes', { count: mins })]
+  return translate(lang, 'home.offers.endsIn', { left: parts.filter(Boolean).join(' ') })
 }
 
 /** The offers that have not ended at `now`, soonest-ending first. */

@@ -10,6 +10,26 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Parlour" />
+    <script data-lang>
+      // LNG-001 V-4: the page's language before the app loads, as the app chooses it (src/i18n/choose.ts): this
+      // phone's choice (parlour-lang), then the browser's languages, then English. No wrong-language flash.
+      ;(function () {
+        var lang = null
+        try {
+          var stored = localStorage.getItem('parlour-lang')
+          if (stored === 'en' || stored === 'te') lang = stored
+        } catch (e) {
+          // blocked storage (private mode): the browser decides
+        }
+        var list =
+          navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']
+        for (var i = 0; i < list.length && !lang; i++) {
+          var base = String(list[i]).split('-')[0].toLowerCase()
+          if (base === 'en' || base === 'te') lang = base
+        }
+        document.documentElement.lang = lang || 'en'
+      })()
+    </script>
     <script>
       // CX-001 AC-1: on the home page, start reading the parlour's public details while the app downloads, instead
       // of after: settings/parlour, (CX-003) the blocks ending today or later, for the open-now badge, and (CX-004)

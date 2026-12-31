@@ -33,7 +33,10 @@ describe('Telugu font (LNG-001 V-5)', () => {
     for (const token of ['--font-body', '--font-display']) {
       const m = new RegExp(`${token}:\\s*([^;]+);`).exec(read('src/styles/tokens.css'))
       expect(m?.[1]).toMatch(/'Noto Sans Telugu Variable'/)
-      expect(m?.[1].indexOf('Noto Sans Telugu')).toBeLessThan(m?.[1].indexOf('system-ui') ?? -1)
+      const stack = m?.[1] ?? ''
+      const generic = Math.min(...['system-ui', 'Georgia'].map((f) => stack.indexOf(f)).filter((i) => i >= 0))
+      expect(stack.indexOf('Noto Sans Telugu')).toBeGreaterThan(0)
+      expect(stack.indexOf('Noto Sans Telugu')).toBeLessThan(generic)
     }
   })
 

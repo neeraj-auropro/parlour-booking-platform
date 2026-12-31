@@ -8,6 +8,19 @@
 @import '@fontsource-variable/inter';
 @import './tokens.css';
 
+/* LNG-001 V-5: Telugu text in Noto Sans Telugu (OFL-1.1, self-hosted, Rs 0). Only the Telugu subset is shipped, and
+   unicode-range means a page with no Telugu on it never downloads it. The package's own CSS (every subset) is not
+   imported on purpose. */
+@font-face {
+  font-family: 'Noto Sans Telugu Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/noto-sans-telugu/files/noto-sans-telugu-telugu-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0C00-0C7F, U+0951-0952, U+0964-0965, U+1CDA, U+1CF2, U+200B-200D, U+25CC;
+}
+
 @theme inline {
   --color-*: initial;
   --color-bg: var(--bg);
