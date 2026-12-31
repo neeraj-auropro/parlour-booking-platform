@@ -19,6 +19,8 @@ describe('Telugu font (LNG-001 V-5)', () => {
     expect(face).toMatch(/unicode-range:[^;]*U\+0C00-0C7F/i)
     expect(face).toMatch(/noto-sans-telugu-telugu-wght-normal\.woff2/)
     expect(face).toMatch(/font-display:\s*swap/)
+    // nothing an English page may hold (emoji joiners, zero-width spaces, dotted circle) pulls the font in
+    expect(face).not.toMatch(/U\+(0|D|20|A0|200B|25CC)(?![0-9A-F])/i)
   })
 
   it("V-5: the package's own CSS (every subset) is never imported anywhere", () => {

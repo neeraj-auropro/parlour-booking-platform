@@ -25,11 +25,16 @@ export default function LanguageSync() {
   const { lang, changedBy, setLanguage } = useI18n()
   // whether her record exists, once read for this uid
   const record = useRef<{ uid: string; exists: boolean } | null>(null)
-  // the latest choice, for a read that answers after she already picked
-  const latest = useRef({ lang, changedBy })
+  // the latest choice and session, for answers that arrive later
+  const latest = useRef({ lang, uid })
   useEffect(() => {
-    latest.current = { lang, changedBy }
-  }, [lang, changedBy])
+    latest.current = { lang, uid }
+  }, [lang, uid])
+  // the session she was in when she last picked: a pick wins over a record only for that same session (V-2), so a
+  // pick made before someone else signs in on this phone never overwrites that person's record
+  const pickedIn = useRef<string | null | undefined>(undefined)
+  // the newest look-again, so out-of-order answers to quick repeated taps can't save an older choice
+  const lookAgain = useRef(0)
 
   useEffect(() => {
     record.current = null
@@ -39,11 +44,11 @@ export default function LanguageSync() {
       (r) => {
         if (!live) return
         record.current = { uid, exists: r.exists }
-        const now = latest.current
-        // she picked while it was reading: her pick wins and is saved; otherwise follow her record
-        if (now.changedBy === 'user') {
-          if (r.exists && r.language !== now.lang) store.save(uid, now.lang).catch(() => undefined)
-        } else if (isLanguage(r.language) && r.language !== now.lang) setLanguage(r.language, 'record')
+        const now = latest.current.lang
+        // she picked in this session while it was reading: her pick wins and is saved; otherwise follow her record
+        if (pickedIn.current === uid) {
+          if (r.exists && r.language !== now) store.save(uid, now).catch(() => undefined)
+        } else if (isLanguage(r.language) && r.language !== now) setLanguage(r.language, 'record')
       },
       () => undefined,
     )
@@ -54,22 +59,28 @@ export default function LanguageSync() {
   }, [uid, store, setLanguage])
 
   useEffect(() => {
-    if (changedBy !== 'user' || !uid || !store) return
-    const known = record.current?.uid === uid ? record.current : null
+    if (changedBy !== 'user' || !store) return
+    const who = latest.current.uid
+    pickedIn.current = who ?? null
+    if (!who) return
+    const known = record.current?.uid === who ? record.current : null
     if (!known) return // still reading: the read saves her pick when it answers
     if (known.exists) {
-      store.save(uid, lang).catch(() => undefined)
+      store.save(who, lang).catch(() => undefined)
       return
     }
     // no record when she signed in, but she may have saved her details since (ACC-005): look again
-    store.load(uid).then(
+    const ask = ++lookAgain.current
+    store.load(who).then(
       (r) => {
-        record.current = { uid, exists: r.exists }
-        if (r.exists) store.save(uid, lang).catch(() => undefined)
+        if (ask !== lookAgain.current || latest.current.uid !== who) return
+        record.current = { uid: who, exists: r.exists }
+        if (r.exists) store.save(who, latest.current.lang).catch(() => undefined)
       },
       () => undefined,
     )
-  }, [lang, changedBy, uid, store])
+    // only her own changes (lang, changedBy) count; a new session is handled by the read above
+  }, [lang, changedBy, store])
 
   return null
 }

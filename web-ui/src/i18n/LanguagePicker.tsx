@@ -58,7 +58,11 @@ export function LanguageButton() {
     else if (e.key === 'ArrowUp') move(at - 1)
     else if (e.key === 'Home') move(0)
     else if (e.key === 'End') move(LANGUAGES.length - 1)
-    else if (e.key === 'Tab') setOpen(false)
+    else if (e.key === 'Tab') {
+      // the focused item goes away with the menu: give focus back to the button rather than lose it
+      e.preventDefault()
+      close()
+    }
   }
 
   return (

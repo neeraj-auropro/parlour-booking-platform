@@ -12,13 +12,19 @@ const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..
 const read = (rel: string) => readFileSync(path.join(WEB, rel), 'utf8')
 
 /** Runs index.html's language script with this phone's saved choice and browser languages; returns <html lang>. */
-function langAfterScript(stored: string | null, languages: string[], storageThrows = false): string {
+function langAfterScript(
+  stored: string | null,
+  languages: string[],
+  storageThrows = false,
+  pathname = '/',
+): string {
   const html = read('index.html')
   const script = /<script data-lang>([\s\S]*?)<\/script>/.exec(html)?.[1]
   expect(script, 'index.html has a <script data-lang> block').toBeTruthy()
   const documentElement = { lang: 'en' }
   runInNewContext(script ?? '', {
     document: { documentElement },
+    location: { pathname },
     navigator: { languages, language: languages[0] ?? '' },
     localStorage: {
       getItem: (k: string) => {
@@ -39,6 +45,9 @@ describe('LNG-001 files', () => {
     expect(langAfterScript('en', ['te-IN'])).toBe('en')
     expect(langAfterScript('hi', ['te-IN'])).toBe('te')
     expect(langAfterScript(null, ['te-IN'], true)).toBe('te')
+    // Q3: the owner area is English until LNG-003, from the first paint of a direct visit
+    expect(langAfterScript('te', ['te-IN'], false, '/owner')).toBe('en')
+    expect(langAfterScript('te', ['te-IN'], false, '/owner/requests')).toBe('en')
   })
 
   it('V-2: signing out clears parlour: keys only, so the phone language (parlour-lang) stays', () => {

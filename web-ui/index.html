@@ -27,6 +27,8 @@
           var base = String(list[i]).split('-')[0].toLowerCase()
           if (base === 'en' || base === 'te') lang = base
         }
+        // the owner area stays English until LNG-003 (Q3), from the first paint of a direct visit
+        if (location.pathname.indexOf('/owner') === 0) lang = 'en'
         document.documentElement.lang = lang || 'en'
       })()
     </script>

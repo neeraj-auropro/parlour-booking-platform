@@ -18,7 +18,9 @@
   font-weight: 100 900;
   src: url('@fontsource-variable/noto-sans-telugu/files/noto-sans-telugu-telugu-wght-normal.woff2')
     format('woff2-variations');
-  unicode-range: U+0C00-0C7F, U+0951-0952, U+0964-0965, U+1CDA, U+1CF2, U+200B-200D, U+25CC;
+  /* the Telugu block and the two Indic full stops only: an emoji joiner or zero-width space on an English page must
+     not pull in 121 kB */
+  unicode-range: U+0C00-0C7F, U+0964-0965;
 }
 
 @theme inline {

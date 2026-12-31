@@ -99,6 +99,60 @@ describe('language on her record (LNG-001 AC-4)', () => {
     })
   })
 
+  it('AC-4: a pick made while her record is still being read wins and is saved', async () => {
+    let answer: (r: { exists: boolean; language: unknown }) => void = () => undefined
+    const store = {
+      load: vi.fn(
+        () =>
+          new Promise<{ exists: boolean; language: unknown }>((resolve) => {
+            answer = resolve
+          }),
+      ),
+      save: vi.fn(() => Promise.resolve()),
+    }
+    setup(store)
+    await waitFor(() => {
+      expect(store.load).toHaveBeenCalled()
+    })
+    await userEvent.click(screen.getByRole('radio', { name: 'తెలుగు' }))
+    await act(async () => {
+      answer({ exists: true, language: 'en' })
+      await Promise.resolve()
+    })
+    expect(screen.getByTestId('lang')).toHaveTextContent('te')
+    expect(store.save).toHaveBeenCalledWith('priya', 'te')
+  })
+
+  it('V-2: a pick made before someone else signs in on this phone never overwrites her record', async () => {
+    const store = {
+      load: vi.fn((uid: string) =>
+        Promise.resolve(
+          uid === 'priya' ? { exists: true, language: 'te' } : { exists: true, language: 'en' },
+        ),
+      ),
+      save: vi.fn(() => Promise.resolve()),
+    }
+    const auth = setup(store, 'sister')
+    await waitFor(() => {
+      expect(store.load).toHaveBeenCalledWith('sister')
+    })
+    // the sister picks English (already English: pick Telugu then English, both saved on her own record)
+    await userEvent.click(screen.getByRole('radio', { name: 'తెలుగు' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'English' }))
+    store.save.mockClear()
+    // she signs out and Priya signs in with no reload: Priya's record (te) wins and is not written over
+    act(() => {
+      auth.emit(null)
+    })
+    act(() => {
+      auth.emit({ uid: 'priya', email: null, isAnonymous: false })
+    })
+    await waitFor(() => {
+      expect(screen.getByTestId('lang')).toHaveTextContent('te')
+    })
+    expect(store.save).not.toHaveBeenCalledWith('priya', 'en')
+  })
+
   it('AC-4: with no session nothing is read or written', async () => {
     const store = fake({ exists: true, language: 'te' })
     setup(store, null)

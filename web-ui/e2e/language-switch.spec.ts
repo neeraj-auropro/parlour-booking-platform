@@ -62,6 +62,7 @@ test('AC-3: the choice is remembered on this phone for the next visit', async ({
 
 test('AC-4: a signed-in customer’s choice is saved on her record and wins on a phone set to English; V-2: sign-out keeps it', async ({
   page,
+  browser,
 }, info) => {
   test.slow() // Google sign-in, a save and reloads: long on WebKit
   await page.goto('/me')
@@ -84,11 +85,30 @@ test('AC-4: a signed-in customer’s choice is saved on her record and wins on a
     })
     .toBe('te')
 
-  // Another phone set to English: this phone's choice says English, her record says Telugu → Telugu.
-  await page.evaluate("localStorage.setItem('parlour-lang', 'en')")
-  await page.goto('/')
-  await teluguHome(page)
-  await expect.poll(() => page.evaluate("localStorage.getItem('parlour-lang')")).toBe('te')
+  // Another phone set to English, where she is signed in too: a new browser with her sign-in only (the auth store
+  // in IndexedDB), an English browser and an English choice on that phone. Her record says Telugu → Telugu.
+  const signIn = await page.context().storageState({ indexedDB: true })
+  const { viewport, userAgent, isMobile, hasTouch, deviceScaleFactor } = info.project.use
+  const other = await browser.newContext({
+    viewport,
+    userAgent,
+    isMobile,
+    hasTouch,
+    deviceScaleFactor,
+    locale: 'en-IN',
+    storageState: { cookies: [], origins: signIn.origins.map((o) => ({ ...o, localStorage: [] })) },
+  })
+  try {
+    const phone = await other.newPage()
+    await phone.addInitScript(
+      "if (!sessionStorage.getItem('set')) { localStorage.setItem('parlour-lang', 'en'); sessionStorage.setItem('set', '1') }",
+    )
+    await phone.goto(new URL('/', page.url()).toString())
+    await teluguHome(phone)
+    await expect.poll(() => phone.evaluate("localStorage.getItem('parlour-lang')")).toBe('te')
+  } finally {
+    await other.close()
+  }
 
   // V-2: signing out keeps the language on this phone.
   await page.goto('/me')

@@ -11,14 +11,33 @@ const TELUGU_DIGITS = /[౦-౯]/
 const FONT_LOADED = `document.fonts.ready.then(() =>
   document.fonts.check('16px "Noto Sans Telugu Variable"', 'తెలుగు') &&
   [...document.fonts].some((f) => f.family.includes('Noto Sans Telugu') && f.status === 'loaded'))`
+// Nothing scrolls sideways, and no element that hides its overflow cuts its content: sideways (except a one-line
+// .truncate, which ellipsises owner-typed text by design) or top to bottom (Telugu vowel signs above and below the
+// line, clamped headings). Screen-reader-only text hides overflow on purpose and is skipped.
 const FITS = `(() => {
   if (document.documentElement.scrollWidth > window.innerWidth) return 'page scrolls sideways'
   for (const el of document.querySelectorAll('body *')) {
+    if (el.matches('.sr-only') || el.clientWidth <= 1 || el.clientHeight <= 1) continue
     const s = getComputedStyle(el)
-    const hides = ['hidden', 'clip'].includes(s.overflowX)
-    if (hides && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 1 && !el.matches('.sr-only, .truncate, .line-clamp-2, [role=list], ul'))
-      return 'clipped: ' + el.textContent.slice(0, 40)
+    const hidesX = ['hidden', 'clip'].includes(s.overflowX)
+    const hidesY = ['hidden', 'clip'].includes(s.overflowY)
+    if (hidesX && !el.matches('.truncate') && el.scrollWidth > el.clientWidth + 1)
+      return 'clipped sideways: ' + el.textContent.slice(0, 40)
+    if (hidesY && el.scrollHeight > el.clientHeight + 2) return 'clipped top to bottom: ' + el.textContent.slice(0, 40)
   }
+  return 'ok'
+})()`
+// The header's controls and the page title never overlap one another.
+const NO_OVERLAP = `(() => {
+  const boxes = [
+    ...document.querySelectorAll('header button, header a, main h1'),
+  ].map((el) => [el.textContent.trim().slice(0, 20), el.getBoundingClientRect()]).filter(([, r]) => r.width && r.height)
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const [a, ra] = boxes[i], [b, rb] = boxes[j]
+      if (ra.left < rb.right - 1 && rb.left < ra.right - 1 && ra.top < rb.bottom - 1 && rb.top < ra.bottom - 1)
+        return a + ' overlaps ' + b
+    }
   return 'ok'
 })()`
 
@@ -34,6 +53,10 @@ test('AC-6: the Telugu home and header use Noto Sans Telugu and nothing is cut o
   page,
 }, info) => {
   const problems: string[] = []
+  const fonts: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('noto-sans-telugu')) fonts.push(r.url())
+  })
   page.on('console', (m) => {
     if (
       (m.type() === 'error' || m.type() === 'warning') &&
@@ -45,7 +68,11 @@ test('AC-6: the Telugu home and header use Noto Sans Telugu and nothing is cut o
   await expect(page.getByRole('link', { name: te('home.bookNow') })).toBeVisible()
   await expect(page.getByRole('region', { name: te('home.hours.title') })).toBeVisible()
   expect(await page.evaluate(FONT_LOADED)).toBe(true)
+  // V-5: a Telugu page fetches exactly one font file, the Telugu subset
+  expect(fonts).toHaveLength(1)
+  expect(fonts[0]).toMatch(/noto-sans-telugu-telugu-wght-normal/)
   expect(await page.evaluate(FITS)).toBe('ok')
+  expect(await page.evaluate(NO_OVERLAP)).toBe('ok')
   await shot(page, 'home', info.project.name)
 
   // the language button stays whole and clear of the bell row's edges

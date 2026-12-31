@@ -89,6 +89,11 @@ describe('language picker (LNG-001 AC-2)', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(button).toHaveFocus()
     expect(document.documentElement.lang).toBe('en')
+    // Tab also closes it, and focus is not lost with the menu
+    await userEvent.click(button)
+    await userEvent.keyboard('{Tab}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(button).toHaveFocus()
   })
 
   it('AC-2: the Me tab has a Language row; a pick applies at once', async () => {
