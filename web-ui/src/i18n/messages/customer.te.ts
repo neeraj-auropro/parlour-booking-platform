@@ -7,7 +7,7 @@ export const customerTe: Record<keyof typeof customerEn, string> = {
   'home.loadingNameLabel': 'పార్లర్ పేరు లోడ్ అవుతోంది',
   'home.taglineDefault': 'అపాయింట్‌మెంట్‌తో అందాల సంరక్షణ',
   'home.heroText': 'నిజంగా ఖాళీగా ఉన్న సమయాలు చూసి, ఒక్క నిమిషంలో బుకింగ్ అభ్యర్థించండి. అకౌంట్ అవసరం లేదు.',
-  'home.bookNow': 'ఇప్పుడే బుక్ చేయండి',
+  'home.bookNow': 'బుక్ చేయండి',
   'home.heroArtLabel': 'పువ్వు చిత్రం',
   'home.error.title': 'పార్లర్ వివరాలు లోడ్ కాలేదు.',
   'home.loadingDetailsLabel': 'సమయాలు, చిరునామా లోడ్ అవుతున్నాయి',

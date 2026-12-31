@@ -4,16 +4,15 @@ import { translate } from '../src/i18n/catalogue'
 import { DOCS, googlePopup, ownerToken, someone, storedUser } from './support'
 
 const te = (key: Parameters<typeof translate>[1]) => translate('te', key)
-const htmlLang = (page: Page) => page.evaluate('document.documentElement.lang')
 
 async function teluguHome(page: Page) {
   await expect(page.getByRole('link', { name: te('home.bookNow') })).toBeVisible()
   await expect(page.getByRole('navigation', { name: te('nav.mainLabel') })).toBeVisible()
-  await expect.poll(() => htmlLang(page)).toBe('te')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'te')
 }
 async function englishHome(page: Page) {
   await expect(page.getByRole('link', { name: 'Book now' })).toBeVisible()
-  await expect.poll(() => htmlLang(page)).toBe('en')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 }
 
 test.describe('AC-1: a Telugu phone', () => {
@@ -47,7 +46,7 @@ test('AC-2: the header button switches the language at once, with no reload; the
   const row = page.getByRole('radiogroup', { name: te('lang.rowLabel') })
   await row.getByText('English').click()
   await expect(page.getByRole('radiogroup', { name: 'Language' })).toBeVisible()
-  await expect.poll(() => htmlLang(page)).toBe('en')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   expect(await page.evaluate('window.stayed')).toBe(true)
 })
 
@@ -74,7 +73,7 @@ test('AC-4: a signed-in customer’s choice is saved on her record and wins on a
   await expect(page.getByText('Saved.')).toBeVisible()
 
   await page.getByRole('radiogroup', { name: 'Language' }).getByText('తెలుగు').click()
-  await expect.poll(() => htmlLang(page)).toBe('te')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'te')
   const uid = (await storedUser(page))?.uid ?? ''
   const token = await ownerToken()
   await expect
@@ -95,6 +94,6 @@ test('AC-4: a signed-in customer’s choice is saved on her record and wins on a
   await page.goto('/me')
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
-  await expect.poll(() => htmlLang(page)).toBe('te')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'te')
   await expect(page.getByRole('radiogroup', { name: te('lang.rowLabel') })).toBeVisible()
 })
