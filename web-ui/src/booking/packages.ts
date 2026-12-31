@@ -1,5 +1,7 @@
 import type { Category } from '../owner/categories/categoryStore'
 import type { Service } from '../owner/services/serviceStore'
+import { translate } from '../i18n/catalogue'
+import type { Language } from '../i18n/languages'
 import { bookableServices } from './bookable'
 
 /** A bundle of services at one price (SET-005): `packages/{id}`. */
@@ -71,10 +73,12 @@ export function hiddenNote(view: PackageView): string {
   return ''
 }
 
-/** "45 min", "1 hr", "2 hr 15 min". */
-export function formatMinutes(total: number): string {
+/** "45 min", "1 hr", "2 hr 15 min" in English; owner screens keep the English default (LNG-003). */
+export function formatMinutes(total: number, lang: Language = 'en'): string {
   const h = Math.floor(total / 60)
   const m = total % 60
-  if (!h) return `${String(m)} min`
-  return m ? `${String(h)} hr ${String(m)} min` : `${String(h)} hr`
+  const minutes = translate(lang, 'common.duration.minutes', { count: m })
+  if (!h) return minutes
+  const hours = translate(lang, 'common.duration.hours', { count: h })
+  return m ? translate(lang, 'common.duration.hoursMinutes', { hours, minutes }) : hours
 }

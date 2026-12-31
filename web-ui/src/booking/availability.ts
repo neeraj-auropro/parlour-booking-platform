@@ -1,10 +1,12 @@
 // Free start times for a day (BKG-002): opening hours, the daily break, the slot step and duration (SET-006/007/
 // 010), blocked dates (SET-008), the booking window and notice (SET-010), and holds against capacity.
 // All in parlour time (Asia/Kolkata). BKG-003's rules must refuse what this does not offer (C-026, C-030, C-032).
+import { translate } from '../i18n/catalogue'
+import { formatter } from '../i18n/format'
+import type { Language } from '../i18n/languages'
 import { dayClosure, openTimes, timeClosures, type Block } from './blocks'
 import type { RequestRules } from './requestRules'
 import {
-  DAYS,
   dayOf,
   MAX_WINDOW_DAYS,
   parlourDate,
@@ -47,15 +49,17 @@ export function daySlots(input: {
   blocks: readonly Block[]
   held: Held
   minutes: number
+  /** The language of `closed` and the closures' "Closed" (LNG-002); owner screens keep English. */
+  lang?: Language
 }): DaySlots {
-  const { date, now, settings, blocks, held, minutes } = input
+  const { date, now, settings, blocks, held, minutes, lang = 'en' } = input
   const step = settings.rules.slotStepMinutes
-  const blockedDay = dayClosure(date, blocks)
+  const blockedDay = dayClosure(date, blocks, lang)
   if (blockedDay) return { closed: blockedDay.reason, times: [], closures: [] }
   const weekday = dayOf(date)
   if (!settings.hours[weekday]) {
-    const name = DAYS.find((d) => d.key === weekday)?.name ?? ''
-    return { closed: `Closed on ${name}s`, times: [], closures: [] }
+    const day = formatter(lang).weekday(weekday)
+    return { closed: translate(lang, 'slots.closedWeekday', { day }), times: [], closures: [] }
   }
   const fits = startTimes(date, settings.hours, step, minutes, settings.breaks)
   const offered = withinBookingWindow(date, openTimes(date, fits, minutes, blocks), now, settings.rules)
@@ -76,7 +80,7 @@ export function daySlots(input: {
   return {
     closed: null,
     times: offered.map((time) => ({ time, full: isFull(time) })),
-    closures: timeClosures(date, blocks),
+    closures: timeClosures(date, blocks, lang),
   }
 }
 

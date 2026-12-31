@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useI18n } from '../i18n/useI18n'
 import { Button } from '../ui'
 import { fallbackSrc, srcSet, type Photo } from './photos'
 
@@ -12,6 +13,7 @@ type State = 'loading' | 'loaded' | 'error'
  * the photo arrives; the photo fades in once decoded. A photo that fails says so and can be tried again.
  */
 export function PhotoTile({ photo, eager, onOpen }: { photo: Photo; eager: boolean; onOpen: () => void }) {
+  const { t } = useI18n()
   const [state, setState] = useState<State>('loading')
   const [attempt, setAttempt] = useState(0)
   const open = useRef<HTMLButtonElement>(null)
@@ -32,7 +34,7 @@ export function PhotoTile({ photo, eager, onOpen }: { photo: Photo; eager: boole
         />
         {state === 'error' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-2 p-2 text-center">
-            <p className="text-small text-muted">Couldn&apos;t load</p>
+            <p className="text-small text-muted">{t('gallery.loadFailed')}</p>
             <Button
               variant="secondary"
               onClick={() => {
@@ -40,14 +42,14 @@ export function PhotoTile({ photo, eager, onOpen }: { photo: Photo; eager: boole
                 setAttempt((a) => a + 1)
               }}
             >
-              Try again
+              {t('common.retry')}
             </Button>
           </div>
         ) : (
           <button
             ref={open}
             type="button"
-            aria-label={`Open ${photo.alt}`}
+            aria-label={t('gallery.openLabel', { alt: photo.alt })}
             onClick={onOpen}
             className="absolute inset-0 rounded-control"
           >

@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { useI18n } from '../i18n/useI18n'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { agoLabel, noticeTitle, noticeWhen } from './notices'
 import { BellStoreContext } from './bellStore'
@@ -11,6 +12,7 @@ import { useBell } from './useBell'
  * unread. Each opens the booking (the owner's booking screen, or her own booking page). Live (AC-1).
  */
 export function NotificationsList({ bell, audience }: { bell: string; audience: 'owner' | 'customer' }) {
+  const { t, lang } = useI18n()
   const state = useBell(bell)
   const injected = useContext(BellStoreContext)
   // NTF-002: tapping an unread item marks it read; the booking opens at once either way (the link navigates), and a
@@ -33,12 +35,12 @@ export function NotificationsList({ bell, audience }: { bell: string; audience: 
     }
   }, [])
 
-  if (state.status === 'loading') return <Skeleton label="Loading" />
+  if (state.status === 'loading') return <Skeleton label={t('common.loading')} />
   if (state.status === 'error')
     return (
       <ErrorState
-        title="Couldn't load notifications."
-        message="Check your connection and try again."
+        title={t('common.notifications.loadFailed')}
+        message={t('common.retryHint')}
         onRetry={state.retry}
       />
     )
@@ -46,11 +48,11 @@ export function NotificationsList({ bell, audience }: { bell: string; audience: 
   if (!items.length)
     return (
       <EmptyState
-        title="No notifications yet"
+        title={t('common.notifications.empty')}
         text={
           audience === 'owner'
-            ? 'New requests, cancellations and changes will show here.'
-            : 'Updates about your bookings will show here.'
+            ? 'New requests, cancellations and changes will show here.' // owner text: LNG-003
+            : t('notifications.emptyText')
         }
       />
     )
@@ -73,13 +75,13 @@ export function NotificationsList({ bell, audience }: { bell: string; audience: 
           >
             <span className="flex flex-1 flex-col">
               <span className="font-semibold">{noticeTitle(n.kind)}</span>
-              <span className="text-small text-muted">{noticeWhen(n)}</span>
+              <span className="text-small text-muted">{noticeWhen(n, lang)}</span>
             </span>
             <span className="flex flex-col items-end gap-1 text-small text-muted">
-              <span>{agoLabel(n.at, now)}</span>
+              <span>{agoLabel(n.at, now, lang)}</span>
               {!n.read && (
                 <span className="rounded-round bg-primary px-2 text-caption font-semibold text-primary-ink">
-                  New
+                  {t('common.notifications.new')}
                 </span>
               )}
             </span>

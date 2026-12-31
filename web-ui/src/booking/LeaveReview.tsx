@@ -2,8 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Button, EmptyState, ErrorState, Skeleton } from '../ui'
 import { FIELD_CONTROL } from '../ui/TextField'
-import { timeLabel } from './availability'
-import { shortDate } from './blocks'
+import { useI18n } from '../i18n/useI18n'
 import { firebaseReviewStore } from './firebaseReviewStore'
 import {
   AlreadyReviewed,
@@ -19,6 +18,7 @@ const BACK =
 /** CX-012: she rates a visit marked Done; it waits for the owner's approval (C-065). Opened from her status page. */
 export default function LeaveReview() {
   const { id = '' } = useParams()
+  const { t, fmt } = useI18n()
   const injected = useContext(ReviewStoreContext)
   // Firebase may fail to start (no configuration, blocked storage): the page then shows its error state.
   const store = useMemo(() => {
@@ -52,7 +52,7 @@ export default function LeaveReview() {
   if (failed)
     body = (
       <ErrorState
-        message="Couldn't load your visit. Check your connection."
+        message={t('review.loadFailed')}
         onRetry={() => {
           setFailed(false)
           setVisit(null)
@@ -60,16 +60,16 @@ export default function LeaveReview() {
         }}
       />
     )
-  else if (!visit) body = <Skeleton label="Loading your visit" />
+  else if (!visit) body = <Skeleton label={t('review.loadingLabel')} />
   else if (visit.review) body = <Sent review={visit.review} already={already} id={id} />
   else if (!visit.booking || visit.booking.status !== 'done' || !store)
     body = (
       <EmptyState
-        title="You can review this visit once it's done"
-        text="After your visit, the parlour marks it done and you can rate it here."
+        title={t('review.notYet.title')}
+        text={t('review.notYet.text')}
         action={
           <Link to={`/booking/${id}`} className={BACK}>
-            Back to your booking
+            {t('review.backToBooking')}
           </Link>
         }
       />
@@ -79,7 +79,9 @@ export default function LeaveReview() {
     body = (
       <>
         <div className="flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
-          <span className="font-semibold">{`${shortDate(b.date)} · ${timeLabel(b.start)}`}</span>
+          <span className="font-semibold">
+            {t('status.when', { date: fmt.date(b.date), time: fmt.time(b.start) })}
+          </span>
           <span className="text-small text-muted">{b.items.map((i) => i.name).join(', ')}</span>
         </div>
         <ReviewForm
@@ -101,7 +103,7 @@ export default function LeaveReview() {
   }
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-heading">Leave a review</h1>
+      <h1 className="font-heading text-heading">{t('review.title')}</h1>
       {body}
     </div>
   )
@@ -116,6 +118,7 @@ function ReviewForm({
   sent: (r: SentReview) => void
   reviewedMeanwhile: () => Promise<void>
 }) {
+  const { t, fmt } = useI18n()
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [missing, setMissing] = useState(false)
@@ -159,7 +162,7 @@ function ReviewForm({
     >
       <div className="flex flex-col gap-2">
         <span id="rating-label" className="text-small font-semibold">
-          Your rating
+          {t('review.ratingLabel')}
         </span>
         <div
           role="radiogroup"
@@ -178,7 +181,7 @@ function ReviewForm({
                 name="rating"
                 value={n}
                 checked={rating === n}
-                aria-label={n === 1 ? '1 star' : `${String(n)} stars`}
+                aria-label={t('review.star', { count: n })}
                 className="sr-only"
                 onChange={() => {
                   setRating(n)
@@ -191,68 +194,62 @@ function ReviewForm({
         </div>
         {missing && (
           <span id="rating-missing" role="alert" className="text-small text-danger">
-            Choose a rating
+            {t('review.ratingRequired')}
           </span>
         )}
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="review-comment" className="text-small font-semibold">
-          Your comment (optional)
+          {t('review.commentLabel')}
         </label>
         <textarea
           id="review-comment"
           rows={4}
           maxLength={MAX_COMMENT}
           aria-describedby="review-count"
-          placeholder="What did you like?"
+          placeholder={t('review.commentPlaceholder')}
           className={`${FIELD_CONTROL} border-line py-2`}
           value={comment}
           onChange={(e) => {
             setComment(e.target.value)
           }}
         />
-        <span
-          id="review-count"
-          className="text-small text-muted"
-        >{`${String(comment.length)} / ${String(MAX_COMMENT)}`}</span>
+        <span id="review-count" className="text-small text-muted">
+          {t('review.commentCount', { length: fmt.number(comment.length), max: fmt.number(MAX_COMMENT) })}
+        </span>
       </div>
       {sendFailed && (
         <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
-          Couldn&apos;t send your review. Check your connection and try again.
+          {t('review.sendFailed')}
         </p>
       )}
-      <p className="text-small text-muted">
-        It shows on the parlour&apos;s page, with your first name, after she approves it.
-      </p>
+      <p className="text-small text-muted">{t('review.publicNote')}</p>
       <Button type="submit" block disabled={sending}>
-        {sending ? 'Sending…' : 'Send review'}
+        {sending ? t('review.sending') : t('review.send')}
       </Button>
     </form>
   )
 }
 
 function Sent({ review, already, id }: { review: SentReview; already: boolean; id: string }) {
+  const { t } = useI18n()
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
-        <h2 className="font-heading text-heading">Thank you!</h2>
-        {already && <p className="font-semibold">You&apos;ve already reviewed this visit.</p>}
+        <h2 className="font-heading text-heading">{t('review.thanks')}</h2>
+        {already && <p className="font-semibold">{t('review.already')}</p>}
         <span
           role="img"
-          aria-label={`${String(review.rating)} out of 5 stars`}
+          aria-label={t('home.reviews.starsLabel', { count: review.rating })}
           className="text-heading text-primary"
         >
           {'★'.repeat(review.rating) + '☆'.repeat(5 - review.rating)}
         </span>
         {review.comment && <p>{review.comment}</p>}
-        <p className="text-muted">
-          {review.approved
-            ? "Your review is on the parlour's page."
-            : "Your review shows on the parlour's page, with your first name, once she approves it."}
-        </p>
+        <p className="text-muted">{review.approved ? t('review.sent.approved') : t('review.sent.pending')}</p>
       </div>
       <Link to={`/booking/${id}`} className={BACK}>
-        Back to your booking
+        {t('review.backToBooking')}
       </Link>
     </div>
   )

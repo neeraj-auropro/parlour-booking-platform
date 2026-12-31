@@ -5,6 +5,7 @@ import { firebaseBackend } from '../auth/firebaseBackend'
 import { CustomerStoreContext } from '../booking/customerStore'
 import { firebaseCustomerStore } from '../booking/firebaseCustomerStore'
 import { LanguageRow } from '../i18n/LanguagePicker'
+import { useI18n } from '../i18n/useI18n'
 import { Button, Skeleton } from '../ui'
 import { ConfirmNumber, ExistingAccount, SignInNotice } from './google'
 import { Profile } from './Profile'
@@ -16,6 +17,7 @@ import { useGoogleSignIn } from './useGoogleSignIn'
  * is — her profile (ACC-005), after any number confirmation.
  */
 export default function MePage() {
+  const { t } = useI18n()
   const injectedAuth = useContext(AuthBackendContext)
   const injectedStore = useContext(CustomerStoreContext)
   const auth = useMemo(() => injectedAuth ?? firebaseBackend(), [injectedAuth])
@@ -26,7 +28,7 @@ export default function MePage() {
     setUser(r.user)
   })
 
-  if (user === undefined) return <Skeleton label="Loading" />
+  if (user === undefined) return <Skeleton />
 
   // Signed in with Google (and nothing left to confirm) → her profile (ACC-005).
   if (user && !user.isAnonymous && !google.busy && !google.confirm && !google.existing)
@@ -40,13 +42,11 @@ export default function MePage() {
   const account = user && !user.isAnonymous
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="font-heading text-heading">{account ? 'Welcome' : 'Sign in'}</h1>
+      <h1 className="font-heading text-heading">{account ? t('home.welcome') : t('signIn.title')}</h1>
       {!account && (
         <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5 text-center shadow-card">
-          <h2 className="font-heading text-title">Rebook in two taps</h2>
-          <p className="text-muted">
-            Sign in to see your bookings and get reminders. You can always book as a guest.
-          </p>
+          <h2 className="font-heading text-title">{t('signIn.pitch.title')}</h2>
+          <p className="text-muted">{t('signIn.pitch.text')}</p>
           <Button
             block
             loading={google.busy}
@@ -54,13 +54,13 @@ export default function MePage() {
               void google.start()
             }}
           >
-            Continue with Google
+            {t('signIn.google')}
           </Button>
           <Link
             to="/menu"
             className="min-h-tap inline-flex items-center justify-center rounded-round px-5 font-semibold text-primary"
           >
-            Continue as guest
+            {t('signIn.guest')}
           </Link>
         </div>
       )}

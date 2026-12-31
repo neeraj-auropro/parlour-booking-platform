@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useI18n } from '../i18n/useI18n'
 import { Button } from '../ui'
 import { fallbackSrc, srcSet, type Pair, type Shot } from './photos'
 
@@ -14,7 +15,9 @@ const KEY_STEP: Record<string, number> = {
 }
 /** A finger must move this far sideways (and more sideways than up/down) before it drags the handle. */
 const TOUCH_SLOP = 8
-const clamp = (v: number) => Math.min(100, Math.max(0, v))
+function clamp(v: number) {
+  return Math.min(100, Math.max(0, v))
+}
 
 type Side = 'before' | 'after'
 interface Press {
@@ -38,6 +41,7 @@ interface Press {
  * Page Up/Down ±10, Home/End.
  */
 export function BeforeAfter({ pair }: { pair: Pair }) {
+  const { t, fmt } = useI18n()
   const [pos, setPos] = useState(50)
   const [loaded, setLoaded] = useState<ReadonlySet<Side>>(new Set())
   const [failed, setFailed] = useState(false)
@@ -133,7 +137,7 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
       sizes={CARD_SIZES}
       width={pair.width}
       height={pair.height}
-      alt={`${pair.alt}, ${side}`}
+      alt={t(side === 'before' ? 'gallery.pair.beforeAlt' : 'gallery.pair.afterAlt', { alt: pair.alt })}
       loading="lazy"
       decoding="async"
       draggable={false}
@@ -165,7 +169,7 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
         {preview(pair.after)}
         {failed ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-2 p-2 text-center">
-            <p className="text-small text-muted">Couldn&apos;t load</p>
+            <p className="text-small text-muted">{t('gallery.loadFailed')}</p>
             <Button
               variant="secondary"
               onClick={() => {
@@ -174,7 +178,7 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
                 setAttempt((a) => a + 1)
               }}
             >
-              Try again
+              {t('common.retry')}
             </Button>
           </div>
         ) : (
@@ -192,13 +196,13 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
               aria-hidden="true"
               className="absolute top-2 left-2 rounded-round bg-surface px-2 text-caption text-ink"
             >
-              Before
+              {t('gallery.pair.before')}
             </span>
             <span
               aria-hidden="true"
               className="absolute top-2 right-2 rounded-round bg-surface px-2 text-caption text-ink"
             >
-              After
+              {t('gallery.pair.after')}
             </span>
             {/* the line marks the exact edge; the grip follows it but stays inside the card (and its focus ring
                 with it), so at the ends it is never cut in half */}
@@ -213,12 +217,12 @@ export function BeforeAfter({ pair }: { pair: Pair }) {
               data-testid="grip"
               role="slider"
               tabIndex={0}
-              aria-label={`Before and after: ${pair.alt}`}
+              aria-label={t('gallery.pair.sliderLabel', { alt: pair.alt })}
               aria-orientation="horizontal"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={value}
-              aria-valuetext={`${String(value)}% before`}
+              aria-valuetext={t('gallery.pair.valueText', { value: fmt.number(value) })}
               onKeyDown={onKeyDown}
               className="absolute top-1/2 flex size-tap -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-round border border-line bg-surface text-ink shadow-card"
               style={{

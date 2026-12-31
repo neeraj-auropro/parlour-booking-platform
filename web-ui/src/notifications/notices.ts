@@ -1,7 +1,8 @@
 // NTF-001: what each booking change puts in a bell, and whose bell. The single source for every write path (V-1)
 // and for the bell's text. Pure (no Firebase), so the screens and tests share it.
-import { timeLabel } from '../booking/availability'
-import { shortDate } from '../booking/blocks'
+import { translate } from '../i18n/catalogue'
+import { formatter } from '../i18n/format'
+import type { Language } from '../i18n/languages'
 
 /** Every booking change that tells someone (specs/system.md notification rules, C-050). */
 export const NOTICE_KINDS = [
@@ -66,18 +67,20 @@ export const isNoticeKind = (k: unknown): k is NoticeKind =>
 /** "Your booking is confirmed" */
 export const noticeTitle = (kind: NoticeKind): string => TITLES[kind]
 
-/** "Sat 13 Dec · 4:30 PM" */
-export const noticeWhen = (n: Pick<Notice, 'date' | 'start'>): string =>
-  /^\d{4}-\d{2}-\d{2}$/.test(n.date) && /^\d{2}:\d{2}$/.test(n.start)
-    ? `${shortDate(n.date)} · ${timeLabel(n.start)}`
-    : ''
+/** "Sat 13 Dec · 4:30 PM"; in `lang` (LNG-002). Pushes built in the Worker call it without one: English. */
+export const noticeWhen = (n: Pick<Notice, 'date' | 'start'>, lang: Language = 'en'): string => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(n.date) || !/^\d{2}:\d{2}$/.test(n.start)) return ''
+  const f = formatter(lang)
+  return translate(lang, 'common.notifications.when', { date: f.date(n.date), time: f.time(n.start) })
+}
 
-/** How long ago it arrived: "Just now", "5 min ago", "3 h ago", then the day ("Sat 13 Dec"). */
-export function agoLabel(at: Date | null, now: Date): string {
-  if (!at) return 'Just now'
+/** How long ago it arrived: "Just now", "5 min ago", "3 h ago", then the day ("Sat 13 Dec"); in `lang` (LNG-002). */
+export function agoLabel(at: Date | null, now: Date, lang: Language = 'en'): string {
+  if (!at) return translate(lang, 'common.ago.justNow')
   const min = Math.floor((now.getTime() - at.getTime()) / 60_000)
-  if (min < 1) return 'Just now'
-  if (min < 60) return `${String(min)} min ago`
-  if (min < 24 * 60) return `${String(Math.floor(min / 60))} h ago`
-  return shortDate(at.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
+  if (min < 1) return translate(lang, 'common.ago.justNow')
+  if (min < 60) return translate(lang, 'common.ago.minutes', { count: min })
+  if (min < 24 * 60) return translate(lang, 'common.ago.hours', { count: Math.floor(min / 60) })
+  // en-CA is only a machine format (YYYY-MM-DD) for the parlour's calendar day
+  return formatter(lang).date(at.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
 }

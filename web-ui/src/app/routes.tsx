@@ -41,7 +41,7 @@ export const routes: RouteObject[] = [
     // frame with a loading state, not a blank screen
     hydrateFallbackElement: (
       <CustomerLayout>
-        <Skeleton label="Loading" />
+        <Skeleton />
       </CustomerLayout>
     ),
     children: [

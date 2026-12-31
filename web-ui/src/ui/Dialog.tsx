@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useI18n } from '../i18n/useI18n'
 import { BASE_CONTROL } from './Button'
 import { trapTab, useModal } from './modal'
 
@@ -18,6 +19,7 @@ export interface DialogProps {
  * the opener, or to the page's main region if the opener is gone. `variant="sheet"` = BottomSheet.
  */
 export function Dialog({ open, title, onClose, children, variant = 'dialog' }: DialogProps) {
+  const { t } = useI18n()
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
   // One detached host per dialog; the effect attaches it to <body> only while open.
@@ -66,7 +68,7 @@ export function Dialog({ open, title, onClose, children, variant = 'dialog' }: D
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('common.closeLabel')}
             className={`${BASE_CONTROL} px-0 text-muted`}
           >
             <span aria-hidden="true">×</span>

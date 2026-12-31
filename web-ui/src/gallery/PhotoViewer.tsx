@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useI18n } from '../i18n/useI18n'
 import { trapTab, useModal } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
 import { fallbackSrc, srcSet, type Photo } from './photos'
@@ -23,6 +24,7 @@ export function PhotoViewer({
   onIndex: (i: number) => void
   onClose: () => void
 }) {
+  const { t, fmt } = useI18n()
   const panel = useRef<HTMLDivElement>(null)
   const [host] = useState(() => document.createElement('div'))
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set())
@@ -59,13 +61,14 @@ export function PhotoViewer({
   }, [])
 
   const photo = photos[index]
+  const where = { index: fmt.number(index + 1), total: fmt.number(n) }
   const slides = [index - 1, index, index + 1].filter((i) => i >= 0 && i < n)
   return createPortal(
     <div
       ref={panel}
       role="dialog"
       aria-modal="true"
-      aria-label={`Photo ${String(index + 1)} of ${String(n)}`}
+      aria-label={t('gallery.viewer.label', where)}
       tabIndex={-1}
       onKeyDown={(e) => {
         trapTab(e, panel.current)
@@ -74,13 +77,13 @@ export function PhotoViewer({
     >
       {/* Screen readers hear each new photo (the dialog's name alone is not announced when it changes). */}
       <p aria-live="polite" className="sr-only">
-        {`Photo ${String(index + 1)} of ${String(n)}: ${photo.alt}`}
+        {t('gallery.viewer.announce', { ...where, alt: photo.alt })}
       </p>
       <div className="flex items-center justify-between gap-3 px-safe-x pt-safe-top">
         <p aria-hidden="true" className="text-small font-semibold">
-          {index + 1} / {n}
+          {t('gallery.viewer.counter', where)}
         </p>
-        <button type="button" aria-label="Close" onClick={onClose} className={ROUND}>
+        <button type="button" aria-label={t('common.closeLabel')} onClick={onClose} className={ROUND}>
           <span aria-hidden="true">×</span>
         </button>
       </div>
@@ -115,7 +118,7 @@ export function PhotoViewer({
               />
               {failed.has(p.id) ? (
                 <p className="relative rounded-control bg-surface p-3 text-ink">
-                  Couldn&apos;t load this photo.
+                  {t('gallery.viewer.loadFailed')}
                 </p>
               ) : (
                 <img
@@ -140,7 +143,7 @@ export function PhotoViewer({
           {/* aria-disabled, not disabled, at the ends: a disabled button would drop keyboard focus out of the viewer */}
           <button
             type="button"
-            aria-label="Previous photo"
+            aria-label={t('gallery.viewer.prevLabel')}
             aria-disabled={!canPrev || undefined}
             onClick={() => {
               step(-1)
@@ -151,7 +154,7 @@ export function PhotoViewer({
           </button>
           <button
             type="button"
-            aria-label="Next photo"
+            aria-label={t('gallery.viewer.nextLabel')}
             aria-disabled={!canNext || undefined}
             onClick={() => {
               step(1)
