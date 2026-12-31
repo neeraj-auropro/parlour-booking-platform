@@ -82,6 +82,7 @@ export const customerTe: Record<keyof typeof customerEn, string> = {
   'profile.phoneField': 'ఫోన్ నంబర్ (WhatsApp)',
   'profile.signOutFailed': 'సైన్ అవుట్ కాలేదు. మళ్ళీ ప్రయత్నించండి.',
   'profile.loadFailed': 'మీ ప్రొఫైల్ లోడ్ కాలేదు.',
+  'home.reviews.anonymous': 'ఒక కస్టమర్',
   // ── end A ──
 
   // ── LNG-002 group B (menu, pick a time, details, review & request) ──
@@ -106,8 +107,8 @@ export const customerTe: Record<keyof typeof customerEn, string> = {
   'menu.pickTime': 'సమయం ఎంచుకోండి',
   'menu.droppedOne': '{items} ఇప్పుడు అందుబాటులో లేదు, అందుకే లెక్కలో వేయలేదు.',
   'menu.droppedMany': '{items} ఇప్పుడు అందుబాటులో లేవు, అందుకే లెక్కలో వేయలేదు.',
-  'menu.droppedService': 'ఒక సేవ',
-  'menu.droppedPackage': 'ఒక ప్యాకేజీ',
+  'menu.droppedUnnamed_one': 'మీరు ఎంచుకున్న {count} ఐటమ్ ఇప్పుడు అందుబాటులో లేదు, అందుకే లెక్కలో వేయలేదు.',
+  'menu.droppedUnnamed_other': 'మీరు ఎంచుకున్న {count} ఐటమ్‌లు ఇప్పుడు అందుబాటులో లేవు, అందుకే లెక్కలో వేయలేదు.',
   'menu.alreadyInPackage': '{service} ఇప్పటికే {package}లో ఉంది.',
   'menu.limitReached': 'ఒకేసారి {max} వరకు మాత్రమే బుక్ చేసుకోవచ్చు. ఇంకా కావాలంటే, ఇంకో బుకింగ్ చేయండి.',
   'menu.packageReplacesOne': '{package}లో {services} ఇప్పటికే ఉంది, అందుకే దాన్ని విడిగా తీసేశాం.',
@@ -143,8 +144,8 @@ export const customerTe: Record<keyof typeof customerEn, string> = {
   'slots.rule.notice_other': 'కనీసం {count} గంటల ముందు బుక్ చేయండి. {days} రోజుల ముందు వరకు బుక్ చేసుకోవచ్చు.',
   'slots.rule.noticeOneDay_one': 'కనీసం {count} గంట ముందు బుక్ చేయండి. {days} రోజు ముందు వరకు బుక్ చేసుకోవచ్చు.',
   'slots.rule.noticeOneDay_other': 'కనీసం {count} గంటల ముందు బుక్ చేయండి. {days} రోజు ముందు వరకు బుక్ చేసుకోవచ్చు.',
-  'slots.rule.expiry_one': 'పార్లర్ వాళ్ళు {count} గంటలోపు జవాబు ఇస్తారు, లేకపోతే అభ్యర్థన రద్దవుతుంది.',
-  'slots.rule.expiry_other': 'పార్లర్ వాళ్ళు {count} గంటల్లోపు జవాబు ఇస్తారు, లేకపోతే అభ్యర్థన రద్దవుతుంది.',
+  'slots.rule.expiry_one': 'పార్లర్ వాళ్ళు {count} గంటలోపు సమాధానం ఇస్తారు, లేకపోతే రిక్వెస్ట్ గడువు ముగుస్తుంది.',
+  'slots.rule.expiry_other': 'పార్లర్ వాళ్ళు {count} గంటల్లోపు సమాధానం ఇస్తారు, లేకపోతే రిక్వెస్ట్ గడువు ముగుస్తుంది.',
   'slots.rule.cancelAnyTime': 'మీ అపాయింట్‌మెంట్‌కి ముందు ఎప్పుడైనా రద్దు చేసుకోవచ్చు.',
   'slots.rule.cancelCutoff_one': 'మీ అపాయింట్‌మెంట్‌కి {count} గంట ముందు వరకు రద్దు చేసుకోవచ్చు.',
   'slots.rule.cancelCutoff_other': 'మీ అపాయింట్‌మెంట్‌కి {count} గంటల ముందు వరకు రద్దు చేసుకోవచ్చు.',
@@ -164,7 +165,7 @@ export const customerTe: Record<keyof typeof customerEn, string> = {
   'details.name.required': 'మీ పేరు ఇవ్వండి.',
   'details.name.tooLong': 'మీ పేరు 60 అక్షరాల లోపు ఉండాలి.',
   // Review & request (BKG-003, BKG-005)
-  'confirm.title': 'చూసుకుని అభ్యర్థించండి',
+  'confirm.title': 'చూసుకుని రిక్వెస్ట్ పంపండి',
   'confirm.backLabel': 'మీ వివరాల పేజీకి వెనక్కి',
   'confirm.loadFailed': 'మీ బుకింగ్ లోడ్ కాలేదు. మీ ఇంటర్నెట్ కనెక్షన్ చూడండి.',
   'confirm.loadingLabel': 'మీ బుకింగ్ లోడ్ అవుతోంది',
@@ -188,11 +189,11 @@ export const customerTe: Record<keyof typeof customerEn, string> = {
   'confirm.detailsHeading': 'మీ వివరాలు',
   'confirm.note': 'నోట్: {note}',
   'confirm.changeDetails': 'వివరాలు మార్చండి',
-  'confirm.requestNotice': 'ఇది ఒక <bold>అభ్యర్థన</bold> మాత్రమే. పార్లర్ వాళ్ళు కన్ఫర్మ్ చేసే వరకు బుకింగ్ అవ్వదు.',
+  'confirm.requestNotice': 'ఇది ఒక <bold>రిక్వెస్ట్</bold> మాత్రమే. పార్లర్ వాళ్ళు కన్ఫర్మ్ చేసే వరకు బుకింగ్ అవ్వదు.',
   'confirm.changed':
     'ఏదో మారింది (సమయం, ధర లేదా పార్లర్ నియమాలు). దయచేసి మీ బుకింగ్ ఒకసారి చూసి మళ్ళీ ప్రయత్నించండి, లేదా వేరే సమయం ఎంచుకోండి.',
-  'confirm.sendFailed': 'మీ అభ్యర్థన పంపడం కుదరలేదు. మీ ఇంటర్నెట్ కనెక్షన్ చూసి మళ్ళీ ప్రయత్నించండి.',
-  'confirm.submit': 'బుకింగ్ అభ్యర్థించండి',
+  'confirm.sendFailed': 'మీ రిక్వెస్ట్ పంపడం కుదరలేదు. మీ ఇంటర్నెట్ కనెక్షన్ చూసి మళ్ళీ ప్రయత్నించండి.',
+  'confirm.submit': 'బుకింగ్ రిక్వెస్ట్ పంపండి',
   // ── end B ──
 
   // ── LNG-002 group C (status, change time, my bookings, book again, review) ──

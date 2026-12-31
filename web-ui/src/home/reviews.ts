@@ -62,7 +62,7 @@ export function readReview(doc: {
   return [
     {
       id,
-      firstName: firstName || 'A customer',
+      firstName, // '' when she gave none: the screen shows home.reviews.anonymous (LNG-002)
       rating,
       comment: typeof v.comment === 'string' ? v.comment.trim() : '',
       decidedAt: typeof decided === 'string' ? decided : '',

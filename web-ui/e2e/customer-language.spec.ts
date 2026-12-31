@@ -13,26 +13,38 @@ const te = (key: Parameters<typeof translate>[1], params?: Parameters<typeof tra
 const SHOTS = process.env.LNG_SHOTS ?? ''
 const DAY = testDay()
 
-/** Every string the seed and the gallery data hold: owner-typed text, shown as typed in any language (C-083). */
-function strings(value: unknown): string[] {
-  if (typeof value === 'string') return [value]
-  if (Array.isArray(value)) return value.flatMap(strings)
-  if (value && typeof value === 'object') return Object.values(value).flatMap(strings)
-  return []
-}
-const photos = JSON.parse(readFileSync('gallery/photos.json', 'utf8')) as unknown
-const OWNER_TEXT = [...new Set([...strings(sample), ...strings(photos), 'Sneha', 'sensitive skin'])].filter(
-  (s) => /[A-Za-z]{3,}/.test(s),
-)
+/** The display values of one seed document (names, titles, descriptions…): owner-typed text, shown as typed. */
+const shown = (docs: Record<string, unknown>[], ...fields: string[]) =>
+  docs.flatMap((d) => fields.map((f) => d[f])).filter((v): v is string => typeof v === 'string')
+const photos = (
+  JSON.parse(readFileSync('gallery/photos.json', 'utf8')) as { photos: Record<string, unknown>[] }
+).photos
+/** Owner-typed text, shown as typed in any language (C-083), and what the customer types in the AC-3 flow. */
+const OWNER_TEXT = [
+  ...new Set([
+    ...shown([sample.settings], 'name', 'tagline', 'area'),
+    ...shown(sample.categories, 'name'),
+    ...shown(sample.services, 'name', 'description'),
+    ...shown(sample.packages, 'name'),
+    ...shown(sample.offers, 'title'),
+    ...shown(photos, 'alt', 'category'),
+    'Sneha',
+    'sensitive skin',
+  ]),
+]
 
-// Runs in the browser (the e2e TypeScript setup has no DOM types): English words of 3+ letters left in visible text
-// or accessible names, after removing owner-typed text and the brand names the app keeps in Latin letters.
+// Runs in the browser (the e2e TypeScript setup has no DOM types), with the same rules as englishLeft in
+// src/test/telugu.tsx: English words of 2+ letters left in visible text, accessible names (aria-label,
+// aria-valuetext, aria-description, placeholder, title, alt) or button values, after removing owner-typed text
+// (each only as a whole occurrence, never inside an app word) and the Latin words the app keeps on purpose.
 const ENGLISH_LEFT = (allowed: string[]) => `(() => {
-  const allowed = ${JSON.stringify(allowed)}.sort((a, b) => b.length - a.length)
-  const brands = /\\b(WhatsApp|Google|Maps|Safari|Chrome|iPhone|Android|Gmail|AM|PM)\\b/g
-  const strip = (t) => { for (const a of allowed) t = t.split(a).join(' '); return t.replace(brands, ' ') }
+  const keep = ['WhatsApp', 'Google', 'Maps', 'Safari', 'Chrome', 'iPhone', 'Android', 'Gmail', 'PM', 'AM', 'English']
+  const escape = (s) => s.replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\$&')
+  const whole = (w) => new RegExp('(?<![A-Za-z0-9])' + escape(w) + '(?![A-Za-z0-9])', 'g')
+  const patterns = [...${JSON.stringify(allowed)}.sort((a, b) => b.length - a.length), ...keep].map(whole)
+  const strip = (t) => patterns.reduce((s, re) => s.replace(re, ' '), t)
   const found = []
-  const check = (t, where) => { if (t && /[A-Za-z]{3,}/.test(strip(t))) found.push(where + ': ' + t.trim().slice(0, 60)) }
+  const check = (t, where) => { if (t && /[A-Za-z]{2,}/.test(strip(t))) found.push(where + ': ' + t.trim().slice(0, 60)) }
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const el = n.parentElement
@@ -42,7 +54,10 @@ const ENGLISH_LEFT = (allowed: string[]) => `(() => {
     check(n.textContent, 'text')
   }
   for (const el of document.body.querySelectorAll('*'))
-    for (const a of ['aria-label', 'placeholder', 'title', 'alt']) check(el.getAttribute(a), a)
+    for (const a of ['aria-label', 'aria-valuetext', 'aria-description', 'placeholder', 'title', 'alt'])
+      check(el.getAttribute(a), a)
+  for (const el of document.body.querySelectorAll('button[value],input[type=button],input[type=submit]'))
+    check(el.getAttribute('value') ?? el.value, 'value')
   return found
 })()`
 

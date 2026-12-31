@@ -209,7 +209,7 @@ function CustomerReviews({ reviews }: { reviews: HomeReview[] }) {
               {'★'.repeat(r.rating) + '☆'.repeat(5 - r.rating)}
             </span>
             {r.comment && <p>{r.comment}</p>}
-            <p className="mt-auto text-small text-muted">{`— ${r.firstName}`}</p>
+            <p className="mt-auto text-small text-muted">{`— ${r.firstName || t('home.reviews.anonymous')}`}</p>
           </li>
         ))}
       </ul>

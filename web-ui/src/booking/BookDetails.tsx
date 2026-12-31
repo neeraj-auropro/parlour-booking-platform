@@ -8,7 +8,7 @@ import { useI18n } from '../i18n/useI18n'
 import { Button, TextField } from '../ui'
 import { CustomerStoreContext } from './customerStore'
 import { firebaseCustomerStore } from './firebaseCustomerStore'
-import { checkName, checkPhone, formatPhone } from './phone'
+import { checkName, checkPhone, detailsErrors, formatPhone } from './phone'
 
 /**
  * Prototype `#book-details` (ACC-003): a visitor books with just a name and a mobile number. On
@@ -29,7 +29,9 @@ export default function BookDetails() {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [note, setNote] = useState('')
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({})
+  // what she last submitted; its messages are worked out in the current language (LNG-002)
+  const [submitted, setSubmitted] = useState<{ name: string; phone: string } | null>(null)
+  const errors = detailsErrors(submitted, lang)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -68,7 +70,7 @@ export default function BookDetails() {
       name: checkName(name, lang),
       phone: checked.ok ? undefined : checked.message,
     }
-    setErrors(next)
+    setSubmitted({ name, phone })
     if (next.name || !checked.ok) return
     setBusy(true)
     setFailed(false)

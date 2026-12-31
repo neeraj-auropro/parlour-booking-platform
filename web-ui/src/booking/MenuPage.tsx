@@ -1,7 +1,8 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { serverGate } from '../firebase/serverAnswer'
-import { translate } from '../i18n/catalogue'
+import type { MessageKey } from '../i18n/catalogue'
+import type { Params } from '../i18n/translate'
 import { useI18n } from '../i18n/useI18n'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { bookableServices } from './bookable'
@@ -9,7 +10,6 @@ import { firebaseMenuStore } from './firebaseMenuStore'
 import { MenuStoreContext } from './menuStore'
 import { formatMinutes, packageView } from './packages'
 import {
-  fullNote,
   readSelection,
   selectionTotals,
   writeSelection,
@@ -17,6 +17,9 @@ import {
   type Selection,
   MAX_ITEMS,
 } from './selection'
+
+/** A notice as a key, translated when shown. */
+type Notice = { key: MessageKey; params?: Params }
 
 const ROW = 'flex min-h-tap w-full items-start gap-3 border-b border-line bg-transparent px-1 py-3 text-left'
 const CHIP = 'min-h-tap shrink-0 rounded-round border px-4 font-semibold'
@@ -64,15 +67,11 @@ export default function MenuPage() {
   const [attempt, setAttempt] = useState(0)
   const [selection, setSelection] = useState<Selection>(readSelection)
   const [category, setCategory] = useState<string | null>(null)
-  const [notice, setNotice] = useState('')
+  // kept as keys and worked out when shown, so a notice follows a language switch (LNG-002)
+  const [notice, setNotice] = useState<Notice[]>([])
   // The callback below reads the selection from here (one source with the screen, even if storage is blocked).
   const selectionRef = useRef(selection)
   const lastDropped = useRef('')
-  // The store callback below reads the language from here, so a language change never re-subscribes.
-  const langRef = useRef(lang)
-  useEffect(() => {
-    langRef.current = lang
-  }, [lang])
 
   useEffect(() => {
     // An empty menu from the phone's cache is not an answer: keep loading until the server answers, or say the
@@ -87,16 +86,24 @@ export default function MenuPage() {
         setOffline(false)
         // Anything picked that is not offered now stops counting — and she is told (V-1). The ids stay in the
         // selection, so an item that comes back moments later (an owner mid-edit) counts again.
-        const { dropped } = selectionTotals(selectionRef.current, next, langRef.current)
-        const key = dropped.join('|')
-        if (key && key !== lastDropped.current)
-          setNotice(
+        const { dropped, droppedUnnamed } = selectionTotals(selectionRef.current, next)
+        const key = `${dropped.join('|')}#${String(droppedUnnamed)}`
+        if ((dropped.length || droppedUnnamed) && key !== lastDropped.current)
+          setNotice([
             // one name or several (not a plural rule: the sentence has no number in it)
-            translate(langRef.current, dropped.length > 1 ? 'menu.droppedMany' : 'menu.droppedOne', {
-              items: dropped.join(', '),
-            }),
-          )
-        lastDropped.current = key
+            ...(dropped.length
+              ? [
+                  {
+                    key: dropped.length > 1 ? 'menu.droppedMany' : 'menu.droppedOne',
+                    params: { items: dropped.join(', ') },
+                  } as const,
+                ]
+              : []),
+            ...(droppedUnnamed
+              ? [{ key: 'menu.droppedUnnamed', params: { count: droppedUnnamed } } as const]
+              : []),
+          ])
+        lastDropped.current = dropped.length || droppedUnnamed ? key : ''
         setData(next)
       },
       () => {
@@ -130,12 +137,13 @@ export default function MenuPage() {
 
   const nameOf = (id: string) => services.find((s) => s.id === id)?.name ?? ''
 
-  function save(next: Selection, message = '') {
+  function save(next: Selection, message?: Notice) {
     selectionRef.current = next
     setSelection(next)
     writeSelection(next)
-    setNotice(message)
+    setNotice(message ? [message] : [])
   }
+  const full: Notice = { key: 'menu.limitReached', params: { max: fmt.number(MAX_ITEMS) } }
 
   // A service is never counted twice: picking a package takes off the services it already includes, and a
   // service already inside a picked package is not added again (C-034).
@@ -146,11 +154,11 @@ export default function MenuPage() {
     }
     const inside = packages.find(({ p }) => selection.packages.includes(p.id) && p.serviceIds.includes(id))
     if (inside) {
-      setNotice(t('menu.alreadyInPackage', { service: nameOf(id), package: inside.p.name }))
+      setNotice([{ key: 'menu.alreadyInPackage', params: { service: nameOf(id), package: inside.p.name } }])
       return
     }
     if (count >= MAX_ITEMS) {
-      setNotice(fullNote(lang))
+      setNotice([full])
       return
     }
     save({ ...selection, services: [...selection.services, id] })
@@ -164,7 +172,7 @@ export default function MenuPage() {
     const pkg = packages.find(({ p }) => p.id === id)?.p
     const covered = selection.services.filter((s) => pkg?.serviceIds.includes(s))
     if (count - covered.length + 1 > MAX_ITEMS) {
-      setNotice(fullNote(lang))
+      setNotice([full])
       return
     }
     save(
@@ -173,11 +181,11 @@ export default function MenuPage() {
         packages: [...selection.packages, id],
       },
       covered.length && pkg
-        ? t(covered.length > 1 ? 'menu.packageReplacesMany' : 'menu.packageReplacesOne', {
-            package: pkg.name,
-            services: covered.map(nameOf).join(', '),
-          })
-        : '',
+        ? {
+            key: covered.length > 1 ? 'menu.packageReplacesMany' : 'menu.packageReplacesOne',
+            params: { package: pkg.name, services: covered.map(nameOf).join(', ') },
+          }
+        : undefined,
     )
   }
 
@@ -196,8 +204,8 @@ export default function MenuPage() {
   return (
     <section className="flex flex-col gap-4">
       <h1 className="font-heading text-heading">{t('menu.title')}</h1>
-      <p role="status" className={notice ? 'rounded-control bg-warning-soft p-3' : 'sr-only'}>
-        {notice}
+      <p role="status" className={notice.length ? 'rounded-control bg-warning-soft p-3' : 'sr-only'}>
+        {notice.map((n) => t(n.key, n.params)).join(' ')}
       </p>
       <div
         role="group"

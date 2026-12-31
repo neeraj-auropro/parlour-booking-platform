@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthBackendContext } from '../auth/backend'
 import { translate, type MessageKey } from '../i18n/catalogue'
 import { formatter } from '../i18n/format'
+import { useI18n } from '../i18n/useI18n'
 import { fakeAuth } from '../test/fakeAuth'
 import { englishLeft, renderInLanguage } from '../test/telugu'
 import type { Held, ParlourSettings } from './availability'
@@ -452,12 +453,19 @@ describe('LNG-002 menu in Telugu', () => {
     const empty = selectionTotals({ services: [], packages: [] }, MENU, 'te')
     expect(empty.label).toBe(te('menu.pickAtLeastOne'))
     expect(selectionTotals({ services: [], packages: [] }, MENU).label).toBe('Pick at least one')
+    // items gone from the menu entirely have no name: counted, never a translated stand-in inside a sentence
     const gone = selectionTotals({ services: ['x'], packages: ['y'] }, MENU, 'te')
-    expect(gone.dropped).toEqual([te('menu.droppedService'), te('menu.droppedPackage')])
-    expect(selectionTotals({ services: ['x'], packages: ['y'] }, MENU).dropped).toEqual([
-      'a service',
-      'a package',
-    ])
+    expect(gone.dropped).toEqual([])
+    expect(gone.droppedUnnamed).toBe(2)
+    expect(translate('en', 'menu.droppedUnnamed', { count: 1 })).toBe(
+      "1 item you picked is no longer offered, so it isn't counted.",
+    )
+    expect(translate('en', 'menu.droppedUnnamed', { count: 2 })).toBe(
+      "2 items you picked are no longer offered, so they aren't counted.",
+    )
+    expect(te('menu.droppedUnnamed', { count: 2 })).not.toBe(
+      te('menu.droppedUnnamed', { count: 1 }).replace('1', '2'),
+    )
   })
 })
 
@@ -768,5 +776,81 @@ describe('LNG-002 booking rules (V-2)', () => {
       te('slots.rule.expiry', { count: 3 }),
       te('slots.rule.cancelAnyTime'),
     ])
+  })
+})
+
+// ── A message already on screen follows a language switch ───────────────────────────────────────────
+function SwitchToEnglish() {
+  const { setLanguage } = useI18n()
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setLanguage('en')
+      }}
+    >
+      switch
+    </button>
+  )
+}
+
+describe('LNG-002: messages shown before a language switch', () => {
+  it('AC-3: a validation message on Your details changes language when she switches', async () => {
+    const auth = fakeAuth()
+    auth.emit(null)
+    const store: CustomerStore = {
+      saveDetails: vi.fn(() => Promise.resolve()),
+      loadDetails: vi.fn(() => Promise.resolve(null)),
+    }
+    const router = createMemoryRouter([{ path: '/book/details', element: <BookDetails /> }], {
+      initialEntries: ['/book/details'],
+    })
+    renderInLanguage(
+      'te',
+      <AuthBackendContext.Provider value={auth}>
+        <CustomerStoreContext.Provider value={store}>
+          <SwitchToEnglish />
+          <RouterProvider router={router} />
+        </CustomerStoreContext.Provider>
+      </AuthBackendContext.Provider>,
+    )
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(te('details.phone.field')), '12345')
+    await user.click(screen.getByRole('button', { name: te('details.submit') }))
+    expect(await screen.findByText(te('details.phone.invalid'))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'switch' }))
+    expect(await screen.findByText('Enter a 10-digit mobile number.')).toBeInTheDocument()
+    expect(screen.getByText('Enter your name.')).toBeInTheDocument()
+  })
+
+  it('AC-3: a menu notice changes language when she switches', async () => {
+    const router = createMemoryRouter([{ path: '/menu', element: <MenuPage /> }], {
+      initialEntries: ['/menu'],
+    })
+    renderInLanguage(
+      'te',
+      <MenuStoreContext.Provider value={menuStore()}>
+        <SwitchToEnglish />
+        <RouterProvider router={router} />
+      </MenuStoreContext.Provider>,
+    )
+    const user = userEvent.setup()
+    for (const name of ['Eyebrow threading', 'Upper lip', 'Chin', 'Forehead', 'Fruit facial'])
+      await user.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }))
+    expect(screen.getByRole('status')).toHaveTextContent(te('menu.limitReached', { max: fmt.number(4) }))
+    await user.click(screen.getByRole('button', { name: 'switch' }))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'You can book up to 4 items at a time. For more, make a second booking.',
+    )
+  })
+
+  it('V-2: an item gone from the menu is reported in a whole sentence of its own, not a stand-in phrase', async () => {
+    writeSelection({ services: ['thread', 'gone'], packages: [] })
+    const store = menuStore({ ...MENU, services: MENU.services.filter((s) => s.id !== 'thread') })
+    showMenu('te', store)
+    const status = await screen.findByRole('status')
+    await waitFor(() => {
+      expect(status).toHaveTextContent(te('menu.droppedUnnamed', { count: 2 }))
+    })
   })
 })

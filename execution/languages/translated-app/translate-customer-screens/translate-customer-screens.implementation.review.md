@@ -84,4 +84,10 @@ Each screen's loading, empty, error and success states are covered in the group 
 
 ## Progress
 
-- 1 Jan: V-1 scan written and seen failing on 24 customer files before any screen changed.
+- 1 Jan 03:10: V-1 scan written and seen failing on 24 customer files before any screen changed.
+- Groups' Telugu component tests written first and seen failing before each conversion: A 19/19, B 21/23, C 25/26,
+  D 13/15 failed (the passes guard existing behaviour: owner area English, pure translate checks).
+- Review fixes: the three switch/V-2 tests in `flow-language.test.tsx` failed (3/3) against the committed
+  MenuPage/BookDetails/selection/phone, then passed.
+- Unit suite: 948/948 pass; one run showed an unhandled rejection in the untouched ADM-004
+  `owner/customers/history.test.tsx` under load, which passes 3/3 alone (flake, not this change).

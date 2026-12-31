@@ -51,7 +51,9 @@ describe('selection', () => {
     // Hidden, removed and unknown items drop out, and are reported by name where known.
     const t = selectionTotals({ services: ['facial', 'hidden', 'gone'], packages: ['p2'] }, data)
     expect(t.kept).toEqual({ services: ['facial'], packages: [] })
-    expect(t.dropped).toEqual(['Old wax', 'a service', 'Off'])
+    // an item gone from the menu entirely is counted, never named by a stand-in phrase (LNG-002 V-2)
+    expect(t.dropped).toEqual(['Old wax', 'Off'])
+    expect(t.droppedUnnamed).toBe(1)
     expect(t.label).toBe('₹800 · 1 hr')
   })
 

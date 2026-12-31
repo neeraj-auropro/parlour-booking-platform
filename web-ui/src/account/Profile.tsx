@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { replaceLocation } from '../app/reload'
 import type { AuthBackend, AuthUser } from '../auth/backend'
 import type { CustomerStore } from '../booking/customerStore'
-import { checkName, checkPhone, formatPhone } from '../booking/phone'
+import { checkName, checkPhone, detailsErrors, formatPhone } from '../booking/phone'
 import type { MessageKey } from '../i18n/catalogue'
 import { LanguageRow } from '../i18n/LanguagePicker'
 import { useI18n } from '../i18n/useI18n'
@@ -22,7 +22,9 @@ export function Profile({ user, auth, store }: { user: AuthUser; auth: AuthBacke
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [shownName, setShownName] = useState('')
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({})
+  // what she last submitted; its messages are worked out in the current language (LNG-002)
+  const [submitted, setSubmitted] = useState<{ name: string; phone: string } | null>(null)
+  const errors = detailsErrors(submitted, lang)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<MessageKey | null>(null)
   const [error, setError] = useState<MessageKey | null>(null)
@@ -53,7 +55,7 @@ export function Profile({ user, auth, store }: { user: AuthUser; auth: AuthBacke
     e.preventDefault()
     const checked = checkPhone(phone, lang)
     const next = { name: checkName(name, lang), phone: checked.ok ? undefined : checked.message }
-    setErrors(next)
+    setSubmitted({ name, phone })
     setNotice(null)
     setError(null)
     if (next.name || !checked.ok) return

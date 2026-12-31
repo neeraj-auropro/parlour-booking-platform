@@ -82,6 +82,7 @@ export const customerEn = {
   'profile.phoneField': 'Phone (WhatsApp)',
   'profile.signOutFailed': "Couldn't sign out. Try again.",
   'profile.loadFailed': "Couldn't load your profile.",
+  'home.reviews.anonymous': 'A customer',
   // ── end A ──
 
   // ── LNG-002 group B (menu, pick a time, details, review & request) ──
@@ -106,8 +107,8 @@ export const customerEn = {
   'menu.pickTime': 'Pick a time',
   'menu.droppedOne': "{items} is no longer offered, so it isn't counted.",
   'menu.droppedMany': "{items} are no longer offered, so they aren't counted.",
-  'menu.droppedService': 'a service',
-  'menu.droppedPackage': 'a package',
+  'menu.droppedUnnamed_one': "{count} item you picked is no longer offered, so it isn't counted.",
+  'menu.droppedUnnamed_other': "{count} items you picked are no longer offered, so they aren't counted.",
   'menu.alreadyInPackage': '{service} is already included in {package}.',
   'menu.limitReached': 'You can book up to {max} items at a time. For more, make a second booking.',
   'menu.packageReplacesOne': '{package} already includes {services}, so it was taken off.',

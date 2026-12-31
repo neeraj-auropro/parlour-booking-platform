@@ -151,7 +151,7 @@ describe('LNG-002 bell and notifications in Telugu', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent('3 min ago')
   })
 
-  it('AC-2: what the notice is about (its title, until LNG-004) is shown as written', () => {
+  it('AC-1 (exception): bell item titles stay English until LNG-004 translates messages; the words around them are Telugu', () => {
     const store = fakeBells()
     show(<NotificationsList bell="c1" audience="customer" />, store)
     store.emit('c1', { items: [item('b1', 'confirmed', 2)], unread: 1 })
