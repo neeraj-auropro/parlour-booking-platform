@@ -269,7 +269,7 @@ function showConfirm({
   const slots: SlotStore = {
     now: () => CONFIRM_NOW,
     watch: (cb, onError) => {
-      if (data === 'fail') onError(new Error('denied'))
+      if (data === 'fail') onError()
       else if (data !== 'never') cb(data)
       return () => undefined
     },
