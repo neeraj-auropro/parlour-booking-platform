@@ -188,7 +188,8 @@ On a real phone, at `https://<id>.web.app`:
 
 - [ ] **Telugu reviewed by a native speaker in the family** (C-078). Every Telugu text is an AI draft
       until then:
-      - the app's message file (`te`);
+      - the app's message files (`web-ui/src/i18n/messages/*.te.ts`; LNG-001 drafted the home page, header, tab
+        bar and the Language row);
       - the owner screens;
       - every push, reminder, morning summary and WhatsApp text (LNG-001, LNG-002, LNG-003, LNG-004).
 

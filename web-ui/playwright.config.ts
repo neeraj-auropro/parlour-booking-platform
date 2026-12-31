@@ -2,7 +2,7 @@
 // Safari) for every spec, and tablet and laptop for the owner specs (ADM-006). Run via `npm run test:e2e`, which starts the emulators and seeds them first.
 import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
-import { OWNER_SPECS, WIDE_ONLY } from './e2e/owner-specs'
+import { ALSO_WIDE, OWNER_SPECS, WIDE_ONLY } from './e2e/owner-specs'
 import { ports } from './scripts/ports.mjs'
 
 // Demo config for the app under test: .env if present, otherwise the committed .env.example.
@@ -41,16 +41,16 @@ export default defineConfig({
       testIgnore: ['home-speed.spec.ts', 'install.spec.ts', ...WIDE_ONLY],
     },
     // ADM-006 V-1 (and C-013): every owner spec also runs on a tablet and a laptop; customer specs stay phone-only.
-    // The same definitions as LNG-001's plan, so whichever merges second only extends `testMatch`.
+    // LNG-001 V-6 defined the same two projects for its language layout spec: one pair, reused, never duplicated.
     {
       name: 'tablet',
       use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 }, hasTouch: true },
-      testMatch: [...OWNER_SPECS, ...WIDE_ONLY],
+      testMatch: [...OWNER_SPECS, ...WIDE_ONLY, ...ALSO_WIDE],
     },
     {
       name: 'laptop',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
-      testMatch: [...OWNER_SPECS, ...WIDE_ONLY],
+      testMatch: [...OWNER_SPECS, ...WIDE_ONLY, ...ALSO_WIDE],
     },
   ],
   webServer: {

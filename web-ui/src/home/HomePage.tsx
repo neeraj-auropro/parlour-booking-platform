@@ -1,8 +1,8 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { timeLabel } from '../booking/availability'
 import type { Block } from '../booking/blocks'
 import { DAYS } from '../booking/slots'
+import { useI18n } from '../i18n/useI18n'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
 import { defaultHomeStore, mapsHref, telHref, whatsappHref } from './homeData'
@@ -22,12 +22,13 @@ const CARD = 'flex flex-col gap-2 rounded-card border border-line bg-surface p-4
  * shifts the layout. Replace with the parlour's real photo when she sends one.
  */
 function HeroArt() {
+  const { t } = useI18n()
   const petals = [0, 72, 144, 216, 288]
   return (
     <svg
       viewBox="0 0 160 160"
       role="img"
-      aria-label="Flower illustration"
+      aria-label={t('home.heroArtLabel')}
       className="size-hero-art shrink-0 fill-on-hero stroke-on-hero"
     >
       <circle cx="80" cy="80" r="76" fillOpacity=".14" stroke="none" />
@@ -70,18 +71,21 @@ function HeroArt() {
 }
 
 function Hours({ home }: { home: ParlourHome }) {
+  const { t, fmt } = useI18n()
   const open = DAYS.filter(({ key }) => home.hours[key])
-  if (open.length === 0) return <p className="text-muted">Hours coming soon.</p>
+  if (open.length === 0) return <p className="text-muted">{t('home.hours.soon')}</p>
   return (
     <>
       <dl className="flex flex-col gap-1 text-small">
-        {DAYS.map(({ key, name }) => {
+        {DAYS.map(({ key }) => {
           const day = home.hours[key]
           return (
             <div key={key} className="flex justify-between gap-3">
-              <dt>{name}</dt>
+              <dt>{fmt.weekday(key)}</dt>
               <dd className="text-muted">
-                {day ? `${timeLabel(day.open)} – ${timeLabel(day.close)}` : 'Closed'}
+                {day
+                  ? t('home.hours.range', { open: fmt.time(day.open), close: fmt.time(day.close) })
+                  : t('home.hours.closed')}
               </dd>
             </div>
           )
@@ -89,7 +93,7 @@ function Hours({ home }: { home: ParlourHome }) {
       </dl>
       {home.breaks.map((b) => (
         <p key={b.start} className="text-small text-muted">
-          Break {timeLabel(b.start)} – {timeLabel(b.end)}
+          {t('home.hours.break', { start: fmt.time(b.start), end: fmt.time(b.end) })}
         </p>
       ))}
     </>
@@ -106,6 +110,7 @@ const BADGE: Record<OpenStatus['kind'], string> = {
 const systemNow = () => new Date()
 
 function OpenBadge({ home, blocks, now }: { home: ParlourHome; blocks: Block[]; now: () => Date }) {
+  const { lang } = useI18n()
   const read = () => openStatus(now(), home.hours, home.breaks, blocks)
   const [status, setStatus] = useState(read)
   useEffect(() => {
@@ -124,7 +129,7 @@ function OpenBadge({ home, blocks, now }: { home: ParlourHome; blocks: Block[]; 
   return (
     <p className={`self-start rounded-round px-3 py-1 text-small font-semibold ${BADGE[status.kind]}`}>
       <span aria-hidden="true">● </span>
-      {statusLabel(status)}
+      {statusLabel(status, lang)}
     </p>
   )
 }
@@ -134,11 +139,12 @@ function OpenBadge({ home, blocks, now }: { home: ParlourHome; blocks: Block[]; 
  * and See (the menu). The countdown follows the clock and each card leaves on its own when its offer ends (C-075).
  */
 function OfferCards({ offers, now }: { offers: Offer[]; now: () => Date }) {
+  const { lang, t } = useI18n()
   const at = useOfferClock(now, offers)
   const shown = activeOffers(offers, at)
   if (!shown.length) return null
   return (
-    <section aria-label="Offers" className="flex flex-col gap-3">
+    <section aria-label={t('home.offers.label')} className="flex flex-col gap-3">
       {shown.map((o) => (
         <article
           key={o.id}
@@ -149,14 +155,14 @@ function OfferCards({ offers, now }: { offers: Offer[]; now: () => Date }) {
             <p id={`offer-${o.id}`} className="font-semibold">
               {o.title}
             </p>
-            <p className="text-small text-muted">{endsInLabel(o.endsAt.getTime() - at.getTime())}</p>
+            <p className="text-small text-muted">{endsInLabel(o.endsAt.getTime() - at.getTime(), lang)}</p>
           </div>
           <Link
             to="/menu"
-            aria-label={`See: ${o.title}`}
+            aria-label={t('home.offers.seeLabel', { title: o.title })}
             className={`${BASE_CONTROL} shrink-0 border-line bg-surface text-ink`}
           >
-            See
+            {t('home.offers.see')}
           </Link>
         </article>
       ))}
@@ -170,25 +176,26 @@ function OfferCards({ offers, now }: { offers: Offer[]; now: () => Date }) {
  * only that link shows.
  */
 function CustomerReviews({ reviews }: { reviews: HomeReview[] }) {
+  const { t } = useI18n()
   if (!reviews.length)
     return (
       <Link to="/gallery" className="self-start font-semibold text-primary underline">
-        See our work in the Gallery
+        {t('home.reviews.galleryOnly')}
       </Link>
     )
   return (
     <section aria-labelledby="reviews-title" className="flex min-w-0 flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="reviews-title" className="font-heading text-title">
-          What customers say
+          {t('home.reviews.title')}
         </h2>
         <Link to="/gallery" className="font-semibold text-primary underline">
-          Gallery
+          {t('home.reviews.gallery')}
         </Link>
       </div>
       {/* It scrolls sideways, so it takes focus: arrow keys scroll it (axe: scrollable-region-focusable). */}
       <ul
-        aria-label="Reviews"
+        aria-label={t('home.reviews.listLabel')}
         tabIndex={0}
         className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-primary"
       >
@@ -196,7 +203,7 @@ function CustomerReviews({ reviews }: { reviews: HomeReview[] }) {
           <li key={r.id} className={`${CARD} w-4/5 max-w-80 shrink-0 snap-start`}>
             <span
               role="img"
-              aria-label={`${String(r.rating)} out of 5 stars`}
+              aria-label={t('home.reviews.starsLabel', { count: r.rating })}
               className="text-heading text-primary"
             >
               {'★'.repeat(r.rating) + '☆'.repeat(5 - r.rating)}
@@ -216,6 +223,7 @@ function CustomerReviews({ reviews }: { reviews: HomeReview[] }) {
  * The open-now badge is CX-003, offers CX-004, reviews CX-008; popular services and install are CX-002, CX-013.
  */
 export function HomePage() {
+  const { t } = useI18n()
   const injected = useContext(HomeStoreContext)
   const store = useMemo(() => injected ?? defaultHomeStore(), [injected])
   // undefined = loading; null = not set up yet
@@ -240,8 +248,8 @@ export function HomePage() {
 
   const loading = home === undefined && !failed
   // On an error the real name is unknown: greet rather than show the placeholder as if it were her name.
-  const name = failed ? 'Welcome' : home?.name || FALLBACK_NAME
-  const tagline = home?.tagline || 'Beauty care, by appointment'
+  const name = failed ? t('home.welcome') : home?.name || FALLBACK_NAME
+  const tagline = home?.tagline || t('home.taglineDefault')
   const tel = home ? telHref(home.phone) : null
   const wa = home ? whatsappHref(home.phone) : null
 
@@ -251,7 +259,7 @@ export function HomePage() {
       <header className="flex h-skeleton items-center">
         {loading ? (
           <div className="w-1/2">
-            <Skeleton lines={1} label="Loading the parlour's name" />
+            <Skeleton lines={1} label={t('home.loadingNameLabel')} />
           </div>
         ) : (
           <h1 className="line-clamp-2 font-heading text-heading">{name}</h1>
@@ -266,13 +274,13 @@ export function HomePage() {
         <h2 id="hero-title" className="line-clamp-2 h-hero-title font-heading text-display">
           {tagline}
         </h2>
-        <p>See real free times and request a booking in a minute. No account needed.</p>
+        <p>{t('home.heroText')}</p>
         <div className="flex items-end justify-between gap-3">
           <Link
             to="/menu"
             className={`${BASE_CONTROL} mb-5 border-transparent bg-on-hero text-hero-from focus-visible:outline-on-hero`}
           >
-            Book now
+            {t('home.bookNow')}
           </Link>
           <HeroArt />
         </div>
@@ -280,8 +288,8 @@ export function HomePage() {
 
       {failed && (
         <ErrorState
-          title="Couldn't load the parlour's details."
-          message="Check your connection and try again."
+          title={t('home.error.title')}
+          message={t('common.retryHint')}
           onRetry={() => {
             setFailed(false)
             setAttempt((n) => n + 1)
@@ -289,7 +297,7 @@ export function HomePage() {
         />
       )}
 
-      {loading && <Skeleton lines={3} label="Loading timings and location" />}
+      {loading && <Skeleton lines={3} label={t('home.loadingDetailsLabel')} />}
 
       {home !== undefined && (
         <>
@@ -299,10 +307,10 @@ export function HomePage() {
               {tel && (
                 <a
                   href={tel}
-                  aria-label="Call the parlour"
+                  aria-label={t('home.callLabel')}
                   className={`${BASE_CONTROL} flex-1 bg-primary text-primary-ink`}
                 >
-                  Call
+                  {t('home.call')}
                 </a>
               )}
               {wa && (
@@ -310,10 +318,10 @@ export function HomePage() {
                   href={wa}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Chat on WhatsApp (opens WhatsApp)"
+                  aria-label={t('home.whatsappLabel')}
                   className={`${BASE_CONTROL} flex-1 border-line bg-surface text-ink`}
                 >
-                  WhatsApp
+                  {t('home.whatsapp')}
                 </a>
               )}
             </div>
@@ -327,14 +335,14 @@ export function HomePage() {
             <>
               <section aria-labelledby="hours-title" className={CARD}>
                 <h2 id="hours-title" className="font-heading text-title">
-                  Hours
+                  {t('home.hours.title')}
                 </h2>
                 <Hours home={home} />
               </section>
               {home.area && (
                 <section aria-labelledby="where-title" className={CARD}>
                   <h2 id="where-title" className="font-heading text-title">
-                    Location
+                    {t('home.location.title')}
                   </h2>
                   <p>{home.area}</p>
                   <a
@@ -343,16 +351,14 @@ export function HomePage() {
                     rel="noopener noreferrer"
                     className="self-start font-semibold text-primary underline"
                   >
-                    Get directions<span className="sr-only"> (opens Google Maps)</span>
+                    {t('home.location.directions')}
+                    <span className="sr-only">{t('home.location.directionsHint')}</span>
                   </a>
                 </section>
               )}
             </>
           ) : (
-            <EmptyState
-              title="Hours coming soon."
-              text="The parlour is setting up. You can still look at the services."
-            />
+            <EmptyState title={t('home.hours.soon')} text={t('home.setup.text')} />
           )}
         </>
       )}

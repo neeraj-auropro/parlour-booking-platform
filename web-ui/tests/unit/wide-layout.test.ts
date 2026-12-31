@@ -122,17 +122,18 @@ interface Project {
 describe('ADM-006 V-1: tablet and laptop projects run every owner spec', () => {
   it('V-1: tablet (768x1024) and laptop (1280x800) run every owner spec; the phone projects are unchanged', async () => {
     const config = (await import('../../playwright.config')).default as { projects: Project[] }
-    const { OWNER_SPECS, PHONE_ONLY, WIDE_ONLY } = await import('../../e2e/owner-specs')
+    const { ALSO_WIDE, OWNER_SPECS, PHONE_ONLY, WIDE_ONLY } = await import('../../e2e/owner-specs')
     const by = (n: string) => config.projects.find((p) => p.name === n)
     const tablet = by('tablet')
     const laptop = by('laptop')
     expect(tablet?.use?.viewport).toEqual({ width: 768, height: 1024 })
     expect(tablet?.use?.hasTouch).toBe(true)
     expect(laptop?.use?.viewport).toEqual({ width: 1280, height: 800 })
-    for (const p of [tablet, laptop]) expect(p?.testMatch).toEqual([...OWNER_SPECS, ...WIDE_ONLY])
+    for (const p of [tablet, laptop])
+      expect(p?.testMatch).toEqual([...OWNER_SPECS, ...WIDE_ONLY, ...ALSO_WIDE])
 
     // every listed file exists
-    const all = [...OWNER_SPECS, ...WIDE_ONLY, ...Object.keys(PHONE_ONLY)]
+    const all = [...OWNER_SPECS, ...WIDE_ONLY, ...ALSO_WIDE, ...Object.keys(PHONE_ONLY)]
     expect(all.filter((f) => !existsSync(path.join(WEB, 'e2e', f)))).toEqual([])
     // every spec that opens an owner screen is either run wide or listed phone-only with a reason
     const specs = readdirSync(path.join(WEB, 'e2e')).filter((f) => f.endsWith('.spec.ts'))

@@ -6,6 +6,7 @@ import { firebaseBackend } from '../auth/firebaseBackend'
 import { useAuth } from '../auth/useAuth'
 import { ErrorState, Skeleton } from '../ui'
 import { OwnerLayout } from './OwnerLayout'
+import { FixedLanguage } from '../i18n/I18nProvider'
 import { OwnerSignIn } from './OwnerSignIn'
 
 /**
@@ -18,6 +19,16 @@ import { OwnerSignIn } from './OwnerSignIn'
 const SIGNED_OUT_PARAM = 'signedout'
 
 export function OwnerGate() {
+  // LNG-001 (Q3): the owner area and owner sign-in stay English (lang="en") whatever language a customer chose on
+  // this phone, until LNG-003 translates them and gives the owner her own choice.
+  return (
+    <FixedLanguage lang="en">
+      <OwnerArea />
+    </FixedLanguage>
+  )
+}
+
+function OwnerArea() {
   const injected = useContext(AuthBackendContext)
   const backend = useMemo(() => injected ?? firebaseBackend(), [injected])
   const auth = useAuth(backend)

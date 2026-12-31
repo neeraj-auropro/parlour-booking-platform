@@ -1,8 +1,10 @@
 // CX-003: whether the parlour is open now, from the weekly hours (SET-006), the daily break (SET-007) and
 // blocked dates and times (SET-008, taken from blocks.ts as C-032 requires). All in the parlour's time.
-import { timeLabel } from '../booking/availability'
 import { dayClosure, timeClosures, type Block } from '../booking/blocks'
 import { dayOf, parlourDate, PARLOUR_TIME_ZONE, type Break, type WeekHours } from '../booking/slots'
+import { translate } from '../i18n/catalogue'
+import { formatter } from '../i18n/format'
+import type { Language } from '../i18n/languages'
 
 export type OpenStatus =
   { kind: 'open'; until: string; closing: boolean } | { kind: 'opens'; at: string } | { kind: 'closed' }
@@ -63,9 +65,14 @@ export function openStatus(
   return next ? { kind: 'opens', at: toHHMM(next.start) } : { kind: 'closed' }
 }
 
-/** What the badge says: "Open now · closes 8:00 PM", "Open now · until 1:30 PM", "Opens at 10:00 AM", "Closed today". */
-export function statusLabel(s: OpenStatus): string {
-  if (s.kind === 'open') return `Open now · ${s.closing ? 'closes' : 'until'} ${timeLabel(s.until)}`
-  if (s.kind === 'opens') return `Opens at ${timeLabel(s.at)}`
-  return 'Closed today'
+/**
+ * What the badge says: "Open now · closes 8:00 PM", "Open now · until 1:30 PM", "Opens at 10:00 AM", "Closed today";
+ * in Telugu with the digits 0–9 (LNG-001 AC-5).
+ */
+export function statusLabel(s: OpenStatus, lang: Language = 'en'): string {
+  const time = formatter(lang).time
+  if (s.kind === 'open')
+    return translate(lang, s.closing ? 'home.open.closes' : 'home.open.until', { time: time(s.until) })
+  if (s.kind === 'opens') return translate(lang, 'home.open.opensAt', { time: time(s.at) })
+  return translate(lang, 'home.open.closedToday')
 }

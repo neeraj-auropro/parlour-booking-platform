@@ -8,6 +8,21 @@
 @import '@fontsource-variable/inter';
 @import './tokens.css';
 
+/* LNG-001 V-5: Telugu text in Noto Sans Telugu (OFL-1.1, self-hosted, Rs 0). Only the Telugu subset is shipped, and
+   unicode-range means a page with no Telugu on it never downloads it. The package's own CSS (every subset) is not
+   imported on purpose. */
+@font-face {
+  font-family: 'Noto Sans Telugu Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/noto-sans-telugu/files/noto-sans-telugu-telugu-wght-normal.woff2')
+    format('woff2-variations');
+  /* the Telugu block and the two Indic full stops only: an emoji joiner or zero-width space on an English page must
+     not pull in 121 kB */
+  unicode-range: U+0C00-0C7F, U+0964-0965;
+}
+
 @theme inline {
   /* ADM-006: the owner layout's one breakpoint, `wide:` = 48rem = --wide (768px) in tokens.css. Of Tailwind's
      defaults only `sm:` (40rem) stays, because customer screens already use it and must not change (V-2). */

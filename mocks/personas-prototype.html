@@ -65,6 +65,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---- app ---- */
 .top { display: flex; align-items: center; gap: 12px; padding: 16px 16px 8px; }
 .top h1 { font: 600 20px/1.2 var(--font-display); margin: 0; flex: 1; }
+/* LNG-001: the language button (customer screens, left of the bell) and its menu; each language in its own script */
+.lang-wrap { position: relative; }
+.lang-btn { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: var(--radius-pill);
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; white-space: nowrap; }
+.lang-btn svg { width: 18px; height: 18px; }
+.lang-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; display: flex; flex-direction: column; min-width: 160px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow); padding: 4px; }
+.lang-menu button { min-height: var(--tap); text-align: left; padding: 0 12px; border: 0; background: none; color: var(--ink); font: inherit; border-radius: 8px; }
+.lang-menu button[aria-checked="true"] { color: var(--primary); font-weight: 600; }
+.lang-row { display: flex; gap: 8px; }
+.lang-row button { flex: 1; min-height: var(--tap); border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; }
+.lang-row button[aria-checked="true"] { border-color: var(--primary); color: var(--primary); font-weight: 600; }
 .icon-btn { width: var(--tap); height: var(--tap); border-radius: var(--radius-pill); border: 1px solid var(--line);
   background: var(--surface); display: grid; place-items: center; cursor: pointer; flex: none; }
 .content { flex: 1; padding: 8px 16px 96px; display: flex; flex-direction: column; gap: 16px; }
@@ -268,6 +280,7 @@ const total = ids => ids.reduce((t, id) => t + svc(id).price, 0);
 const mins = ids => ids.reduce((t, id) => t + svc(id).mins, 0);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ICON = {
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>',
   back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
@@ -280,13 +293,13 @@ const ICON = {
 };
 
 /* ---- state (in memory only; the real app keeps this in Firestore) ---- */
-const S = { cart: ["s1", "s5"], day: 1, slot: "11:30 AM", signedIn: false, theme: "auto", toast: "",
+const S = { cart: ["s1", "s5"], day: 1, slot: "11:30 AM", signedIn: false, theme: "auto", lang: "en", langOpen: false, toast: "",
             requests: SAMPLE.bookings.filter(b => b.status === "Requested").map(b => b.id), statusOf: {} };
 
 /* ---- screens ---- */
 const SCREENS = {
   /* customer */
-  home: { p: "customer", t: "Home", tab: "home", stories: "CX-001 CX-003 CX-004 CX-008 CX-013" },
+  home: { p: "customer", t: "Home", tab: "home", stories: "CX-001 CX-003 CX-004 CX-008 CX-013 LNG-001" },
   menu: { p: "customer", t: "Services & prices", tab: "menu", stories: "BKG-001 CX-002", states: true },
   "book-slots": { p: "customer", t: "Pick a time", stories: "BKG-002 BKG-013", states: true },
   "book-details": { p: "customer", t: "Your details", stories: "ACC-003" },
@@ -295,8 +308,8 @@ const SCREENS = {
   "my-bookings": { p: "customer", t: "My bookings", tab: "bookings", stories: "CX-010 CX-011", states: true },
   gallery: { p: "customer", t: "Gallery & reviews", stories: "CX-005 CX-006" },
   notifications: { p: "customer", t: "Notifications", stories: "NTF-001 NTF-002" },
-  "sign-in": { p: "customer", t: "Sign in", tab: "me", stories: "ACC-004" },
-  profile: { p: "customer", t: "Profile", tab: "me", stories: "ACC-005" },
+  "sign-in": { p: "customer", t: "Sign in", tab: "me", stories: "ACC-004 LNG-001" },
+  profile: { p: "customer", t: "Profile", tab: "me", stories: "ACC-005 LNG-001" },
   "not-found": { p: "customer", t: "Page not found", stories: "FND-005" },
   /* owner */
   "owner-sign-in": { p: "owner", t: "Owner sign in", stories: "ACC-001 ACC-002" },
@@ -317,8 +330,26 @@ const SCREENS = {
 };
 
 function topBar(title, back) {
+  const customer = SCREENS[current()].p === "customer";
   return `<header class="top">${back ? `<a class="icon-btn" href="#${back}" aria-label="Back">${ICON.back}</a>` : ""}
-    <h1>${esc(title)}</h1></header>`;
+    <h1>${esc(title)}</h1>${customer ? langButton() : ""}</header>`;
+}
+/* LNG-001 (C-082): English and Telugu, each named in its own script; a pick changes the screen at once, no reload.
+   The prototype keeps its English texts; the app shows Telugu texts (AI drafts until reviewed). */
+const LANG_NAME = { en: "English", te: "తెలుగు" };
+function setLang(l) { S.lang = l; S.langOpen = false; render(); }
+function langButton() {
+  return `<div class="lang-wrap"><button class="lang-btn" data-lang-button aria-haspopup="menu" aria-expanded="${S.langOpen}"
+    aria-label="Language: ${LANG_NAME[S.lang]}. Change language" onclick="S.langOpen=!S.langOpen;render()">${ICON.globe}<span lang="${S.lang}">${LANG_NAME[S.lang]}</span></button>
+    ${S.langOpen ? `<div class="lang-menu" role="menu" aria-label="Choose a language">
+      <button role="menuitemradio" aria-checked="${S.lang === "en"}" lang="en" onclick="setLang('en')">English</button>
+      <button role="menuitemradio" aria-checked="${S.lang === "te"}" lang="te" onclick="setLang('te')">తెలుగు</button></div>` : ""}</div>`;
+}
+function langRow() {
+  return `<div class="field"><span class="small"><b>Language</b></span>
+    <div class="lang-row" role="radiogroup" aria-label="Language">
+      <button role="radio" aria-checked="${S.lang === "en"}" lang="en" onclick="setLang('en')">English</button>
+      <button role="radio" aria-checked="${S.lang === "te"}" lang="te" onclick="setLang('te')">తెలుగు</button></div></div>`;
 }
 function customerTabs(active) {
   const t = [["home", "Home", ICON.home], ["menu", "Services", ICON.menu], ["my-bookings", "Bookings", ICON.cal, "bookings"],
@@ -468,13 +499,14 @@ const VIEW = {
     return `${topBar("Sign in")}<div class="content" style="justify-content:center"><div class="card" style="text-align:center">
       <p class="h2">Rebook in two taps</p><p class="muted">Sign in to see your bookings and get reminders. You can always book as a guest.</p>
       <button class="btn primary block" onclick="S.signedIn=true;location.hash='profile'">Continue with Google</button>
-      <a class="btn ghost block" href="#menu">Continue as guest</a></div></div>${customerTabs("me")}`;
+      <a class="btn ghost block" href="#menu">Continue as guest</a></div>${langRow()}</div>${customerTabs("me")}`;
   },
   profile() {
     return `${topBar("Profile")}<div class="content"><div class="row"><div class="avatar">P</div><div><b>Priya</b><div class="small muted">priya@example.com</div></div></div>
       <div class="field"><label for="pp">Phone (WhatsApp)</label><input id="pp" value="98xxxxxx12"></div>
       <a class="card row" href="#notifications" style="text-decoration:none;color:inherit"><span style="flex:1">Notifications</span>›</a>
       <a class="card row" href="#my-bookings" style="text-decoration:none;color:inherit"><span style="flex:1">My bookings</span>›</a>
+      ${langRow()}
       <button class="btn secondary block" onclick="S.signedIn=false;location.hash='sign-in'">Sign out</button></div>${customerTabs("me")}`;
   },
   "not-found"() {

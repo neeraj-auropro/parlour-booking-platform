@@ -4,6 +4,7 @@ import { replaceLocation } from '../app/reload'
 import type { AuthBackend, AuthUser } from '../auth/backend'
 import type { CustomerStore } from '../booking/customerStore'
 import { checkName, checkPhone, formatPhone } from '../booking/phone'
+import { LanguageRow } from '../i18n/LanguagePicker'
 import { Button, ErrorState, Skeleton, TextField } from '../ui'
 
 /**
@@ -150,6 +151,8 @@ export function Profile({ user, auth, store }: { user: AuthUser; auth: AuthBacke
       >
         My bookings <span aria-hidden="true">›</span>
       </Link>
+      {/* LNG-001 AC-2 */}
+      <LanguageRow />
       <Button variant="secondary" block onClick={() => void signOut()}>
         Sign out
       </Button>

@@ -43,3 +43,6 @@ export const PHONE_ONLY: Record<string, string> = {
 
 /** Specs that only make sense on wide screens (never run on the phones). */
 export const WIDE_ONLY: string[] = ['owner-wide.spec.ts', 'customer-wide.spec.ts']
+
+/** Other specs that also run at tablet and laptop width (and on the phones): LNG-001 V-6's language layout. */
+export const ALSO_WIDE: string[] = ['language-layout.spec.ts']
