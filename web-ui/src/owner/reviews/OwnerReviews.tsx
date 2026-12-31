@@ -126,7 +126,7 @@ export function OwnerReviews() {
           <h2 id={`reviews-${key}`} className="font-heading text-title">
             {`${title} (${String(list.length)})`}
           </h2>
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-3 wide:grid wide:grid-cols-2 wide:items-start">
             {list.map((r, i) => {
               const next = (list.at(i + 1) ?? (i > 0 ? list.at(i - 1) : undefined))?.id
               return (

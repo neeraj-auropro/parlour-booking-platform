@@ -65,7 +65,10 @@ export function OwnerCustomers() {
         <p role="status" className="sr-only">
           {shown.length === 1 ? '1 customer' : `${String(shown.length)} customers`}
         </p>
-        <ul aria-label="Customers" className="flex flex-col gap-2">
+        <ul
+          aria-label="Customers"
+          className="flex flex-col gap-2 wide:grid wide:grid-cols-2 wide:items-start"
+        >
           {shown.map((r) => (
             <li key={r.id}>
               <Link

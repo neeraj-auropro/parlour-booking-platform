@@ -156,7 +156,10 @@ export function OwnerEarnings() {
               <h3 id="earnings-top" className="font-semibold">
                 Top services by revenue
               </h3>
-              <ul aria-labelledby="earnings-top" className="flex flex-col gap-3">
+              <ul
+                aria-labelledby="earnings-top"
+                className="flex flex-col gap-3 wide:grid wide:grid-cols-2 wide:items-start"
+              >
                 {s.top.map((t) => (
                   <li key={t.name} className="flex flex-col gap-1">
                     <span className="flex flex-wrap justify-between gap-x-3 text-small">

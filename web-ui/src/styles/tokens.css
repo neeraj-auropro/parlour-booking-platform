@@ -53,6 +53,14 @@
   --shadow: 0 1px 2px rgba(43, 30, 36, 0.06), 0 8px 24px rgba(43, 30, 36, 0.06);
   --tap: 48px;
   --content-max: 400px; /* prototype .phone max-width: dialogs and page content */
+  /* ADM-006: the one breakpoint. From 768px (48rem, `wide:` in index.css, which needs the literal) the owner
+     screens use the wider space: a side navigation and content up to --owner-max. Phones are unchanged. */
+  --wide: 768px;
+  --owner-max: 1200px; /* readable maximum width of the owner content beside the side navigation */
+  --nav-w: calc(var(--tap) * 4.5); /* the owner side navigation's width */
+  --owner-rows: auto 1fr; /* wide owner grid rows: the bell row as tall as it needs, the content takes the rest */
+  /* space kept below the content for the bottom tab bar (toast offset, scroll padding); none on wide owner screens */
+  --above-tabbar: calc(var(--tap) + var(--space-6) + var(--space-2) + env(safe-area-inset-bottom));
   --dialog-max-h: 90dvh; /* a dialog taller than this scrolls inside (the page behind is locked) */
   --motion: 180ms;
 }

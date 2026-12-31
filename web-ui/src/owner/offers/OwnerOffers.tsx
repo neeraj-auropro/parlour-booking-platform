@@ -187,7 +187,7 @@ export function OwnerOffers() {
             {running.length === 0 ? (
               <p className="text-muted">No offer running right now.</p>
             ) : (
-              <ul className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-3 wide:grid wide:grid-cols-2 wide:items-start">
                 {running.map((o) => (
                   <li
                     key={o.id}
@@ -228,7 +228,7 @@ export function OwnerOffers() {
               <h2 id="ended-title" className="font-heading text-title">
                 Ended
               </h2>
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col gap-2 wide:grid wide:grid-cols-2 wide:items-start">
                 {ended.map((o) => (
                   <li
                     key={o.id}

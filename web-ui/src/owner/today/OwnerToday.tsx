@@ -86,7 +86,7 @@ export function OwnerToday() {
     body = (
       <>
         {error}
-        <dl className="grid grid-cols-2 gap-3">
+        <dl className="grid grid-cols-2 gap-3 wide:grid-cols-4">
           <div className="rounded-card border border-line bg-surface p-3">
             <dt className="text-small text-muted">Booked today</dt>
             <dd className="font-heading text-title">{booked}</dd>
@@ -100,7 +100,10 @@ export function OwnerToday() {
           Today's appointments
         </h2>
         {rows.length ? (
-          <ul aria-labelledby="appointments" className="flex flex-col gap-3">
+          <ul
+            aria-labelledby="appointments"
+            className="flex flex-col gap-3 wide:grid wide:grid-cols-2 wide:items-start"
+          >
             {rows.map((a) => (
               <li key={a.id}>
                 <Link
