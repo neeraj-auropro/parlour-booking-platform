@@ -30,6 +30,9 @@ export function CustomerLayout({ children }: { children?: ReactNode }) {
         <LanguageButton />
         <Suspense fallback={null}>
           <CustomerBell />
+        </Suspense>
+        {/* its own boundary: the bell never waits for it */}
+        <Suspense fallback={null}>
           <LanguageSync />
         </Suspense>
       </header>

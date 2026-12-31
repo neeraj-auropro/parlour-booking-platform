@@ -39,12 +39,12 @@ export default defineConfig({
     {
       name: 'tablet',
       use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 }, hasTouch: true },
-      testMatch: /language-.*\.spec\.ts/,
+      testMatch: /language-layout.spec.ts/,
     },
     {
       name: 'laptop',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
-      testMatch: /language-.*\.spec\.ts/,
+      testMatch: /language-layout.spec.ts/,
     },
   ],
   webServer: {

@@ -55,8 +55,20 @@ export default function LanguageSync() {
 
   useEffect(() => {
     if (changedBy !== 'user' || !uid || !store) return
-    if (record.current?.uid !== uid || !record.current.exists) return
-    store.save(uid, lang).catch(() => undefined)
+    const known = record.current?.uid === uid ? record.current : null
+    if (!known) return // still reading: the read saves her pick when it answers
+    if (known.exists) {
+      store.save(uid, lang).catch(() => undefined)
+      return
+    }
+    // no record when she signed in, but she may have saved her details since (ACC-005): look again
+    store.load(uid).then(
+      (r) => {
+        record.current = { uid, exists: r.exists }
+        if (r.exists) store.save(uid, lang).catch(() => undefined)
+      },
+      () => undefined,
+    )
   }, [lang, changedBy, uid, store])
 
   return null

@@ -45,6 +45,10 @@ service cloud.firestore {
         && d.guest == (request.auth.token.firebase.sign_in_provider == 'anonymous')
         && d.updatedAt == request.time;
     }
+    // LNG-001: her language, English or Telugu (C-078); absent until she picks one.
+    function validLanguage(d) {
+      return !('language' in d) || d.language in ['en', 'te'];
+    }
     // The count itself (+1) is checked by the booking's own rule (closing). Owner-only: that it is this customer's
     // booking is left to her app, which always pairs them (C-043, accepted like freeing holds).
     function noShowCounted(uid, before, after) {
@@ -59,11 +63,17 @@ service cloud.firestore {
       allow get: if isSelf(uid) || isOwner();
       allow list: if isOwner();
       allow create: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(['name', 'phone', 'guest', 'updatedAt'])
-        && validDetails(request.resource.data);
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'guest', 'updatedAt', 'language'])
+        && validDetails(request.resource.data) && validLanguage(request.resource.data);
       allow update: if isSelf(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'guest', 'updatedAt'])
-        && validDetails(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'phone', 'guest', 'updatedAt', 'language'])
+        && validDetails(request.resource.data) && validLanguage(request.resource.data)
+        // LNG-001 AC-4: or only her language, with no other key: a guest who linked Google keeps `guest: true` on
+        // her record (D-008), which validDetails would refuse, and a preference needs no server time.
+        || isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['language'])
+        && request.resource.data.language in ['en', 'te']
         // BKG-010: the owner adds exactly one no-show, naming (in lastNoShow) her booking marked No-show in the
         // same write.
         || isOwner() && noShowCounted(uid, resource.data, request.resource.data);

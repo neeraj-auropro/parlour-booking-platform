@@ -80,6 +80,25 @@ describe('language on her record (LNG-001 AC-4)', () => {
     expect(localStorage.getItem(LANG_KEY)).toBe('te')
   })
 
+  it('AC-4: a record made after she signed in (she saved her details) gets her next change', async () => {
+    const answers = [
+      { exists: false, language: undefined },
+      { exists: true, language: undefined },
+    ]
+    const store = {
+      load: vi.fn(() => Promise.resolve(answers.shift() ?? { exists: true, language: undefined })),
+      save: vi.fn(() => Promise.resolve()),
+    }
+    setup(store)
+    await waitFor(() => {
+      expect(store.load).toHaveBeenCalledTimes(1)
+    })
+    await userEvent.click(screen.getByRole('radio', { name: 'తెలుగు' }))
+    await waitFor(() => {
+      expect(store.save).toHaveBeenCalledWith('priya', 'te')
+    })
+  })
+
   it('AC-4: with no session nothing is read or written', async () => {
     const store = fake({ exists: true, language: 'te' })
     setup(store, null)

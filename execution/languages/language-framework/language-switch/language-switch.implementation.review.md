@@ -433,4 +433,30 @@ through the tokens.
   - `tests/unit/playwright-projects.test.ts` (V-6): the tablet/laptop test fails; the phones-unchanged guard passes.
   - `tests/rules/language.test.ts` (AC-4, V-3): written, type-checked and linted; **not yet run** (needs the emulator,
     next window).
-- Next: LanguagePicker/LanguageSync/I18nProvider/catalogue unit tests, prototype (V-7), e2e specs, then the code.
+- 2027-01-01 (window from 00:44): origin/dev unchanged since `27b181a`, nothing to merge.
+- **More red first:** `catalogue.test.ts` (V-1, 1 of 10 failing against a throwing `translate`; the per-area data checks
+  pass on the data), `I18nProvider.test.tsx` (V-4, AC-1: 4/4), `LanguagePicker.test.tsx` (AC-2: 4/4),
+  `LanguageSync.test.tsx` (AC-4: 5/5), `home/home-language.test.tsx` (AC-2, AC-5: 3/3), `tests/unit/language-static`
+  (V-4 index.html script fails; V-2 guard passes). 21 failing in all, seen at 00:53.
+- **V-7** was written before the prototype edit but first run after it; run against the prototype before commit
+  `704c722` (`git show 704c722^:mocks/personas-prototype.html`) it fails, and passes after.
+- **Built** (commit `b1ee255` and after):
+  - `src/i18n/`: `languages`, `choose`, `translate`, `format`, `catalogue`, message files (8), `useI18n`,
+    `I18nProvider` + `FixedLanguage`, `LanguagePicker` (`LanguageButton`, `LanguageRow`), `languageStore`,
+    `firebaseLanguageStore`, `LanguageSync` (lazy, its own Suspense boundary).
+  - `main.tsx` wraps the app; `CustomerLayout` header button, lazy sync, translated tab bar; `MePage`/`Profile` Language row;
+    `HomePage`, `openNow.statusLabel(s, lang)`, `offers.endsInLabel(ms, lang)` (English unchanged by default);
+    `OwnerGate` inside `<FixedLanguage lang="en">` (Q3).
+  - `index.html` `<script data-lang>`; `index.css` Telugu `@font-face` (Telugu subset, own `unicode-range`);
+    `tokens.css` font stacks; `firestore.rules` `customers/{uid}` language (create, details update, language-only branch).
+  - Playwright `tablet` 768×1024 and `laptop` 1280×800 projects, matching `language-layout.spec.ts` only.
+  - `src/test/fakeAuth.ts` now keeps any number of listeners, as `onAuthStateChanged` does: with one listener the new
+    LanguageSync watcher replaced the bell's, which failed `push.test.tsx` V-1 (the bell vanished). Found by the full
+    unit run, fixed, 13/13 since.
+  - Docs: C-093 (Q1–Q3 answers and the market-practice decisions), `specs/architecture.md` language values,
+    GO-LIVE §8 file list.
+- **Design note, effect order:** a child's effects run before its parent's, so on a direct visit to `/owner` the
+  provider would have set `lang="te"` after the owner area set `en`. The provider keeps a "held" language that
+  FixedLanguage sets and releases; tested ("an owner screen opened directly keeps lang=en").
+- **Edge case handled:** if she picks a language before her record has loaded, her pick wins and is saved; the record
+  does not undo it.

@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
+import { translate } from '../src/i18n/catalogue'
 import { ports } from '../scripts/ports.mjs'
 
 const PORT = ports().install // 5176 unless PARLOUR_PORT_BASE moves it
@@ -84,6 +85,34 @@ test('AC-1: the production build is installable on Android Chrome (no installabi
 })
 
 const OFFLINE = "You're offline. Booking needs internet — you can still look around."
+
+test('LNG-001 V-5: installed and offline, Telugu still has its font (cached by the service worker)', async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript("localStorage.setItem('parlour-lang', 'te')")
+  await page.goto(URL_)
+  await page.evaluate('navigator.serviceWorker.ready.then(() => true)')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        "caches.keys().then((k) => Promise.all(k.map((n) => caches.open(n).then((c) => c.keys())))).then((r) => r.flat().some((q) => q.url.includes('noto-sans-telugu')))",
+      ),
+    )
+    .toBe(true)
+  await context.setOffline(true)
+  try {
+    await page.reload()
+    await expect(page.getByRole('link', { name: translate('te', 'home.bookNow') })).toBeVisible()
+    expect(
+      await page.evaluate(
+        "document.fonts.ready.then(() => [...document.fonts].some((f) => f.family.includes('Noto Sans Telugu') && f.status === 'loaded'))",
+      ),
+    ).toBe(true)
+  } finally {
+    await context.setOffline(false)
+  }
+})
 
 test('V-1: after one visit, offline, the app shell opens and says booking needs internet', async ({
   page,
