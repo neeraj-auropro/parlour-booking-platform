@@ -12,19 +12,22 @@ export type FakeAuth = AuthBackend & {
  * a new listener immediately receives the current user (once one has been emitted).
  */
 export function fakeAuth(roles: Record<string, string | null> = { owner: 'owner' }): FakeAuth {
-  let listener: ((u: AuthUser | null) => void) | undefined
+  // like onAuthStateChanged, any number of listeners (the bell and LanguageSync both watch)
+  const listeners = new Set<(u: AuthUser | null) => void>()
   let current: AuthUser | null | undefined
   const revoked = new Set<() => void>()
   const emit = (u: AuthUser | null) => {
     current = u
-    listener?.(u)
+    ;[...listeners].forEach((cb) => {
+      cb(u)
+    })
   }
   return {
     watch(cb) {
-      listener = cb
+      listeners.add(cb)
       if (current !== undefined) cb(current)
       return () => {
-        listener = undefined
+        listeners.delete(cb)
       }
     },
     signIn: vi.fn(async (email: string) => {

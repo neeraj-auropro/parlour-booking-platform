@@ -31,7 +31,7 @@
 | `blocks` | closed dates/times + public reason | everyone | owner |
 | `slots/{date}` | held count per start time | everyone | transaction only |
 | `bookings` | customer, services, price snapshot, time, status, history | that customer, owner | customer (create/cancel), owner (decide) |
-| `customers` | name, phone, language (LNG-001), visit stats | that customer, owner | that customer, owner |
+| `customers` | name, phone, language (LNG-001: `'en'` or `'te'`, set by her; absent until she picks one), visit stats | that customer, owner | that customer, owner |
 | `customerNotes` | private owner notes | owner | owner |
 | `notifications/{uid}/items` | bell items | that user | system |
 | `reviews` | rating, comment, approved flag | approved: everyone | customer (own booking), owner (approve) |

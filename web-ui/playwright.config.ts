@@ -35,6 +35,17 @@ export default defineConfig({
       use: { ...devices['iPhone 14'] },
       testIgnore: ['home-speed.spec.ts', 'install.spec.ts'],
     },
+    // LNG-001 V-6: tablet and laptop widths, for the language layout only, so the rest of the suite is not doubled.
+    {
+      name: 'tablet',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 }, hasTouch: true },
+      testMatch: /language-layout.spec.ts/,
+    },
+    {
+      name: 'laptop',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+      testMatch: /language-layout.spec.ts/,
+    },
   ],
   webServer: {
     command: `npx --no-install vite --port ${String(PORT)} --strictPort --host 127.0.0.1`,

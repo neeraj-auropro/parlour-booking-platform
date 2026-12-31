@@ -135,6 +135,11 @@ test.describe('speed', () => {
     })
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
 
+    // LNG-001 V-5: an English page never downloads the Telugu font (unicode-range)
+    const telugu: string[] = []
+    page.on('request', (r) => {
+      if (r.url().includes('noto-sans-telugu')) telugu.push(r.url())
+    })
     await page.goto(`http://127.0.0.1:${String(SPEED_PORT)}/`, { waitUntil: 'commit' })
     // The moment (ms after navigation start) the whole AC-1 content is on screen and Book now can be tapped.
     const usableAt = await page.waitForFunction(
@@ -167,5 +172,6 @@ test.describe('speed', () => {
         `POST ${DB}:runQuery?key=speed-key reviews`,
       ].sort(),
     )
+    expect(telugu).toEqual([])
   })
 })

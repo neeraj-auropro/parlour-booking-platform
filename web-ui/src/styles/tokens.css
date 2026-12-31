@@ -5,8 +5,9 @@
 
 :root {
   /* type */
-  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
-  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces Variable', 'Noto Sans Telugu Variable', Georgia, 'Times New Roman', serif;
+  --font-body:
+    'Inter Variable', 'Noto Sans Telugu Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --fs-xs: 12px;
   --fs-sm: 13px;
   --fs-base: 16px;

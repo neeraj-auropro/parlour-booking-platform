@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { AppErrorBoundary } from './app/AppErrorBoundary'
 import { routes } from './app/routes'
+import { I18nProvider } from './i18n/I18nProvider'
 import { captureInstallPrompt } from './install/install'
 import './styles/index.css'
 
@@ -31,8 +32,11 @@ const router = createBrowserRouter(routes)
 
 createRoot(root).render(
   <StrictMode>
-    <AppErrorBoundary>
-      <RouterProvider router={router} />
-    </AppErrorBoundary>
+    {/* LNG-001: above the error boundary and the router, so every screen switches language in place */}
+    <I18nProvider>
+      <AppErrorBoundary>
+        <RouterProvider router={router} />
+      </AppErrorBoundary>
+    </I18nProvider>
   </StrictMode>,
 )
