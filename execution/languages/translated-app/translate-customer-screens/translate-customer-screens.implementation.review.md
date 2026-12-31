@@ -1,5 +1,5 @@
 # Implementation review: LNG-002 Customer screens in Telugu
-**Status**: In progress
+**Status**: Done
 **Branch**: story/LNG-002-translate-customer-screens  ·  **Issue**: #137  ·  **PR**: —
 
 ## Plan
@@ -91,3 +91,44 @@ Each screen's loading, empty, error and success states are covered in the group 
   MenuPage/BookDetails/selection/phone, then passed.
 - Unit suite: 948/948 pass; one run showed an unhandled rejection in the untouched ADM-004
   `owner/customers/history.test.tsx` under load, which passes 3/3 alone (flake, not this change).
+- After merging dev ab1742c (#171 ADM-006): check 1061/1061, `npm run build:check` (the plain build now refuses a
+  demo project, #167), generate no diff, lint-plan pass; Worker tsc clean, 63/63.
+- e2e, one slot, android + iphone, the new spec and 34 customer specs whose screens changed: 159 passed, 10 failed.
+  Fixed: my spec (gallery pairs missing from the allow list; other specs' owner data such as "Glow duo android" now
+  read from the emulator; Apple menu names), and LNG-001's `language-switch` AC-4 looked for English "Sign out" on
+  the now-Telugu profile. Re-run alone: customer-language, language-switch, home-speed, hold-slot, offline-lists all
+  pass; `rebook` (untouched) failed on iPhone with 6 workers (Review page still loading at its 5 s wait, WebKit on
+  Windows under load) and passed with 1 worker: 24/24 for customer-language + rebook on both phones.
+- V-3 screenshots, 360 px Android and iPhone, Telugu: `screenshots/` (14 screens each).
+
+## Reviewer record
+
+**Independent review, 1 Jan 2027 ~03:45**, by a fresh reviewer agent that did not write the code (read-only), on
+`3b0b4eb..bb4ce43`. **Verdict: no blocking findings.** Every customer screen and helper in the plan reads its text
+from `t()`/`translate(lang, …)`; shared helpers default to `'en'`; the owner area stays English under LNG-001's
+`FixedLanguage` (`owner/OwnerGate.tsx`), and no owner caller passes a language. Worker type check clean. Five
+should-fix items, all resolved in `d66cc1a`:
+
+| # | Finding | Resolution | Evidence |
+|---|---|---|---|
+| 1 | V-1 source scan missed `{'literal'}`, ternaries, templates, text after `}`, lowercase/bracket-led JSX text, short words, `text=`/`aria-valuetext`, and every `.ts` helper | scan rebuilt on the TypeScript compiler over every customer `.ts`/`.tsx` (and `i18n/`, which the old glob missed), short allowlist of owner/out-of-scope texts with reasons, stale-entry check | `customer-text.fixtures.test.ts` (36 snippet tests); the new scan found one real leftover, fixed (`home.reviews.anonymous`) |
+| 2 | `englishLeft` checked four attributes, 3+ letters only, and erased owner words as substrings | adds `aria-valuetext`, `aria-description`, button values; 2+ letters; owner text removed only as whole values; e2e mirrors it, `OWNER_TEXT` limited to display values | `src/test/telugu.tsx`, 3 tests; all `*-language` tests still pass (90/90) |
+| 3 | Validation and menu notices stored as translated text, so they stayed in the old language after a switch | Your details and Profile keep what she submitted (`detailsErrors(submitted, lang)`), the menu keeps notice keys | `flow-language.test.tsx` AC-3 ×2, failed first against the previous code |
+| 4 | V-2: "a service"/"a package" put inside the dropped-items sentence | items gone from the menu are counted: `menu.droppedUnnamed_one/_other` | `flow-language.test.tsx` V-2, failed first; `selection.test.ts` updated (English differs only for a deleted item) |
+| 5 | Two Telugu words for "request" (అభ్యర్థన / రిక్వెస్ట్); expiry rule said "cancelled" | రిక్వెస్ట్ across the flow; expiry rule says the request expires | `customer.te.ts`; LNG-001's home hero keeps its own verb (family review) |
+
+Notes acted on: the bell-titles test is retitled as an AC-1 exception (titles are LNG-004's, not owner-typed).
+
+Notes recorded only:
+- `SlotsPage` `chipParts` calls `Intl.DateTimeFormat` for the short weekday on day chips (CONVENTIONS §5 says
+  screens use `fmt`); English output unchanged. Better as `fmt.weekdayShort` in `format.ts` — follow-up.
+- `statusChip`, `answerBy` and `daySlots` use customer keys (`status.chip.*`, `status.answerByWhen`,
+  `slots.closedWeekday`) that also reach owner screens, harmless while those are held in English → LNG-003 to re-key.
+- Small changes beyond text: "Signed in as your Google account" when Google gives no name or email (was "Signed in
+  as "); an owner-typed lower-case parlour name is no longer capitalised in the status steps (C-083).
+- Joined text judged acceptable: chip prefix + chip, step + "(done)/(to come)", `slots.fitNote` + first rule,
+  `common.duration.hoursMinutes`.
+- The e2e covers 8 routes and the full booking flow in Telugu; other statuses, book again, review, offline and error
+  screens are covered by component tests.
+
+The five Reviewer boxes in the PR are left for the person (or the parent session acting for them).

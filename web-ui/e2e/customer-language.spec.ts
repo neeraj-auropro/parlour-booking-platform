@@ -16,9 +16,34 @@ const DAY = testDay()
 /** The display values of one seed document (names, titles, descriptions…): owner-typed text, shown as typed. */
 const shown = (docs: Record<string, unknown>[], ...fields: string[]) =>
   docs.flatMap((d) => fields.map((f) => d[f])).filter((v): v is string => typeof v === 'string')
-const photos = (
-  JSON.parse(readFileSync('gallery/photos.json', 'utf8')) as { photos: Record<string, unknown>[] }
-).photos
+const gallery = JSON.parse(readFileSync('gallery/photos.json', 'utf8')) as {
+  photos: Record<string, unknown>[]
+  pairs?: Record<string, unknown>[]
+}
+const photos = [...gallery.photos, ...(gallery.pairs ?? [])]
+
+/**
+ * What the owner has typed right now, read from the emulator: other specs running alongside add their own services,
+ * packages and offers (e.g. "Glow duo android"), which are owner-typed too and shown as typed (C-083).
+ */
+async function ownerTextNow(): Promise<string[]> {
+  const out: string[] = []
+  for (const [collection, fields] of [
+    ['services', ['name', 'description']],
+    ['packages', ['name']],
+    ['categories', ['name']],
+    ['offers', ['title']],
+  ] as const) {
+    const res = await fetch(`${DOCS}/${collection}?pageSize=300`, { headers: ADMIN })
+    const body = (await res.json()) as { documents?: { fields?: Record<string, { stringValue?: string }> }[] }
+    for (const d of body.documents ?? [])
+      for (const f of fields) {
+        const v = d.fields?.[f]?.stringValue
+        if (v) out.push(v)
+      }
+  }
+  return out
+}
 /** Owner-typed text, shown as typed in any language (C-083), and what the customer types in the AC-3 flow. */
 const OWNER_TEXT = [
   ...new Set([
@@ -38,7 +63,8 @@ const OWNER_TEXT = [
 // aria-valuetext, aria-description, placeholder, title, alt) or button values, after removing owner-typed text
 // (each only as a whole occurrence, never inside an app word) and the Latin words the app keeps on purpose.
 const ENGLISH_LEFT = (allowed: string[]) => `(() => {
-  const keep = ['WhatsApp', 'Google', 'Maps', 'Safari', 'Chrome', 'iPhone', 'Android', 'Gmail', 'PM', 'AM', 'English']
+  // Apple's own menu names in the iPhone install steps stay as an English iPhone shows them (plan decision)
+  const keep = ['Add to Home Screen', 'Share', 'WhatsApp', 'Google', 'Maps', 'Safari', 'Chrome', 'iPhone', 'Android', 'Gmail', 'PM', 'AM', 'English']
   const escape = (s) => s.replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\$&')
   const whole = (w) => new RegExp('(?<![A-Za-z0-9])' + escape(w) + '(?![A-Za-z0-9])', 'g')
   const patterns = [...${JSON.stringify(allowed)}.sort((a, b) => b.length - a.length), ...keep].map(whole)
@@ -65,7 +91,8 @@ async function noEnglish(page: Page, name: string) {
   // wait for the page to settle: no loading skeleton left
   await expect(page.getByRole('status', { name: te('common.loading') })).toHaveCount(0, { timeout: 15_000 })
   await expect(page.locator('main')).toContainText(/[ఀ-౿]/)
-  expect(await page.evaluate<string[]>(ENGLISH_LEFT(OWNER_TEXT)), name).toEqual([])
+  const allowed = [...new Set([...OWNER_TEXT, ...(await ownerTextNow())])]
+  expect(await page.evaluate<string[]>(ENGLISH_LEFT(allowed)), name).toEqual([])
   if (SHOTS)
     await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-te-${name}.png`, fullPage: true })
 }

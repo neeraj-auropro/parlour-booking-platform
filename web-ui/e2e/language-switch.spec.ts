@@ -112,8 +112,8 @@ test('AC-4: a signed-in customer’s choice is saved on her record and wins on a
 
   // V-2: signing out keeps the language on this phone.
   await page.goto('/me')
-  await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
+  await page.getByRole('button', { name: te('common.signOut') }).click()
+  await expect(page.getByRole('button', { name: te('signIn.google') })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'te')
   await expect(page.getByRole('radiogroup', { name: te('lang.rowLabel') })).toBeVisible()
 })
