@@ -33,6 +33,14 @@ test.beforeEach(async ({ page }) => {
 test('AC-6: the Telugu home and header use Noto Sans Telugu and nothing is cut off or overlaps', async ({
   page,
 }, info) => {
+  const problems: string[] = []
+  page.on('console', (m) => {
+    if (
+      (m.type() === 'error' || m.type() === 'warning') &&
+      !m.text().includes('rewinding of the data stream')
+    )
+      problems.push(m.text())
+  })
   await page.goto('/')
   await expect(page.getByRole('link', { name: te('home.bookNow') })).toBeVisible()
   await expect(page.getByRole('region', { name: te('home.hours.title') })).toBeVisible()
@@ -60,6 +68,8 @@ test('AC-6: the Telugu home and header use Noto Sans Telugu and nothing is cut o
   await expect(page.getByRole('radiogroup', { name: te('lang.rowLabel') })).toBeVisible()
   expect(await page.evaluate(FITS)).toBe('ok')
   await shot(page, 'me', info.project.name)
+  // no console errors or warnings in Telugu, signed out (standard UI check)
+  expect(problems).toEqual([])
 })
 
 test('AC-5: the open-now badge, hours and offer countdown read in Telugu with the digits 0–9', async ({
