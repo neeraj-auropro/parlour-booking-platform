@@ -9,6 +9,10 @@
 @import './tokens.css';
 
 @theme inline {
+  /* ADM-006: one breakpoint, `wide:` = 48rem = --wide (768px) in tokens.css. Tailwind's defaults are gone. */
+  --breakpoint-*: initial;
+  --breakpoint-wide: 48rem;
+
   --color-*: initial;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -43,7 +47,8 @@
   --spacing-6: var(--space-6);
   --spacing-tap: var(--tap);
   /* Derived sizes used by the prototype (no new raw values): toast offset 88px, skeleton row 64px */
-  --spacing-above-tabbar: calc(var(--tap) + var(--space-6) + var(--space-2) + env(safe-area-inset-bottom));
+  --spacing-above-tabbar: var(--above-tabbar);
+  --spacing-nav: var(--nav-w);
   /* tab bar bottom padding: clears the iPhone home indicator in the installed app */
   --spacing-safe: calc(var(--space-1) + env(safe-area-inset-bottom));
   /* CX-005 full-screen viewer: clear of the notch and status bar in the installed app and in landscape */
@@ -80,6 +85,7 @@
 
   --container-*: initial;
   --container-content: var(--content-max);
+  --container-owner: var(--owner-max);
 
   --animate-shimmer: shimmer 1.2s infinite;
   @keyframes shimmer {
@@ -105,10 +111,18 @@
   }
 }
 
+/* ADM-006: wide owner screens have no bottom tab bar, so the toast and scroll padding keep no room for it. Outside
+   any layer, like tokens.css (unlayered CSS always wins over a layer, whatever the specificity). */
+@media (width >= 48rem) {
+  :root:has([data-shell='owner']) {
+    --above-tabbar: var(--space-5);
+  }
+}
+
 @layer base {
   /* Focused rows scroll clear of the sticky selection bar and the tab bar (WCAG 2.4.11). */
   html {
-    scroll-padding-bottom: calc(var(--spacing-above-tabbar) + var(--tap) + var(--space-6));
+    scroll-padding-bottom: calc(var(--above-tabbar) + var(--tap) + var(--space-6));
   }
   html,
   body {

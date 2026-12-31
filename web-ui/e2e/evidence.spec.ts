@@ -1003,4 +1003,38 @@ for (const scheme of ['light', 'dark'] as const) {
     await field.scrollIntoViewIfNeeded()
     await page.screenshot({ path: path('5-owner-too-long') })
   })
+  test(`ADM-006 owner screens at phone, tablet and laptop width (${scheme})`, async ({ page }, info) => {
+    test.skip(STORY !== 'ADM-006', 'EVIDENCE_STORY=ADM-006')
+    test.slow()
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    await page.goto('/owner')
+    await page.getByLabel('Email').fill(OWNER.email)
+    await page.getByLabel('Password').fill(OWNER.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('heading', { name: /^Today · /, level: 1 })).toBeVisible()
+    const screens = [
+      '/owner',
+      '/owner/requests',
+      '/owner/calendar',
+      '/owner/customers',
+      '/owner/settings/services',
+    ]
+    for (const [label, size] of [
+      ['phone', null],
+      ['tablet', { width: 768, height: 1024 }],
+      ['laptop', { width: 1280, height: 800 }],
+    ] as const) {
+      if (size) await page.setViewportSize(size)
+      for (const s of screens) {
+        await page.goto(s)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await page.waitForTimeout(1500) // let the lists arrive
+        const name = s === '/owner' ? 'today' : (s.split('/').pop() ?? 'screen')
+        await page.screenshot({
+          path: `${DIR}/${info.project.name}-${scheme}-${label}-${name}.png`,
+          fullPage: true,
+        })
+      }
+    }
+  })
 }

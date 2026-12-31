@@ -171,7 +171,7 @@ export function OwnerPackages() {
           text="Bundle several services at one price, like a bridal package."
         />
       ) : (
-        <ul aria-label="Packages" className="flex flex-col gap-3">
+        <ul aria-label="Packages" className="flex flex-col gap-3 wide:grid wide:grid-cols-2 wide:items-start">
           {packages.map((p) => {
             const view = packageView(p, services, categories)
             return (

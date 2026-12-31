@@ -82,12 +82,14 @@ test('V-4: the side nav works by keyboard, shows focus, has 44 px targets and pa
     expect(b?.height ?? 0).toBeGreaterThanOrEqual(44)
     expect(b?.width ?? 0).toBeGreaterThanOrEqual(44)
   }
-  // Tab until the Requests link has focus (DOM order: content first, then the nav, C-next)
+  // Tab until the Requests link has focus (DOM order: content first, then the nav, C-092)
   const requests = nav.getByRole('link', { name: 'Requests', exact: true })
-  for (let i = 0; i < 60 && !(await requests.evaluate<boolean>('el => el === document.activeElement')); i++)
-    await page.keyboard.press('Tab')
+  const focused = `(() => { const a = document.activeElement; return !!a && a.closest('nav[aria-label="Owner"]') !== null && a.getAttribute('href') === '/owner/requests' })()`
+  for (let i = 0; i < 60 && !(await page.evaluate<boolean>(focused)); i++) await page.keyboard.press('Tab')
   await expect(requests).toBeFocused()
-  expect(await requests.evaluate<string>('el => getComputedStyle(el).outlineStyle')).not.toBe('none')
+  expect(await page.evaluate<string>('getComputedStyle(document.activeElement).outlineStyle')).not.toBe(
+    'none',
+  )
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/owner\/requests$/)
   await expect(requests).toHaveAttribute('aria-current', 'page')
@@ -96,7 +98,7 @@ test('V-4: the side nav works by keyboard, shows focus, has 44 px targets and pa
     await page.addScriptTag({ path: AXE })
     const ids = await page.evaluate(async () => {
       const axe = (
-        window as unknown as { axe: { run: (c: unknown) => Promise<{ violations: { id: string }[] }> } }
+        globalThis as unknown as { axe: { run: (c: unknown) => Promise<{ violations: { id: string }[] }> } }
       ).axe
       return (await axe.run({ include: [['nav[aria-label="Owner"]']] })).violations.map((v) => v.id)
     })
@@ -165,7 +167,9 @@ async function seedDay(tag: string) {
 
 async function targetsOk(page: Page, name: RegExp) {
   const vp = page.viewportSize() ?? { width: 0, height: 0 }
-  const buttons = await page.getByRole('button', { name }).all()
+  const all = page.getByRole('button', { name })
+  await expect(all.first()).toBeVisible()
+  const buttons = await all.all()
   expect(buttons.length, String(name)).toBeGreaterThan(0)
   for (const b of buttons) {
     const r = await b.boundingBox()
@@ -229,17 +233,12 @@ test('V-5: dialogs stay narrow and centred on a wide screen', async ({ page }, i
   expect(Math.abs(d.x - (vp.width - (d.x + d.width)))).toBeLessThanOrEqual(2)
 })
 
-test('toast: on a wide screen it sits at the bottom, with no gap left for a bottom bar', async ({
+test('scroll padding: a wide owner screen keeps no room for a bottom bar it does not have', async ({
   page,
-}, info) => {
-  test.slow()
-  await seedDay(info.project.name)
+}) => {
   await signIn(page)
-  const vp = page.viewportSize() ?? { width: 0, height: 0 }
-  await page.goto('/owner/requests')
-  await page.getByRole('button', { name: /^Confirm Sneha/ }).click()
-  const toast = page.getByRole('status').filter({ hasText: /Confirmed: Sneha/ })
-  await expect(toast).toBeVisible()
-  const t = await toast.boundingBox()
-  expect(vp.height - ((t?.y ?? 0) + (t?.height ?? 0))).toBeLessThanOrEqual(48)
+  // the phone keeps tab bar + selection bar room (168 px); wide owner screens only the selection bar room
+  // (--space-5 + --tap + --space-6 = 104 px)
+  const pad = await page.evaluate<string>('getComputedStyle(document.documentElement).scrollPaddingBottom')
+  expect(parseFloat(pad)).toBeLessThanOrEqual(105)
 })

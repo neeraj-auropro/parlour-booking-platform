@@ -156,7 +156,7 @@ function CustomerRecordScreen({ uid }: { uid: string }) {
         {rows.length === 0 ? (
           <p className="pt-2 text-muted">No visits yet</p>
         ) : (
-          <ul aria-label="History" className="flex flex-col">
+          <ul aria-label="History" className="flex flex-col wide:grid wide:grid-cols-2 wide:gap-x-6">
             {rows.map((r) => (
               <li key={r.id} className="border-b border-line py-2 text-small last:border-b-0">
                 {historyLine(r, today)}

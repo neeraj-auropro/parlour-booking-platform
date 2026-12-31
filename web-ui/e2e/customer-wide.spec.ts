@@ -22,5 +22,12 @@ for (const path of ['/', '/menu', '/gallery', '/bookings', '/me']) {
       ),
     ).toBe(true)
     expect(await page.evaluate<number>(`document.querySelectorAll('[class*="wide:"]').length`)).toBe(0)
+    // V-2's before and after pictures for the review (only when asked: SHOT_DIR, never in CI)
+    const dir = process.env.SHOT_DIR
+    if (dir) {
+      await page.waitForTimeout(2000) // let the data arrive
+      const name = path === '/' ? 'home' : path.slice(1)
+      await page.screenshot({ path: `${dir}/customer-${name}-${String(vp.width)}.png`, fullPage: true })
+    }
   })
 }

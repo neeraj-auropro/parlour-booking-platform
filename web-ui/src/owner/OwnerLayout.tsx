@@ -14,17 +14,23 @@ const TABS = [
 /** Owner screens (lazy chunk — customers never download it, FND-005 V-1). */
 export function OwnerLayout() {
   return (
-    <div data-area="owner-area" className="mx-auto min-h-screen max-w-content bg-bg text-ink">
+    // ADM-006: from 768 px a two-column grid: the side navigation (the TabBar, kept last in the DOM so phone
+    // tab order is unchanged) on the left, the bell and content beside it up to the owner maximum width.
+    <div
+      data-area="owner-area"
+      data-shell="owner"
+      className="mx-auto min-h-screen max-w-content bg-bg text-ink wide:mx-0 wide:grid wide:max-w-none wide:grid-cols-[var(--nav-w)_minmax(0,1fr)]"
+    >
       {/* NTF-001: the owner's bell, top right on every owner screen. */}
-      <header className="flex min-h-tap justify-end px-2 pt-2">
+      <header className="flex min-h-tap justify-end px-2 pt-2 wide:col-start-2 wide:w-full wide:max-w-owner wide:px-6">
         <Bell bell={OWNER_BELL} to="/owner/notifications" />
       </header>
-      <main className="flex flex-col gap-4 px-4 pb-above-tabbar">
+      <main className="flex min-w-0 flex-col gap-4 px-4 pb-above-tabbar wide:col-start-2 wide:w-full wide:max-w-owner wide:px-6">
         {/* CX-013 V-1: offline, the owner's screens say booking changes need internet too. */}
         <OfflineNotice />
         <Outlet />
       </main>
-      <TabBar label="Owner" tabs={TABS} />
+      <TabBar label="Owner" tabs={TABS} side />
     </div>
   )
 }

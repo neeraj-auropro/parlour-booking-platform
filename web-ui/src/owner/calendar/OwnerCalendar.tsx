@@ -108,54 +108,58 @@ export function OwnerCalendar() {
     )
   else if (!rows || !blocks || !hours) body = <Skeleton lines={4} label="Loading the week" />
   else
-    body = calendarDays(week, rows, blocks, hours).map((day) => (
-      <section
-        key={day.date}
-        aria-labelledby={`day-${day.date}`}
-        className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3"
-      >
-        <h2 id={`day-${day.date}`} className="font-semibold">
-          {shortDate(day.date)}
-          {day.date === today && <span className="text-small text-muted"> · Today</span>}
-        </h2>
-        {day.closed && (
-          <span className="self-start rounded-round bg-surface-2 px-3 py-1 text-small font-semibold">
-            {day.closed}
-          </span>
-        )}
-        {day.blocks.map((b) => (
-          <Link
-            key={b.id}
-            to="/owner/blocks"
-            className="flex min-h-tap items-center rounded-card bg-surface-2 px-3 text-small text-ink no-underline"
+    body = (
+      <div className="flex flex-col gap-4 wide:grid wide:grid-cols-2 wide:items-start">
+        {calendarDays(week, rows, blocks, hours).map((day) => (
+          <section
+            key={day.date}
+            aria-labelledby={`day-${day.date}`}
+            className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3"
           >
-            Blocked {timeLabel(b.start)} – {timeLabel(b.end)} · {b.reason}
-          </Link>
-        ))}
-        {day.bookings.map((a) => {
-          const chip = statusChip(a.status)
-          return (
-            <Link
-              key={a.id}
-              to={`/owner/booking/${a.id}`}
-              className="flex min-h-tap items-center gap-3 rounded-card border border-line p-2 text-ink no-underline"
-            >
-              <span className="min-w-16 font-semibold">{timeLabel(a.start)}</span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-semibold">{a.customerName}</span>
-                <span className="text-small text-muted">{a.items.map((i) => i.name).join(', ')}</span>
+            <h2 id={`day-${day.date}`} className="font-semibold">
+              {shortDate(day.date)}
+              {day.date === today && <span className="text-small text-muted"> · Today</span>}
+            </h2>
+            {day.closed && (
+              <span className="self-start rounded-round bg-surface-2 px-3 py-1 text-small font-semibold">
+                {day.closed}
               </span>
-              <span
-                className={`shrink-0 rounded-round px-3 py-1 text-small font-semibold ${CHIP_TONE[chip.tone]}`}
+            )}
+            {day.blocks.map((b) => (
+              <Link
+                key={b.id}
+                to="/owner/blocks"
+                className="flex min-h-tap items-center rounded-card bg-surface-2 px-3 text-small text-ink no-underline"
               >
-                {chip.label}
-              </span>
-            </Link>
-          )
-        })}
-        {!day.closed && !day.bookings.length && <p className="text-small text-muted">No bookings</p>}
-      </section>
-    ))
+                Blocked {timeLabel(b.start)} – {timeLabel(b.end)} · {b.reason}
+              </Link>
+            ))}
+            {day.bookings.map((a) => {
+              const chip = statusChip(a.status)
+              return (
+                <Link
+                  key={a.id}
+                  to={`/owner/booking/${a.id}`}
+                  className="flex min-h-tap items-center gap-3 rounded-card border border-line p-2 text-ink no-underline"
+                >
+                  <span className="min-w-16 font-semibold">{timeLabel(a.start)}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-semibold">{a.customerName}</span>
+                    <span className="text-small text-muted">{a.items.map((i) => i.name).join(', ')}</span>
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-round px-3 py-1 text-small font-semibold ${CHIP_TONE[chip.tone]}`}
+                  >
+                    {chip.label}
+                  </span>
+                </Link>
+              )
+            })}
+            {!day.closed && !day.bookings.length && <p className="text-small text-muted">No bookings</p>}
+          </section>
+        ))}
+      </div>
+    )
 
   return (
     <div data-area="owner-area" className="flex flex-col gap-4">

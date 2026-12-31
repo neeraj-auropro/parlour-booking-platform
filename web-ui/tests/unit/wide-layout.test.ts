@@ -118,7 +118,9 @@ describe('ADM-006 V-1: tablet and laptop projects run every owner spec', () => {
     // every spec that opens an owner screen is either run wide or listed phone-only with a reason
     const specs = readdirSync(path.join(WEB, 'e2e')).filter((f) => f.endsWith('.spec.ts'))
     const opensOwner = specs.filter((f) => /['"`]\/owner/.test(read(`e2e/${f}`)))
-    const unlisted = opensOwner.filter((f) => !OWNER_SPECS.includes(f) && !(f in PHONE_ONLY))
+    const unlisted = opensOwner.filter(
+      (f) => !OWNER_SPECS.includes(f) && !WIDE_ONLY.includes(f) && !(f in PHONE_ONLY),
+    )
     expect(unlisted).toEqual([])
     for (const [f, why] of Object.entries(PHONE_ONLY)) expect(why.length, f).toBeGreaterThan(10)
     // WIDE_ONLY specs never run on the phones (they assert wide-screen boxes)
