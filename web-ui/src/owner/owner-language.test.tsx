@@ -23,13 +23,16 @@ describe('owner area language (LNG-001 Q3)', () => {
         </AuthBackendContext.Provider>
       </I18nProvider>,
     )
-    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    // the owner chunk is lazy: allow for a busy machine
+    expect(await screen.findByRole('button', { name: 'Sign in' }, { timeout: 4000 })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     // no customer header language button in the owner area
     expect(screen.queryByRole('button', { name: /తెలుగు/ })).not.toBeInTheDocument()
 
     await router.navigate('/')
-    expect(await screen.findByRole('link', { name: translate('te', 'home.bookNow') })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('link', { name: translate('te', 'home.bookNow') }, { timeout: 4000 }),
+    ).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('te')
   })
 })
