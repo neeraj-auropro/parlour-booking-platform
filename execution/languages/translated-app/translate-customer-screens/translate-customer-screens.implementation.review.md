@@ -1,6 +1,6 @@
 # Implementation review: LNG-002 Customer screens in Telugu
 **Status**: Done
-**Branch**: story/LNG-002-translate-customer-screens  ·  **Issue**: #137  ·  **PR**: —
+**Branch**: story/LNG-002-translate-customer-screens  ·  **Issue**: #137  ·  **PR**: #173
 
 ## Plan
 
