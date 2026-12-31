@@ -297,7 +297,7 @@ export function OwnerRequests({ embedded = false }: { embedded?: boolean } = {})
           <EmptyState title="All caught up" text="No requests waiting. New ones appear here straight away." />
         )
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-3 wide:grid wide:grid-cols-2 wide:items-start">
           {waiting.map((r) => {
             const current = menuMinutes(r.items, data.menu)
             const reason = refused[r.id]?.text

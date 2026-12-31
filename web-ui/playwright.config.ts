@@ -1,7 +1,8 @@
-// End-to-end tests at phone sizes against the local emulators (UI checklist: 360 px Android Chrome
-// and iPhone Safari). Run via `npm run test:e2e`, which starts the emulators and seeds them first.
+// End-to-end tests against the local emulators: phone sizes (UI checklist: 360 px Android Chrome and iPhone
+// Safari) for every spec, and tablet and laptop for the owner specs (ADM-006). Run via `npm run test:e2e`, which starts the emulators and seeds them first.
 import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
+import { ALSO_WIDE, OWNER_SPECS, WIDE_ONLY } from './e2e/owner-specs'
 import { ports } from './scripts/ports.mjs'
 
 // Demo config for the app under test: .env if present, otherwise the committed .env.example.
@@ -28,23 +29,28 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: `http://127.0.0.1:${String(PORT)}`, trace: 'retain-on-failure' },
   projects: [
-    { name: 'android', use: { ...devices['Pixel 7'], viewport: { width: 360, height: 780 } } },
+    {
+      name: 'android',
+      use: { ...devices['Pixel 7'], viewport: { width: 360, height: 780 } },
+      testIgnore: WIDE_ONLY,
+    },
     // CX-001's speed check and CX-013's installability check use Chrome DevTools, which WebKit lacks: Android only.
     {
       name: 'iphone',
       use: { ...devices['iPhone 14'] },
-      testIgnore: ['home-speed.spec.ts', 'install.spec.ts'],
+      testIgnore: ['home-speed.spec.ts', 'install.spec.ts', ...WIDE_ONLY],
     },
-    // LNG-001 V-6: tablet and laptop widths, for the language layout only, so the rest of the suite is not doubled.
+    // ADM-006 V-1 (and C-013): every owner spec also runs on a tablet and a laptop; customer specs stay phone-only.
+    // LNG-001 V-6 defined the same two projects for its language layout spec: one pair, reused, never duplicated.
     {
       name: 'tablet',
       use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 }, hasTouch: true },
-      testMatch: /language-layout.spec.ts/,
+      testMatch: [...OWNER_SPECS, ...WIDE_ONLY, ...ALSO_WIDE],
     },
     {
       name: 'laptop',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
-      testMatch: /language-layout.spec.ts/,
+      testMatch: [...OWNER_SPECS, ...WIDE_ONLY, ...ALSO_WIDE],
     },
   ],
   webServer: {

@@ -196,7 +196,10 @@ export function OwnerServices() {
               {items.length === 0 ? (
                 <p className="text-small text-muted">No services yet.</p>
               ) : (
-                <ul aria-label={c.name} className="flex flex-col gap-2">
+                <ul
+                  aria-label={c.name}
+                  className="flex flex-col gap-2 wide:grid wide:grid-cols-2 wide:items-start"
+                >
                   {items.map((s) => (
                     <li
                       key={s.id}
