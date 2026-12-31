@@ -2,6 +2,8 @@
 // (e2e/owner-specs.ts WIDE_ONLY); the phone projects keep proving AC-4 with every other owner spec.
 import { createRequire } from 'node:module'
 import { expect, test, type Page } from '@playwright/test'
+import { parlourDate } from '../src/booking/slots'
+import { ADMIN, DOCS, testDay } from './support'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const OWNER = { email: process.env.SEED_OWNER_EMAIL ?? '', password: process.env.SEED_OWNER_PASSWORD ?? '' }
@@ -102,5 +104,142 @@ test('V-4: the side nav works by keyboard, shows focus, has 44 px targets and pa
   }
 })
 
-// TODO (next window, before any push): AC-3 (seeded requests and today: cards side by side, action buttons ≥ 44 px),
-// V-5 (Decline and Suggest another time dialogs ≤ 400 px and centred) and the toast offset at laptop width.
+const made: string[] = []
+async function seed(path: string, fields: Record<string, unknown>) {
+  made.push(path)
+  await fetch(`${DOCS}/${path}`, { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields }) })
+}
+test.afterEach(async () => {
+  for (const path of made.splice(0)) await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: ADMIN })
+})
+
+const booking = (customerId: string, status: string, date: string, start: string) => ({
+  customerId: { stringValue: customerId },
+  status: { stringValue: status },
+  date: { stringValue: date },
+  start: { stringValue: start },
+  minutes: { integerValue: '60' },
+  items: {
+    arrayValue: {
+      values: [
+        {
+          mapValue: {
+            fields: {
+              kind: { stringValue: 'service' },
+              id: { stringValue: 's5' },
+              name: { stringValue: 'Fruit facial' },
+              minutes: { integerValue: '60' },
+              price: { integerValue: '900' },
+            },
+          },
+        },
+      ],
+    },
+  },
+  totalPrice: { integerValue: '900' },
+  note: { stringValue: '' },
+  expiryHours: { integerValue: '4' },
+  createdAt: { timestampValue: new Date().toISOString() },
+})
+
+/** Two requests waiting and two of today's appointments (one already started, so Mark done and No-show show). */
+async function seedDay(tag: string) {
+  const today = parlourDate(new Date())
+  const people = [
+    ['a', 'Sneha'],
+    ['b', 'Lakshmi'],
+    ['c', 'Priya'],
+    ['d', 'Ritu'],
+  ] as const
+  for (const [id, name] of people)
+    await seed(`customers/e2e-wide-${id}-${tag}`, {
+      name: { stringValue: name },
+      phone: { stringValue: '9876543210' },
+    })
+  await seed(`bookings/wide-a-${tag}`, booking(`e2e-wide-a-${tag}`, 'requested', testDay(), '11:00'))
+  await seed(`bookings/wide-b-${tag}`, booking(`e2e-wide-b-${tag}`, 'requested', testDay(), '15:00'))
+  await seed(`bookings/wide-c-${tag}`, booking(`e2e-wide-c-${tag}`, 'confirmed', today, '00:00'))
+  await seed(`bookings/wide-d-${tag}`, booking(`e2e-wide-d-${tag}`, 'confirmed', today, '23:00'))
+  return { started: `wide-c-${tag}` }
+}
+
+async function targetsOk(page: Page, name: RegExp) {
+  const vp = page.viewportSize() ?? { width: 0, height: 0 }
+  const buttons = await page.getByRole('button', { name }).all()
+  expect(buttons.length, String(name)).toBeGreaterThan(0)
+  for (const b of buttons) {
+    const r = await b.boundingBox()
+    expect(r, String(name)).not.toBeNull()
+    if (!r) return
+    expect(r.height, String(name)).toBeGreaterThanOrEqual(44)
+    expect(r.width, String(name)).toBeGreaterThanOrEqual(44)
+    expect(r.x + r.width, String(name)).toBeLessThanOrEqual(vp.width + 1)
+  }
+}
+
+async function sideBySide(
+  first: Promise<{ x: number; y: number } | null>,
+  second: Promise<{ x: number; y: number } | null>,
+) {
+  const [a, b] = [await first, await second]
+  expect(a).not.toBeNull()
+  expect(b).not.toBeNull()
+  if (!a || !b) return
+  expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(2)
+  expect(Math.abs(a.x - b.x)).toBeGreaterThan(40)
+}
+
+test('AC-3: lists sit side by side and every action button keeps a 44 px target', async ({ page }, info) => {
+  test.slow() // seeds documents over REST, then signs in
+  const { started } = await seedDay(info.project.name)
+  await signIn(page)
+
+  // requests: the two cards share a row
+  await page.goto('/owner/requests')
+  const cards = page.getByRole('article').filter({ hasText: /Sneha|Lakshmi/ })
+  await expect(cards).toHaveCount(2)
+  await sideBySide(cards.nth(0).boundingBox(), cards.nth(1).boundingBox())
+  for (const n of [/^Confirm /, /^Decline /, /^Suggest another time /]) await targetsOk(page, n)
+
+  // today: the day's two appointments share a row
+  await page.goto('/owner')
+  const rows = page.getByRole('list', { name: "Today's appointments" }).getByRole('listitem')
+  await expect(rows).toHaveCount(2)
+  await sideBySide(rows.nth(0).boundingBox(), rows.nth(1).boundingBox())
+
+  // a started appointment: Mark done and No-show
+  await page.goto(`/owner/booking/${started}`)
+  for (const n of [/^Mark done/, /^No-show/]) await targetsOk(page, n)
+  expect(await noSidewaysScroll(page)).toBe(true)
+})
+
+test('V-5: dialogs stay narrow and centred on a wide screen', async ({ page }, info) => {
+  test.slow()
+  await seedDay(info.project.name)
+  await signIn(page)
+  const vp = page.viewportSize() ?? { width: 0, height: 0 }
+  await page.goto('/owner/requests')
+  await page.getByRole('button', { name: /^Decline Sneha/ }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  const d = await dialog.boundingBox()
+  expect(d).not.toBeNull()
+  if (!d) return
+  expect(d.width).toBeLessThanOrEqual(400)
+  expect(Math.abs(d.x - (vp.width - (d.x + d.width)))).toBeLessThanOrEqual(2)
+})
+
+test('toast: on a wide screen it sits at the bottom, with no gap left for a bottom bar', async ({
+  page,
+}, info) => {
+  test.slow()
+  await seedDay(info.project.name)
+  await signIn(page)
+  const vp = page.viewportSize() ?? { width: 0, height: 0 }
+  await page.goto('/owner/requests')
+  await page.getByRole('button', { name: /^Confirm Sneha/ }).click()
+  const toast = page.getByRole('status').filter({ hasText: /Confirmed: Sneha/ })
+  await expect(toast).toBeVisible()
+  const t = await toast.boundingBox()
+  expect(vp.height - ((t?.y ?? 0) + (t?.height ?? 0))).toBeLessThanOrEqual(48)
+})

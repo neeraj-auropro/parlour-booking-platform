@@ -74,6 +74,27 @@ button, input, select, textarea { font: inherit; color: inherit; }
   display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: var(--tap); justify-content: center; }
 .tabbar a[aria-current="page"] { color: var(--primary); font-weight: 600; }
 .tabbar svg { width: 22px; height: 22px; }
+/* ADM-006: owner screens on a tablet or laptop (768 px and wider, one breakpoint). The bottom tab bar becomes a side
+   navigation on the left, the content fills the space beside it up to 1200 px, and cards flow into two columns.
+   Forms, empty and error boxes, dialogs and the toast keep the phone width. Customer screens never change. */
+@media (min-width: 768px) {
+  #app[data-area="owner"] { max-width: calc(1200px + 216px); min-height: 760px; display: grid;
+    grid-template-columns: 216px minmax(0, 1fr); grid-template-rows: auto 1fr; border-radius: 16px; }
+  #app[data-area="owner"] > .top { grid-column: 2; padding: 16px 24px 8px; }
+  #app[data-area="owner"] > .content { grid-column: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start; padding: 8px 24px 24px; }
+  #app[data-area="owner"] > .content > :not(.card), #app[data-area="owner"] > .content > .card:has(input, select, textarea) {
+    grid-column: 1 / -1; }
+  #app[data-area="owner"] > .content > .card:has(input, select, textarea), #app[data-area="owner"] .empty,
+  #app[data-area="owner"] .banner.bad { max-width: 400px; }
+  #app[data-area="owner"] > .tabbar { position: sticky; top: 0; grid-column: 1; grid-row: 1 / span 2; align-self: start;
+    height: 100%; min-height: 760px; flex-direction: column; gap: 4px; padding: 16px 12px; border-top: 0;
+    border-right: 1px solid var(--line); }
+  #app[data-area="owner"] > .tabbar a { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px;
+    padding: 0 16px; font-size: 15px; border-radius: 12px; color: var(--ink); }
+  #app[data-area="owner"] > .tabbar a[aria-current="page"] { background: var(--primary-soft); color: var(--primary); }
+  #app[data-area="owner"] > .toast { left: calc(216px + 24px); right: auto; width: 360px; bottom: 24px; }
+}
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
 .card.tight { padding: 12px; }
@@ -610,6 +631,8 @@ function render() {
   const id = current(), meta = SCREENS[id], state = $("#stateSel").value;
   document.title = `${meta.t} · Personas prototype`;
   $("#app").innerHTML = VIEW[id](meta.states ? state : "ready");
+  // ADM-006: owner screens get the wide layout on a tablet or laptop (CSS above); customer screens never do.
+  if (meta.p === "owner" && id !== "owner-sign-in") $("#app").dataset.area = "owner"; else delete $("#app").dataset.area;
   $("#persona").value = meta.p;
   fillScreens(meta.p, id);
   $("#stateSel").disabled = !meta.states;

@@ -8,4 +8,4 @@ export const OWNER_SPECS: string[] = []
 export const PHONE_ONLY: Record<string, string> = {}
 
 /** Specs that only make sense on wide screens (never run on the phones). */
-export const WIDE_ONLY: string[] = ['owner-wide.spec.ts']
+export const WIDE_ONLY: string[] = ['owner-wide.spec.ts', 'customer-wide.spec.ts']
