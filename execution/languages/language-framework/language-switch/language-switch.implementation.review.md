@@ -516,6 +516,35 @@ hook full unit run passed. An earlier full unit run (821) found the `fakeAuth` s
 - V-6 `playwright-projects.test.ts` V-6 ×2; projects `tablet` 768×1024, `laptop` 1280×800.
 - V-7 `language-static` V-7 (fails on the prototype before `704c722`), prototype commit before the screen code.
 
+## Reviewer record
+
+**/review-pr #172, 2027-01-01 ~01:40**, by a fresh reviewer agent that did not write the code (read-only). The review
+is posted on the PR. **Verdict: no blocking findings.** Rules and security are sound: the language-only branch needs
+`isSelf`, only the `language` key, and `en`/`te`. Another customer and the owner are refused, and no role field is
+reachable. Five should-fix items, all resolved in `643fe55`:
+
+| # | Finding | Resolution | Evidence |
+|---|---|---|---|
+| 1 | A language picked before her record existed never reached it (the record is created by `saveDetails` without `language`) | `saveDetails` writes the phone's chosen language | `booking/firebaseCustomerStore.test.ts` AC-4 ×2, seen failing first |
+| 2 | `changedBy === 'user'` never reset: a pick on a shared phone could overwrite the next account's record | a pick wins only in the session it was made in (`pickedIn`); look-agains guarded | `LanguageSync.test.tsx` V-2 (seen failing first) and "pick while reading" |
+| 3 | AC-6 layout check weakened: horizontal only, clamped elements skipped, no overlap check | vertical and horizontal clipping (only `.sr-only` and one-line `.truncate` sideways skipped) and `NO_OVERLAP` | CI (no local runs left) |
+| 4 | AC-4 "another phone" simulated in the same browser | second browser context: her sign-in only, `en-IN`, an English choice on that phone | CI |
+| 5 | Ticks without evidence | e2e red gap stated at the tick; screenshot one-word lag stated; V-2 guest-link e2e dropped (rules + D-008 cover it); V-5 one-woff2 check built into AC-6 | this record |
+
+Notes acted on: owner `lang="en"` from index.html on a direct `/owner` visit; `unicode-range` limited to
+`U+0C00-0C7F, U+0964-0965` (guard in `fonts.test.ts`); Tab returns focus from the menu.
+
+Notes recorded only:
+- the menu stays open across the back button;
+- LanguageSync mounts twice on first load (harmless);
+- Telugu times use Latin AM/PM, for the family's review;
+- both catalogues are in the entry chunk (C-093's "0 kB" means dependencies).
+
+**Gap, stated honestly:** the e2e specs were written after the code, so they have no red run. Unit and rules have red
+runs, and the rules have two caught mutations.
+
+The five Reviewer boxes in the PR are left for the person (or the parent session acting for them).
+
 ## Final state
 
 LNG-001 done on `story/LNG-001-language-switch`. Telugu texts are AI drafts (file headers, GO-LIVE §8). Other customer
