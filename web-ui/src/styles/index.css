@@ -9,8 +9,10 @@
 @import './tokens.css';
 
 @theme inline {
-  /* ADM-006: one breakpoint, `wide:` = 48rem = --wide (768px) in tokens.css. Tailwind's defaults are gone. */
+  /* ADM-006: the owner layout's one breakpoint, `wide:` = 48rem = --wide (768px) in tokens.css. Of Tailwind's
+     defaults only `sm:` (40rem) stays, because customer screens already use it and must not change (V-2). */
   --breakpoint-*: initial;
+  --breakpoint-sm: 40rem;
   --breakpoint-wide: 48rem;
 
   --color-*: initial;

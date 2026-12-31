@@ -61,9 +61,16 @@ test('AC-2: the content fills the width up to a readable maximum, with no sidewa
 }) => {
   await signIn(page)
   const vp = page.viewportSize() ?? { width: 0, height: 0 }
-  for (const path of [...TABS.map((t) => t.path), '/owner/customers', '/owner/services', '/owner/earnings']) {
+  for (const path of [
+    ...TABS.map((t) => t.path),
+    '/owner/customers',
+    '/owner/settings/services',
+    '/owner/earnings',
+  ]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // a real screen, never the not-found page (review: a wrong path passed silently)
+    await expect(page.getByRole('heading', { name: "This page isn't here" })).toHaveCount(0)
     const m = await box(page, 'main')
     expect(m.y, `${path}: content starts under the bell, no gap`).toBeLessThan(120)
     expect(m.width, path).toBeGreaterThan(400)
@@ -149,10 +156,10 @@ const booking = (customerId: string, status: string, date: string, start: string
 async function seedDay(tag: string) {
   const today = parlourDate(new Date())
   const people = [
-    ['a', 'Sneha'],
-    ['b', 'Lakshmi'],
-    ['c', 'Priya'],
-    ['d', 'Ritu'],
+    ['a', 'Wide Sneha'],
+    ['b', 'Wide Lakshmi'],
+    ['c', 'Wide Priya'],
+    ['d', 'Wide Ritu'],
   ] as const
   for (const [id, name] of people)
     await seed(`customers/e2e-wide-${id}-${tag}`, {
@@ -182,16 +189,15 @@ async function targetsOk(page: Page, name: RegExp) {
   }
 }
 
-async function sideBySide(
-  first: Promise<{ x: number; y: number } | null>,
-  second: Promise<{ x: number; y: number } | null>,
-) {
-  const [a, b] = [await first, await second]
-  expect(a).not.toBeNull()
-  expect(b).not.toBeNull()
-  if (!a || !b) return
-  expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(2)
-  expect(Math.abs(a.x - b.x)).toBeGreaterThan(40)
+/** The list holding `item` lays its items out in two columns (whatever else the emulator holds from other specs). */
+async function inTwoColumns(item: ReturnType<Page['locator']>) {
+  // a real function (a string is evaluated as an expression, so an arrow inside it is never called)
+  const tracks = await item.locator('xpath=ancestor::ul[1]').evaluate((ul: unknown) => {
+    const g = globalThis as unknown as { getComputedStyle: (e: unknown) => { gridTemplateColumns: string } }
+    return g.getComputedStyle(ul).gridTemplateColumns
+  })
+  expect(tracks.trim().split(/\s+/), tracks).toHaveLength(2)
+  for (const t of tracks.trim().split(/\s+/)) expect(parseFloat(t), tracks).toBeGreaterThanOrEqual(220)
 }
 
 test('AC-3: lists sit side by side and every action button keeps a 44 px target', async ({ page }, info) => {
@@ -199,18 +205,24 @@ test('AC-3: lists sit side by side and every action button keeps a 44 px target'
   const { started } = await seedDay(info.project.name)
   await signIn(page)
 
-  // requests: the two cards share a row
+  // requests: the cards flow into two columns
   await page.goto('/owner/requests')
-  const cards = page.getByRole('article').filter({ hasText: /Sneha|Lakshmi/ })
+  const cards = page.getByRole('article').filter({ hasText: /Wide Sneha|Wide Lakshmi/ })
   await expect(cards).toHaveCount(2)
-  await sideBySide(cards.nth(0).boundingBox(), cards.nth(1).boundingBox())
+  await inTwoColumns(cards.first())
   for (const n of [/^Confirm /, /^Decline /, /^Suggest another time /]) await targetsOk(page, n)
+  const dir = process.env.SHOT_DIR
+  if (dir)
+    await page.screenshot({ path: `${dir}/owner-requests-cards-${info.project.name}.png`, fullPage: true })
 
-  // today: the day's two appointments share a row
+  // today: the day's appointments flow into two columns
   await page.goto('/owner')
-  const rows = page.getByRole('list', { name: "Today's appointments" }).getByRole('listitem')
+  const rows = page
+    .getByRole('list', { name: "Today's appointments" })
+    .getByRole('listitem')
+    .filter({ hasText: /Wide Priya|Wide Ritu/ })
   await expect(rows).toHaveCount(2)
-  await sideBySide(rows.nth(0).boundingBox(), rows.nth(1).boundingBox())
+  await inTwoColumns(rows.first())
 
   // a started appointment: Mark done and No-show
   await page.goto(`/owner/booking/${started}`)
@@ -224,7 +236,7 @@ test('V-5: dialogs stay narrow and centred on a wide screen', async ({ page }, i
   await signIn(page)
   const vp = page.viewportSize() ?? { width: 0, height: 0 }
   await page.goto('/owner/requests')
-  await page.getByRole('button', { name: /^Decline Sneha/ }).click()
+  await page.getByRole('button', { name: /^Decline Wide Sneha/ }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   const d = await dialog.boundingBox()

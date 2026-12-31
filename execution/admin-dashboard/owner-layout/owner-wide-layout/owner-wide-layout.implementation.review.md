@@ -1,6 +1,6 @@
 # Implementation review: ADM-006 Owner screens use the wider space on tablet and laptop
 **Status**: Done
-**Branch**: story/ADM-006-owner-wide-layout  ·  **Issue**: #170  ·  **PR**: —
+**Branch**: story/ADM-006-owner-wide-layout  ·  **Issue**: #170  ·  **PR**: #171
 
 ## Plan
 
@@ -255,8 +255,8 @@ None. No reads, writes or rules change. It is layout only.
 
 ## Built
 
-- **One breakpoint (V-3):** `wide:` = 48rem, named `--wide: 768px` in `tokens.css`; Tailwind's default breakpoints are
-  removed (`--breakpoint-*: initial`). New tokens: `--owner-max: 1200px`, `--nav-w`, `--owner-rows`, `--above-tabbar`.
+- **One breakpoint (V-3):** `wide:` = 48rem, named `--wide: 768px` in `tokens.css`; Tailwind's other default breakpoints are
+  removed (`--breakpoint-*: initial`), except `sm:` (40rem), which customer screens already use (review finding 1). New tokens: `--owner-max: 1200px`, `--nav-w`, `--owner-rows`, `--above-tabbar`.
   Nothing reads the window width.
 - **`TabBar side`:** the owner passes `side`, so from 768 px the same `<nav aria-label="Owner">` becomes a sticky,
   full-height left column with the links stacked; the current page gets the soft primary background. Customers don't
@@ -299,7 +299,7 @@ forbids touching those, so it was left. It reads fine (screenshot `android-dark-
 | AC-4 | `layout.test.tsx` AC-4: the owner markup without its `wide:` additions equals the snapshot taken from the unchanged code; the touched owner specs pass on android and iphone (run 2); screenshots `*-phone-*`. Mutation caught: a phone class changed. |
 | V-1 | `wide-layout.test.ts` V-1: projects and sizes, `testMatch` = `OWNER_SPECS` + `WIDE_ONLY`, every listed file exists, every spec that opens `/owner` is listed (or phone-only with a reason), phones unchanged. Ten touched owner specs passed on tablet and laptop (run 2). |
 | V-2 | `e2e/customer-wide.spec.ts` (home, menu, gallery, bookings, Me at 768 and 1280: 400 px centred column, bottom Main bar, no `wide:` class); `layout.test.tsx` customer TabBar snapshot (mutation caught). Screenshots `v2-*-before.png` (unchanged code, run 1) and `v2-*-after.png` (run 2): 7 of 10 byte-identical. Menu at 768 and 1280 and gallery at 1280 differ only in data that run 2's own service and package specs added ("Bridal trial", "Glow duo"); the layout is identical. |
-| V-3 | `wide-layout.test.ts` V-3: the only breakpoint is `wide` = 48rem, `--wide: 768px` named; compiled CSS has `@media (width >= 48rem)` and no `sm:`/`md:`/`lg:`; the unlayered owner rule exists; no `innerWidth`, `outerWidth`, `'resize'` or width `matchMedia` in `src/`; no raw px in owner and TabBar classes; `tokens.test.ts` V-1 (no arbitrary values except `var(--…)`). Mutations caught: a second breakpoint, the owner rule. |
+| V-3 | `wide-layout.test.ts` V-3: the owner breakpoint is `wide` = 48rem, `--wide: 768px` named (plus customer `sm:` kept); compiled CSS has `@media (width >= 48rem)` and no `md:`/`lg:`; every breakpoint used in `src/` exists and owner code uses only `wide:`; the unlayered owner rule exists; no `innerWidth`, `outerWidth`, `'resize'` or width `matchMedia` in `src/`; no raw px in owner and TabBar classes; `tokens.test.ts` V-1 (no arbitrary values except `var(--…)`). Mutations caught: a second breakpoint, the owner rule. |
 | V-4 | `owner-wide.spec.ts` V-4 on tablet and laptop: Tab reaches the nav link (after the content, C-092), focus outline visible, Enter navigates, `aria-current` moves, links ≥ 44×44, axe on the nav finds nothing in light and dark. |
 | V-5 | `owner-wide.spec.ts` V-5: the Decline dialog is ≤ 400 px and centred at 768 and 1280 (already true from `Dialog`'s `max-w-content`; this test guards it). |
 | V-6 | Prototype commit 5ac6c6f before the screen commit 19d995a; `screenshots/prototype-*-{360,768,1280}.png`. |
@@ -317,7 +317,7 @@ class changed; nav not full height. All 8 make a test fail. In e2e, the layer bu
 scroll-padding test caught.
 
 **Local checks, 1 Jan 2027:**
-- `npm run check` (VITEST_MAX_WORKERS=2): 93 files, **783 tests passed**; lint and types clean.
+- `npm run check` (VITEST_MAX_WORKERS=2): 93 files, **783 tests passed**; lint and types clean. After the review fixes: **784 passed**, build:check, generate no diff, lint-plan passed; owner-wide 12/12 on tablet and laptop.
 - `npm run build:check`: built. The plain `npm run build` refuses, as designed, without a production Firebase config
   (go-live P3).
 - `python tools/run.py generate`: no diff. `lint-plan`: passed (69 stories).
@@ -330,6 +330,48 @@ scroll-padding test caught.
   of 3 with dev's `src/` checked out. WebKit logs "Failed to load resource: Send failed since rewinding of the data
   stream failed". A local WebKit problem that already existed, not this change; CI (Linux) runs it as before.
 
+## Reviewer record
+
+Independent review (a separate agent that read the story, this review and the diff, but not my reasoning), 1 Jan 2027.
+Verdict: findings, one blocker. Fixed (tests first, seen failing):
+
+1. **Blocker, fixed.** `--breakpoint-*: initial` also removed Tailwind's `sm:`, which customer screens use
+   (`BookingStatus.tsx` `sm:grid-cols-2` and `sm:col-span-2`, `ConfirmPage.tsx` `sm:grid-cols-4`). At 640 px and
+   wider, booking status buttons would have gone from two columns to one, and the confirm grid from 4 across to 2,
+   breaking V-2. My test even asserted `sm:` was gone, and `customer-wide.spec.ts` doesn't visit those pages.
+   - **Fix:** `--breakpoint-sm: 40rem` is kept.
+   - **New test:** `V-2 / V-3: every breakpoint variant used in src exists, and owner code and TabBar use only wide:`.
+     It failed with `['sm']` before the fix.
+   - C-092 updated.
+2. **Should-fix, fixed.** AC-2 visited `/owner/services`, which is not a route. The not-found `h1` satisfied the
+   heading wait. The path is now `/owner/settings/services`, and the test asserts the not-found heading is absent.
+3. **Should-fix, answered with evidence.** Two columns at 768 px are about 246 px each.
+   - AC-3 already checks every action button is ≥ 44×44 and inside the screen at 768.
+   - `inTwoColumns` now also asserts each track is ≥ 220 px.
+   - A tablet screenshot with seeded request cards was added (`owner-requests-cards-tablet.png`).
+   - At 768 the "Suggest another time" label wraps onto two lines inside its full-width button. It stays readable
+     and the target grows, so it was accepted.
+   - C-092 keeps two columns.
+4. **Should-fix, fixed.** AC-3 depended on an empty emulator. Seeded names are now unique ("Wide Sneha" and so on),
+   and the check reads the list's computed `grid-template-columns` (two tracks) instead of comparing two cards'
+   positions.
+5. **Nit, not changed.** The shared toast spans the laptop width. No owner screen uses the shared `Toast`, and changing
+   `Feedback.tsx` would touch customer screens (V-2).
+6. **Nit, noted above ("Not done").** `EmptyState` isn't phone width on wide screens. It is shared with customers (V-2).
+7. **Nit, fixed.** `wide:bottom-auto` added to the side nav.
+
+**Checked and found fine by the reviewer:**
+- grid placement and sticky behaviour;
+- class precedence;
+- the unlayered override;
+- the phone markup;
+- the customer TabBar, byte-for-byte;
+- the calendar wrapper;
+- the V-1 config and the phone-only reasons;
+- V-4 and V-5;
+- the generated board;
+- no secrets or personal data.
+
 ## Final state
 
-Pushed as `story/ADM-006-owner-wide-layout`, PR into dev (`Closes #170`).
+Pushed as `story/ADM-006-owner-wide-layout`, PR #171 into dev (`Closes #170`).

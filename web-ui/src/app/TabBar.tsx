@@ -2,7 +2,7 @@ import { NavLink } from 'react-router'
 
 /** The side navigation's classes (wide screens only; every one starts with `wide:`). */
 const SIDE = {
-  nav: ' wide:sticky wide:top-0 wide:col-start-1 wide:row-span-2 wide:row-start-1 wide:h-dvh wide:w-nav wide:border-t-0 wide:border-r',
+  nav: ' wide:sticky wide:top-0 wide:bottom-auto wide:col-start-1 wide:row-span-2 wide:row-start-1 wide:h-dvh wide:w-nav wide:border-t-0 wide:border-r',
   row: ' wide:mx-0 wide:max-w-none wide:flex-col wide:gap-1 wide:p-3',
   link: ' wide:flex-none wide:justify-start wide:rounded-control wide:px-4 wide:text-body',
   current: ' wide:bg-primary-soft',
