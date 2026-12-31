@@ -57,6 +57,7 @@
   --wide: 768px;
   --owner-max: 1200px; /* readable maximum width of the owner content beside the side navigation */
   --nav-w: calc(var(--tap) * 4.5); /* the owner side navigation's width */
+  --owner-rows: auto 1fr; /* wide owner grid rows: the bell row as tall as it needs, the content takes the rest */
   /* space kept below the content for the bottom tab bar (toast offset, scroll padding); none on wide owner screens */
   --above-tabbar: calc(var(--tap) + var(--space-6) + var(--space-2) + env(safe-area-inset-bottom));
   --dialog-max-h: 90dvh; /* a dialog taller than this scrolls inside (the page behind is locked) */

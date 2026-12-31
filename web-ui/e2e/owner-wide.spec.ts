@@ -65,6 +65,7 @@ test('AC-2: the content fills the width up to a readable maximum, with no sidewa
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     const m = await box(page, 'main')
+    expect(m.y, `${path}: content starts under the bell, no gap`).toBeLessThan(120)
     expect(m.width, path).toBeGreaterThan(400)
     expect(m.width, path).toBeLessThanOrEqual(1200)
     expect(m.x + m.width, path).toBeLessThanOrEqual(vp.width + 1)

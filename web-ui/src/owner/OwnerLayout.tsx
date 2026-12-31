@@ -19,7 +19,7 @@ export function OwnerLayout() {
     <div
       data-area="owner-area"
       data-shell="owner"
-      className="mx-auto min-h-screen max-w-content bg-bg text-ink wide:mx-0 wide:grid wide:max-w-none wide:grid-cols-[var(--nav-w)_minmax(0,1fr)]"
+      className="mx-auto min-h-screen max-w-content bg-bg text-ink wide:mx-0 wide:grid wide:max-w-none wide:grid-cols-[var(--nav-w)_minmax(0,1fr)] wide:grid-rows-[var(--owner-rows)]"
     >
       {/* NTF-001: the owner's bell, top right on every owner screen. */}
       <header className="flex min-h-tap justify-end px-2 pt-2 wide:col-start-2 wide:w-full wide:max-w-owner wide:px-6">
