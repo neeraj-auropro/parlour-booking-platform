@@ -1,5 +1,5 @@
 # Implementation review: LNG-001 Language framework and switch
-**Status**: In progress
+**Status**: Done
 **Branch**: story/LNG-001-language-switch  ·  **Issue**: #136  ·  **PR**: —
 
 ## Plan
@@ -420,7 +420,7 @@ Telugu. The app ships only Noto Sans Telugu's **Telugu subset** (one woff2 file)
 so an English page never downloads it. Screens add no font rules of their own: Telugu text picks the font up
 through the tokens.
 
-## Built (so far)
+## Built
 
 - 2026-12-31 05:14: story picked (issue #136, branch from dev `27b181a`), plan pasted with the approval above.
 - `@fontsource-variable/noto-sans-telugu` pinned **6.0.0** (`npm i -E`); the Telugu subset woff2 is 121,312 bytes as
@@ -460,3 +460,63 @@ through the tokens.
   FixedLanguage sets and releases; tested ("an owner screen opened directly keeps lang=en").
 - **Edge case handled:** if she picks a language before her record has loaded, her pick wins and is saved; the record
   does not undo it.
+- 2027-01-01, after run 1: the record bug (a Google customer with no record at sign-in, who then saves her details, never
+  had her language saved) caught by e2e AC-4 on Android, test added first (`LanguageSync` "a record made after she signed
+  in"), seen failing, fixed. An owner-area test (`owner/owner-language.test.tsx`) added after the mutation check showed
+  no test caught removing `FixedLanguage`.
+- Telugu "Book now" shortened to "బుక్ చేయండి" after the screenshots showed it wrapping on 360 px (the screenshots
+  attached were taken just before this one-word change).
+
+## Verified
+
+**Emulator runs (slot-2, `PARLOUR_PORT_BASE=auto`), two in all:**
+
+| Run | What | Result |
+|---|---|---|
+| 1 (01:05) | rules: `language`, `customers`, `google-link` | 14/14 |
+| 1 | e2e: this story's specs plus home-speed, install, profile, home, google-sign-in, open-now, offers (android, iphone; layout also tablet, laptop) | 49 passed, 5 failed: all mine, all fixed (4× layout check counted `.sr-only` text as clipped; AC-4 Android = the record bug above) |
+| 2 (01:20) | **red check**: `language.test.ts` against the rules before LNG-001 (`27b181a`) | 3 failed, 2 passed (the two "denied" tests pass on old rules, as they should) |
+| 2 | **mutation** `'hi'` allowed in the language-only branch | caught (V-3 "only 'en' or 'te'") |
+| 2 | **mutation** language-only branch also allows `name` | caught (V-3 "cannot carry anything else") |
+| 2 | **all rules** | **172/172**, 57 files |
+| 2 | e2e `language-switch` + `language-layout` on android, iphone, tablet, laptop | 17/18; iPhone AC-4 failed with "Execution context was destroyed" in a raw `page.evaluate` of `<html lang>` (a navigation under WebKit, the dev server); it passed on iPhone in run 1. The `lang` checks now use `toHaveAttribute('lang', …)`, which retries across navigations; that change is proved by CI, not locally (2-run limit) |
+
+Speed (run 1): home usable after **1858 ms** (4G, CPU ×4; budget 2000), and no `noto-sans-telugu` request on that English
+load. Install (run 1): installed, offline, Telugu → the font is loaded from the service-worker cache.
+
+**Unit mutation checks** (`lng-mut.sh`, each applied, the i18n tests run, the file restored): 14 of 14 caught after the
+owner test was added: priority flipped, `hi` accepted, key renamed `parlour:lang`, `lang` not updated, `te` fallback
+returning the key, placeholders not filled, `unicode-range` removed, record not written on a change, record written with
+no record, Telugu money without Indian grouping, time zone from the phone, Telugu digits, a placeholder dropped in `te`,
+owner area not English.
+
+**Quick checks before push** (head `75b25ef`): lint, format, typecheck, `vite build --mode check` (one Telugu woff2,
+121.31 kB; `LanguageSync` chunk 1.28 kB), `tools/run.py generate` no diff, lint-plan passed (69 stories). Pre-push
+hook full unit run passed. An earlier full unit run (821) found the `fakeAuth` single-listener problem, fixed above.
+
+**Screenshots** (`screenshots/`): Telugu home, picker open and Me at android 360, iphone, tablet 768 and laptop 1280.
+
+**Per checklist item:**
+- AC-1 `choose.test.ts` AC-1, `I18nProvider.test.tsx` AC-1, e2e `language-switch` AC-1 (te-IN / en-IN, both phones).
+- AC-2 `LanguagePicker.test.tsx` AC-2 ×4 (menu, keyboard/Escape/focus, Me row, typed text kept, axe), e2e AC-2.
+- AC-3 `choose.test.ts` AC-3, e2e AC-3.
+- AC-4 `LanguageSync.test.tsx` AC-4 ×6, rules `language.test.ts` AC-4 ×2, e2e AC-4 (REST read shows `te`; record beats a
+  phone set to English).
+- AC-5 `format.test.ts` AC-5 ×3, `home-language.test.tsx` AC-5 ×2, e2e `language-layout` AC-5 (four sizes).
+- AC-6 e2e `language-layout` AC-6 (font loaded, no sideways scroll, nothing clipped, button ≥ 44 px, menu on screen; four
+  sizes) and screenshots.
+- V-1 `catalogue.test.ts` V-1 (every area: keys, empties, placeholders, plurals, names, uniqueness), `translate.test.ts`.
+- V-2 `choose.test.ts` V-2 ×2, `language-static` V-2 (sign-out clears `parlour:` only), e2e AC-4/V-2 (sign-out keeps
+  Telugu). Guest who links Google: same uid (D-008), so the same record; rules test writes `language` on a Google record
+  that still says `guest: true`.
+- V-3 rules `language.test.ts` V-3 ×3 (values, every identity, language-only keys), `specs/architecture.md` values.
+- V-4 `I18nProvider.test.tsx` V-4 ×4, `owner-language.test.tsx`, `language-static` V-4 (index.html script run in a VM),
+  e2e `lang` after load and every switch.
+- V-5 `fonts.test.ts` V-5 ×4, e2e home-speed (no Telugu request, 1858 ms), e2e install (offline Telugu font).
+- V-6 `playwright-projects.test.ts` V-6 ×2; projects `tablet` 768×1024, `laptop` 1280×800.
+- V-7 `language-static` V-7 (fails on the prototype before `704c722`), prototype commit before the screen code.
+
+## Final state
+
+LNG-001 done on `story/LNG-001-language-switch`. Telugu texts are AI drafts (file headers, GO-LIVE §8). Other customer
+screens stay English under Telugu until LNG-002; the owner area stays English until LNG-003.
