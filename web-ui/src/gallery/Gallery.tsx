@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { useI18n } from '../i18n/useI18n'
 import { EmptyState } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
 import { BeforeAfter } from './BeforeAfter'
@@ -16,6 +17,7 @@ const EAGER = 4
  * CX-006: before/after pairs follow in their own section; the *Before / after* chip shows only them (C-059).
  */
 export function Gallery({ photos, pairs = [] }: { photos: Photo[]; pairs?: Pair[] }) {
+  const { t } = useI18n()
   const [category, setCategory] = useState<string | null>(null)
   const [pairsOnly, setPairsOnly] = useState(false)
   const categories = categoriesOf([...photos, ...pairs])
@@ -60,21 +62,25 @@ export function Gallery({ photos, pairs = [] }: { photos: Photo[]; pairs?: Pair[
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="font-heading text-heading">Gallery</h1>
+      <h1 className="font-heading text-heading">{t('nav.gallery')}</h1>
       {photos.length === 0 && pairs.length === 0 ? (
         <EmptyState
-          title="Photos coming soon"
-          text="Our work will be shown here. Meanwhile, see what we offer."
+          title={t('gallery.empty.title')}
+          text={t('gallery.empty.text')}
           action={
             <Link to="/menu" className={`${BASE_CONTROL} border-line bg-surface text-ink`}>
-              See services
+              {t('gallery.empty.seeServices')}
             </Link>
           }
         />
       ) : (
         <>
           {(categories.length > 1 || pairs.length > 0) && (
-            <div role="group" aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4">
+            <div
+              role="group"
+              aria-label={t('gallery.categoriesLabel')}
+              className="-mx-4 flex gap-2 overflow-x-auto px-4"
+            >
               {[null, ...categories].map((c) => {
                 const on = !pairsOnly && category === c
                 return (
@@ -88,7 +94,7 @@ export function Gallery({ photos, pairs = [] }: { photos: Photo[]; pairs?: Pair[
                       setPairsOnly(false)
                     }}
                   >
-                    {c ?? 'All'}
+                    {c ?? t('gallery.filter.all')}
                   </button>
                 )
               })}
@@ -102,13 +108,18 @@ export function Gallery({ photos, pairs = [] }: { photos: Photo[]; pairs?: Pair[
                     setPairsOnly(true)
                   }}
                 >
-                  Before / after
+                  {t('gallery.filter.beforeAfter')}
                 </button>
               )}
             </div>
           )}
           {shown.length > 0 && (
-            <ul ref={list} role="list" aria-label="Photos" className="grid grid-cols-2 gap-3">
+            <ul
+              ref={list}
+              role="list"
+              aria-label={t('gallery.photosLabel')}
+              className="grid grid-cols-2 gap-3"
+            >
               {shown.map((p, i) => (
                 <PhotoTile
                   key={p.id}
@@ -125,7 +136,7 @@ export function Gallery({ photos, pairs = [] }: { photos: Photo[]; pairs?: Pair[
           {shownPairs.length > 0 && (
             <section aria-labelledby="before-after" className="flex flex-col gap-4">
               <h2 id="before-after" className="font-heading text-title">
-                Before &amp; after
+                {t('gallery.pairs.title')}
               </h2>
               {shownPairs.map((p) => (
                 <BeforeAfter key={p.id} pair={p} />

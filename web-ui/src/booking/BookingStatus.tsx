@@ -4,8 +4,6 @@ import { Button, Dialog, ErrorState, Skeleton } from '../ui'
 import { BASE_CONTROL } from '../ui/Button'
 import { calendarFile, messageLink } from './calendar'
 import { CHIP_TONE, statusChip, statusSteps, type StepState } from './statusSteps'
-import { timeLabel } from './availability'
-import { shortDate } from './blocks'
 import { DEFAULT_RULES } from './defaults'
 import { BookingStoreContext, type ParlourContact, type SavedBooking } from './bookingStore'
 import { firebaseBookingStore } from './firebaseBookingStore'
@@ -14,9 +12,22 @@ import { serverGate } from '../firebase/serverAnswer'
 import { ItemList } from './ItemList'
 import { RescheduleDialog } from './RescheduleDialog'
 import { formatMinutes } from './packages'
-import { rupees } from './selection'
 import { PushOffer } from '../push/PushOffer'
 import { PAGE_TITLE_ID } from '../push/pushChoice'
+import type { MessageKey } from '../i18n/catalogue'
+import { useI18n } from '../i18n/useI18n'
+
+/** The heading per status (an unknown status: "Your booking"). */
+const TITLE: Record<string, MessageKey> = {
+  requested: 'status.title.requested',
+  confirmed: 'status.title.confirmed',
+  declined: 'status.title.declined',
+  cancelled: 'status.title.cancelled',
+  done: 'status.title.done',
+  'no-show': 'status.title.noShow',
+  expired: 'status.title.expired',
+  suggested: 'status.title.suggested',
+}
 
 /**
  * Her booking's status page (CX-009): live status chip, heading and timeline, the details, and the actions allowed
@@ -24,6 +35,7 @@ import { PAGE_TITLE_ID } from '../push/pushChoice'
  */
 export default function BookingStatus() {
   const { id = '' } = useParams()
+  const { t, fmt, lang } = useI18n()
   const injected = useContext(BookingStoreContext)
   const store = useMemo(() => injected ?? firebaseBookingStore(), [injected])
   const [booking, setBooking] = useState<{ id: string; b: SavedBooking | null } | null>(null)
@@ -73,16 +85,16 @@ export default function BookingStatus() {
 
   const [moving, setMoving] = useState(false)
   const [sendingMove, setSendingMove] = useState(false)
-  const [moveError, setMoveError] = useState('')
+  const [moveFailed, setMoveFailed] = useState(false)
   const loadTimes = useMemo(() => (date: string) => store.rescheduleTimes(id, date), [store, id])
   async function askMove(date: string, start: string) {
     setSendingMove(true)
-    setMoveError('')
+    setMoveFailed(false)
     try {
       await store.reschedule(id, date, start)
       setMoving(false)
     } catch {
-      setMoveError("Couldn't ask for that time. It may have just been taken — pick another, or try again.")
+      setMoveFailed(true)
     } finally {
       setSendingMove(false)
     }
@@ -141,26 +153,29 @@ export default function BookingStatus() {
   if (failed)
     return (
       <ErrorState
-        message="Couldn't load this booking. Check your connection."
+        message={t('status.loadFailed')}
         onRetry={() => {
           setFailed(false)
           setAttempt((n) => n + 1)
         }}
       />
     )
-  if (booking?.id !== id) return <Skeleton label="Loading your booking" />
+  if (booking?.id !== id) return <Skeleton label={t('status.loadingLabel')} />
   const b = booking.b
   if (!b)
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="font-heading text-heading">Booking not found</h1>
+        <h1 className="font-heading text-heading">{t('status.notFound')}</h1>
         <Link to="/bookings" className="text-primary underline">
-          My bookings
+          {t('common.myBookings')}
         </Link>
       </div>
     )
-  const chip = statusChip(b.status)
+  const chip = statusChip(b.status, lang)
+  // the calendar file's own words stay English until LNG-004
   const parlourName = parlour?.name || 'the parlour'
+  const date = fmt.date(b.date)
+  const time = fmt.time(b.start)
   const now = store.now()
   const message =
     ['requested', 'suggested', 'confirmed'].includes(b.status) && parlour
@@ -175,73 +190,66 @@ export default function BookingStatus() {
       <div className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface p-4 text-center">
         <p
           role="status"
-          aria-label="Booking status"
+          aria-label={t('status.chipLabel')}
           className={`inline-flex items-center rounded-round px-3 py-1 text-small font-semibold ${CHIP_TONE[chip.tone]}`}
         >
-          <span className="sr-only">Status: </span>
+          <span className="sr-only">{`${t('status.chipPrefix')} `}</span>
           {chip.label}
         </p>
         <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="font-heading text-heading">
-          {b.status === 'requested'
-            ? 'Waiting for the parlour to confirm'
-            : b.status === 'confirmed'
-              ? "You're booked!"
-              : b.status === 'declined'
-                ? 'Request declined'
-                : b.status === 'cancelled'
-                  ? 'Booking cancelled'
-                  : b.status === 'done'
-                    ? 'Thanks for visiting!'
-                    : b.status === 'no-show'
-                      ? 'Missed appointment'
-                      : b.status === 'expired'
-                        ? 'Request expired'
-                        : b.status === 'suggested'
-                          ? 'The parlour suggests another time'
-                          : 'Your booking'}
+          {t(TITLE[b.status] ?? 'status.title.other')}
         </h1>
         <p className="text-muted">
-          {`${shortDate(b.date)} · ${timeLabel(b.start)}${parlour?.name ? ` · ${parlour.name}` : ''}`}
+          {parlour?.name
+            ? t('status.whenAt', { date, time, parlour: parlour.name })
+            : t('status.when', { date, time })}
         </p>
       </div>
       {b.status === 'requested' && (
         <p className="text-muted">
           {b.createdAt
-            ? `The parlour will answer by ${answerBy(b.createdAt, b.expiryHours)}.`
-            : 'Sending your request…'}{' '}
-          You don&apos;t need to do anything now.
+            ? t('status.requested.answerBy', { when: answerBy(b.createdAt, b.expiryHours, lang) })
+            : t('status.requested.sending')}{' '}
+          {t('status.requested.noAction')}
         </p>
       )}
       {/* NTF-003: the moment to offer notifications — she has just asked and is waiting for the answer. */}
       {b.status === 'requested' && <PushOffer />}
       {b.status === 'done' && (
         <div className="flex flex-col gap-3">
-          <p className="text-muted">We hope you loved it. A short review helps the parlour a lot.</p>
+          <p className="text-muted">{t('status.done.text')}</p>
           <Link
             to={`/booking/${id}/review`}
             className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
-            Leave a review
+            {t('status.done.review')}
           </Link>
         </div>
       )}
       {b.status === 'suggested' && b.suggestedDate && b.suggestedStart && (
         <div className="flex flex-col gap-3">
           <p className="font-semibold">
-            {`${shortDate(b.suggestedDate)} at ${timeLabel(b.suggestedStart)} instead of ${shortDate(b.date)} at ${timeLabel(b.start)}.`}
+            {t('status.suggested.instead', {
+              newDate: fmt.date(b.suggestedDate),
+              newTime: fmt.time(b.suggestedStart),
+              date,
+              time,
+            })}
           </p>
           {suggestionOpen(b, store.now()) ? (
             <>
               {b.suggestedAt && (
-                <p className="text-muted">Please answer by {answerBy(b.suggestedAt, b.expiryHours)}.</p>
+                <p className="text-muted">
+                  {t('status.suggested.answerBy', { when: answerBy(b.suggestedAt, b.expiryHours, lang) })}
+                </p>
               )}
               {acceptFailed && (
                 <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
-                  Couldn&apos;t accept. It may have expired, or check your connection and try again.
+                  {t('status.acceptFailed')}
                 </p>
               )}
               <Button loading={accepting} block onClick={() => void accept()}>
-                {`Accept ${timeLabel(b.suggestedStart)}`}
+                {t('status.accept', { time: fmt.time(b.suggestedStart) })}
               </Button>
               <Button
                 variant="secondary"
@@ -251,17 +259,17 @@ export default function BookingStatus() {
                   setAsking(true)
                 }}
               >
-                No, thanks
+                {t('status.suggested.decline')}
               </Button>
             </>
           ) : (
             <>
-              <p className="text-muted">The time to answer has passed. Please book again.</p>
+              <p className="text-muted">{t('status.suggested.passed')}</p>
               <Link
                 to={`/booking/${id}/again`}
                 className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
               >
-                Book again
+                {t('common.bookAgain')}
               </Link>
             </>
           )}
@@ -269,61 +277,58 @@ export default function BookingStatus() {
       )}
       {b.status === 'expired' && (
         <div className="flex flex-col gap-3">
-          <p className="text-muted">
-            The parlour couldn&apos;t answer in time, so the time was released. Please choose another time.
-          </p>
+          <p className="text-muted">{t('status.expired.text')}</p>
           <Link
             to={`/booking/${id}/again`}
             className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
-            Book again
+            {t('common.bookAgain')}
           </Link>
         </div>
       )}
       {b.status === 'no-show' && (
         <div className="flex flex-col gap-3">
-          <p className="text-muted">
-            The parlour marked this appointment as missed. You're welcome to book again.
-          </p>
+          <p className="text-muted">{t('status.noShow.text')}</p>
           <Link
             to={`/booking/${id}/again`}
             className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
-            Book again
+            {t('common.bookAgain')}
           </Link>
         </div>
       )}
       {b.status === 'cancelled' && (
         <div className="flex flex-col gap-3">
-          <p className="text-muted">The time is free again for others.</p>
+          <p className="text-muted">{t('status.cancelled.text')}</p>
           <Link
             to={`/booking/${id}/again`}
             className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
-            Book again
+            {t('common.bookAgain')}
           </Link>
         </div>
       )}
       {b.status === 'declined' && (
         <div className="flex flex-col gap-3">
           <p className="rounded-control bg-danger-soft p-3 text-danger">
-            {b.declineReason ? `Reason: ${b.declineReason}` : 'The parlour could not take this booking.'}
+            {b.declineReason
+              ? t('status.declined.reason', { reason: b.declineReason })
+              : t('status.declined.noReason')}
           </p>
           <Link
             to={`/booking/${id}/again`}
             className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
-            Book again
+            {t('common.bookAgain')}
           </Link>
         </div>
       )}
-      {b.status === 'confirmed' && (
-        <p className="text-muted">
-          See you on {shortDate(b.date)} at {timeLabel(b.start)}. Pay at the parlour after your visit.
-        </p>
-      )}
-      <ol aria-label="Progress" className="ml-2 flex flex-col gap-3 border-l-2 border-line pl-4">
-        {statusSteps(b.status, parlourName).map((step) => (
+      {b.status === 'confirmed' && <p className="text-muted">{t('status.confirmed.text', { date, time })}</p>}
+      <ol
+        aria-label={t('status.progressLabel')}
+        className="ml-2 flex flex-col gap-3 border-l-2 border-line pl-4"
+      >
+        {statusSteps(b.status, parlour?.name ?? '', lang).map((step) => (
           <li
             key={step.label}
             aria-current={step.state === 'now' ? 'step' : undefined}
@@ -333,29 +338,32 @@ export default function BookingStatus() {
           >
             {step.label}
             {step.state !== 'now' && (
-              <span className="sr-only">{step.state === 'done' ? ' (done)' : ' (to come)'}</span>
+              <span className="sr-only">
+                {` ${step.state === 'done' ? t('status.step.doneSr') : t('status.step.todoSr')}`}
+              </span>
             )}
           </li>
         ))}
       </ol>
       <section
-        aria-label="Your booking"
+        aria-label={t('status.detailsLabel')}
         className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4"
       >
-        <p className="font-semibold">
-          {shortDate(b.date)} · {timeLabel(b.start)}
-        </p>
+        <p className="font-semibold">{t('status.when', { date, time })}</p>
         <ItemList items={b.items} />
         <p className="font-semibold">
-          {rupees(b.totalPrice)} · {formatMinutes(b.minutes)}
+          {t('status.priceDuration', {
+            price: fmt.money(b.totalPrice),
+            duration: formatMinutes(b.minutes, lang),
+          })}
         </p>
-        {b.note && <p className="text-muted">Note: {b.note}</p>}
+        {b.note && <p className="text-muted">{t('status.note', { note: b.note })}</p>}
       </section>
       {(calendar ?? message) && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {calendar && (
             <a href={calendar} download="parlour-booking.ics" className={`${BASE_CONTROL} ${LINK_SECONDARY}`}>
-              Add to calendar
+              {t('status.addToCalendar')}
             </a>
           )}
           {message && (
@@ -363,10 +371,10 @@ export default function BookingStatus() {
               href={message}
               target="_blank"
               rel="noreferrer"
-              aria-label="Message the parlour on WhatsApp"
+              aria-label={t('status.messageLabel')}
               className={`${BASE_CONTROL} ${LINK_SECONDARY} ${calendar ? '' : 'sm:col-span-2'}`}
             >
-              Message
+              {t('status.message')}
             </a>
           )}
         </div>
@@ -375,14 +383,14 @@ export default function BookingStatus() {
         ['requested', 'suggested', 'confirmed'].includes(b.status) &&
         (parlourUnreachable ? (
           <ErrorState
-            message="Couldn't load the parlour's details, so some actions must wait. Check your connection."
+            message={t('status.parlourLoadFailed')}
             onRetry={() => {
               setParlourUnreachable(false)
               setParlourAttempt((n) => n + 1)
             }}
           />
         ) : (
-          <Skeleton label="Loading the parlour's details" />
+          <Skeleton label={t('status.parlourLoadingLabel')} />
         ))}
       {parlour && (
         <CancelArea
@@ -394,14 +402,17 @@ export default function BookingStatus() {
             setAsking(true)
           }}
           onMove={() => {
-            setMoveError('')
+            setMoveFailed(false)
             setMoving(true)
           }}
         />
       )}
       {b.status === 'confirmed' && b.reschedule && (
         <p className="rounded-control bg-info-soft p-3 text-info">
-          {`You asked to move it to ${shortDate(b.reschedule.date)} at ${timeLabel(b.reschedule.start)}. Waiting for the parlour.`}
+          {t('status.reschedule.waiting', {
+            date: fmt.date(b.reschedule.date),
+            time: fmt.time(b.reschedule.start),
+          })}
         </p>
       )}
       {moving && (
@@ -409,7 +420,7 @@ export default function BookingStatus() {
           date={b.date}
           load={loadTimes}
           busy={sendingMove}
-          error={moveError}
+          error={moveFailed ? t('status.move.failed') : ''}
           onAsk={(date, start) => void askMove(date, start)}
           onClose={() => {
             if (!sendingMove) setMoving(false)
@@ -418,23 +429,21 @@ export default function BookingStatus() {
       )}
       {cancelFailed && (
         <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
-          Couldn&apos;t cancel. Check your connection and try again.
+          {t('status.cancel.failed')}
         </p>
       )}
       {asking && (
         <Dialog
           open
-          title="Cancel your booking?"
+          title={t('status.cancel.title')}
           onClose={() => {
             if (!cancelling) setAsking(false)
           }}
         >
           <div className="flex flex-col gap-4">
-            <p>
-              {shortDate(b.date)} at {timeLabel(b.start)}. The time will be offered to others.
-            </p>
+            <p>{t('status.cancel.text', { date, time })}</p>
             <Button variant="danger" block loading={cancelling} onClick={() => void cancel()}>
-              Yes, cancel
+              {t('status.cancel.confirm')}
             </Button>
             <Button
               variant="secondary"
@@ -444,13 +453,13 @@ export default function BookingStatus() {
                 setAsking(false)
               }}
             >
-              Keep booking
+              {t('status.cancel.keep')}
             </Button>
           </div>
         </Dialog>
       )}
       <Link to="/bookings" className="text-primary underline">
-        My bookings
+        {t('common.myBookings')}
       </Link>
     </div>
   )
@@ -482,6 +491,7 @@ function CancelArea({
   onCancel: () => void
   onMove: () => void
 }) {
+  const { t } = useI18n()
   if (booking.status !== 'requested' && booking.status !== 'confirmed') return null // (A suggestion is answered with Accept / No, thanks — BKG-009.)
   const start = new Date(`${booking.date}T${booking.start}:00+05:30`)
   if (now >= start && !tooLate) return null
@@ -492,26 +502,25 @@ function CancelArea({
         {/* BKG-013: a confirmed booking can be moved (once at a time) while it can still be cancelled. */}
         {booking.status === 'confirmed' && !booking.reschedule && (
           <Button variant="secondary" block onClick={onMove}>
-            Change time
+            {t('status.changeTime')}
           </Button>
         )}
         <Button variant="secondary" block onClick={onCancel}>
-          Cancel booking
+          {t('status.cancel.button')}
         </Button>
       </div>
     )
-  const hours = `${String(parlour.cancelCutoffHours)} hour${parlour.cancelCutoffHours === 1 ? '' : 's'}`
   return (
     <div className="flex flex-col gap-2 rounded-control bg-info-soft p-3 text-info">
       <p>
-        {`It's less than ${hours} before your appointment, so it can't be cancelled here. Please call the parlour${
-          parlour.phone ? ':' : '.'
-        }`}
+        {t(parlour.phone ? 'status.cutoff.callNumber' : 'status.cutoff.call', {
+          count: parlour.cancelCutoffHours,
+        })}
       </p>
       {parlour.phone ? (
         <a
           href={`tel:${parlour.phone.replace(/[^+\d]/g, '')}`}
-          aria-label={`Call ${parlour.phone}`}
+          aria-label={t('status.callLabel', { phone: parlour.phone })}
           className="font-semibold underline"
         >
           {parlour.phone}

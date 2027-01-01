@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
+import { useI18n } from '../i18n/useI18n'
 import { BottomSheet, Button } from '../ui'
 import { dismissInstall, promptInstall, useInstallOffer } from './install'
 
@@ -16,6 +17,7 @@ function isSafari(ua: string): boolean {
  * Not shown inside the installed app, when the browser offers no install, or for 14 days after "Not now".
  */
 export function InstallBanner() {
+  const { t } = useI18n()
   const offer = useInstallOffer()
   const [help, setHelp] = useState(false)
   const safari = isSafari(navigator.userAgent)
@@ -28,9 +30,9 @@ export function InstallBanner() {
           className="flex flex-col gap-2 rounded-card bg-info-soft p-4 text-info"
         >
           <h2 id="install-title" className="font-semibold">
-            Add to home screen
+            {t('install.title')}
           </h2>
-          <p>Open this app like any other, straight from your home screen.</p>
+          <p>{t('install.text')}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={() => {
@@ -38,26 +40,26 @@ export function InstallBanner() {
                 else setHelp(true)
               }}
             >
-              Install
+              {t('install.install')}
             </Button>
             <Button variant="ghost" onClick={dismissInstall}>
-              Not now
+              {t('install.notNow')}
             </Button>
           </div>
         </section>
       )}
       <BottomSheet
         open={help}
-        title="Add to your home screen"
+        title={t('install.help.title')}
         onClose={() => {
           setHelp(false)
         }}
       >
         <ol className="flex list-decimal flex-col gap-2 pl-5">
-          {!safari && <li>Open this page in Safari first (other browsers can&apos;t add it).</li>}
-          <li>Tap Share (the square with an arrow). On newer iPhones it&apos;s in the ••• menu.</li>
-          <li>Scroll down and tap Add to Home Screen.</li>
-          <li>Tap Add. The app opens from your home screen like any other.</li>
+          {!safari && <li>{t('install.help.openSafari')}</li>}
+          <li>{t('install.help.share')}</li>
+          <li>{t('install.help.addToHome')}</li>
+          <li>{t('install.help.add')}</li>
         </ol>
         <Button
           block
@@ -65,7 +67,7 @@ export function InstallBanner() {
             setHelp(false)
           }}
         >
-          Got it
+          {t('common.gotIt')}
         </Button>
       </BottomSheet>
     </>
@@ -86,14 +88,11 @@ const subscribeOnline = (cb: () => void) => {
  * is always in the page (empty while online), so screen readers announce the message when it appears.
  */
 export function OfflineNotice() {
+  const { t } = useI18n()
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
   return (
     <div aria-live="polite" data-testid="offline-notice">
-      {!online && (
-        <p className="rounded-control bg-warning-soft p-3 text-warning">
-          You&apos;re offline. Booking needs internet — you can still look around.
-        </p>
-      )}
+      {!online && <p className="rounded-control bg-warning-soft p-3 text-warning">{t('error.offline')}</p>}
     </div>
   )
 }

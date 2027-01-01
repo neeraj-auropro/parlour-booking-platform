@@ -36,7 +36,10 @@ const HOME: ParlourHome = {
       endsAt: new Date(MON_11.getTime() + 2 * 86_400_000 + 4 * 3_600_000),
     },
   ],
-  reviews: [{ id: 'r1', rating: 4, comment: 'Lovely', firstName: 'Asha' }],
+  reviews: [
+    { id: 'r1', rating: 4, comment: 'Lovely', firstName: 'Asha' },
+    { id: 'r2', rating: 5, comment: '', firstName: '' },
+  ],
 }
 const TELUGU_DIGITS = /[౦-౯]/
 
@@ -70,6 +73,8 @@ describe('home page in Telugu (LNG-001)', () => {
     expect(screen.getByRole('heading', { name: te('home.location.title') })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: te('home.reviews.title') })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: te('home.reviews.starsLabel', { count: 4 }) })).toBeInTheDocument()
+    // LNG-002: a review with no first name is signed in her language, not "A customer"
+    expect(screen.getByText(`— ${te('home.reviews.anonymous')}`)).toBeInTheDocument()
     expect(screen.getByText('Facial 20% off')).toBeInTheDocument()
     expect(screen.getByText('Lovely')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: te('nav.mainLabel') })

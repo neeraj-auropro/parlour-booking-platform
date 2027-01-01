@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { useI18n } from '../i18n/useI18n'
 import { useBell } from './useBell'
 
 /**
@@ -6,13 +7,18 @@ import { useBell } from './useBell'
  * ("9+" above nine; the accessible name says the exact number). Live, so a new item shows without refreshing.
  */
 export function Bell({ bell, to }: { bell: string; to: string }) {
+  const { t } = useI18n()
   const state = useBell(bell)
   const unread = state.status === 'ready' ? state.data.unread : 0
   return (
     <Link
       to={to}
       aria-busy={state.status === 'loading'}
-      aria-label={unread > 0 ? `Notifications, ${String(unread)} unread` : 'Notifications'}
+      aria-label={
+        unread > 0
+          ? t('common.notifications.unreadLabel', { count: unread })
+          : t('common.notifications.openLabel')
+      }
       className="relative inline-flex min-h-tap min-w-tap items-center justify-center rounded-round text-ink"
     >
       <svg

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useI18n } from '../i18n/useI18n'
 import { Button } from './Button'
 
 export interface ToastProps {
@@ -35,9 +36,15 @@ export function Toast({ open, message, onDismiss, duration = 3000 }: ToastProps)
 }
 
 /** Prototype `.skeleton`: shimmer blocks hidden from screen readers; the container says what loads. */
-export function Skeleton({ lines = 3, label = 'Loading' }: { lines?: number; label?: string }) {
+export function Skeleton({ lines = 3, label }: { lines?: number; label?: string }) {
+  const { t } = useI18n()
   return (
-    <div aria-busy="true" aria-label={label} role="status" className="flex flex-col gap-2">
+    <div
+      aria-busy="true"
+      aria-label={label ?? t('common.loading')}
+      role="status"
+      className="flex flex-col gap-2"
+    >
       {Array.from({ length: lines }, (_, i) => (
         <div
           key={i}
@@ -60,7 +67,7 @@ export function EmptyState({ title, text, action }: { title: string; text: strin
 }
 
 export function ErrorState({
-  title = "Couldn't load.",
+  title,
   message,
   onRetry,
 }: {
@@ -68,14 +75,15 @@ export function ErrorState({
   message: string
   onRetry: () => void
 }) {
+  const { t } = useI18n()
   return (
     <div role="alert" className="flex flex-col gap-2 rounded-card bg-danger-soft p-4 text-danger">
       <p>
-        <strong>{title}</strong> {message}
+        <strong>{title ?? t('error.loadFailed')}</strong> {message}
       </p>
       <div>
         <Button variant="secondary" onClick={onRetry}>
-          Try again
+          {t('common.retry')}
         </Button>
       </div>
     </div>

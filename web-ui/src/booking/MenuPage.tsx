@@ -1,6 +1,9 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { serverGate } from '../firebase/serverAnswer'
+import type { MessageKey } from '../i18n/catalogue'
+import type { Params } from '../i18n/translate'
+import { useI18n } from '../i18n/useI18n'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
 import { bookableServices } from './bookable'
 import { firebaseMenuStore } from './firebaseMenuStore'
@@ -8,14 +11,15 @@ import { MenuStoreContext } from './menuStore'
 import { formatMinutes, packageView } from './packages'
 import {
   readSelection,
-  rupees,
   selectionTotals,
   writeSelection,
   type MenuData,
   type Selection,
   MAX_ITEMS,
-  FULL_NOTE,
 } from './selection'
+
+/** A notice as a key, translated when shown. */
+type Notice = { key: MessageKey; params?: Params }
 
 const ROW = 'flex min-h-tap w-full items-start gap-3 border-b border-line bg-transparent px-1 py-3 text-left'
 const CHIP = 'min-h-tap shrink-0 rounded-round border px-4 font-semibold'
@@ -53,6 +57,7 @@ function menuIsEmpty(data: MenuData) {
  * remove. Totals always come from the live menu (V-1). The selection is kept for the booking steps.
  */
 export default function MenuPage() {
+  const { t, fmt, lang } = useI18n()
   const injected = useContext(MenuStoreContext)
   const store = useMemo(() => injected ?? firebaseMenuStore(), [injected])
   const [data, setData] = useState<MenuData | null>(null)
@@ -62,7 +67,8 @@ export default function MenuPage() {
   const [attempt, setAttempt] = useState(0)
   const [selection, setSelection] = useState<Selection>(readSelection)
   const [category, setCategory] = useState<string | null>(null)
-  const [notice, setNotice] = useState('')
+  // kept as keys and worked out when shown, so a notice follows a language switch (LNG-002)
+  const [notice, setNotice] = useState<Notice[]>([])
   // The callback below reads the selection from here (one source with the screen, even if storage is blocked).
   const selectionRef = useRef(selection)
   const lastDropped = useRef('')
@@ -80,15 +86,24 @@ export default function MenuPage() {
         setOffline(false)
         // Anything picked that is not offered now stops counting — and she is told (V-1). The ids stay in the
         // selection, so an item that comes back moments later (an owner mid-edit) counts again.
-        const { dropped } = selectionTotals(selectionRef.current, next)
-        const key = dropped.join('|')
-        if (key && key !== lastDropped.current)
-          setNotice(
-            `${dropped.join(', ')} ${dropped.length > 1 ? 'are' : 'is'} no longer offered, so ${
-              dropped.length > 1 ? "they aren't" : "it isn't"
-            } counted.`,
-          )
-        lastDropped.current = key
+        const { dropped, droppedUnnamed } = selectionTotals(selectionRef.current, next)
+        const key = `${dropped.join('|')}#${String(droppedUnnamed)}`
+        if ((dropped.length || droppedUnnamed) && key !== lastDropped.current)
+          setNotice([
+            // one name or several (not a plural rule: the sentence has no number in it)
+            ...(dropped.length
+              ? [
+                  {
+                    key: dropped.length > 1 ? 'menu.droppedMany' : 'menu.droppedOne',
+                    params: { items: dropped.join(', ') },
+                  } as const,
+                ]
+              : []),
+            ...(droppedUnnamed
+              ? [{ key: 'menu.droppedUnnamed', params: { count: droppedUnnamed } } as const]
+              : []),
+          ])
+        lastDropped.current = dropped.length || droppedUnnamed ? key : ''
         setData(next)
       },
       () => {
@@ -104,8 +119,8 @@ export default function MenuPage() {
   if (loadFailed || offline)
     return (
       <ErrorState
-        title="Couldn't load the menu."
-        message="Check your connection and try again."
+        title={t('menu.loadFailed')}
+        message={t('common.retryHint')}
         onRetry={() => {
           setLoadFailed(false)
           setOffline(false)
@@ -113,21 +128,22 @@ export default function MenuPage() {
         }}
       />
     )
-  if (!data) return <Skeleton lines={5} label="Loading the menu" />
+  if (!data) return <Skeleton lines={5} label={t('menu.loadingLabel')} />
 
   const { services, packages } = offered(data)
   const categories = data.categories.filter((c) => services.some((s) => s.categoryId === c.id))
-  const totals = selectionTotals(selection, data)
+  const totals = selectionTotals(selection, data, lang)
   const count = totals.items.length
 
   const nameOf = (id: string) => services.find((s) => s.id === id)?.name ?? ''
 
-  function save(next: Selection, message = '') {
+  function save(next: Selection, message?: Notice) {
     selectionRef.current = next
     setSelection(next)
     writeSelection(next)
-    setNotice(message)
+    setNotice(message ? [message] : [])
   }
+  const full: Notice = { key: 'menu.limitReached', params: { max: fmt.number(MAX_ITEMS) } }
 
   // A service is never counted twice: picking a package takes off the services it already includes, and a
   // service already inside a picked package is not added again (C-034).
@@ -138,11 +154,11 @@ export default function MenuPage() {
     }
     const inside = packages.find(({ p }) => selection.packages.includes(p.id) && p.serviceIds.includes(id))
     if (inside) {
-      setNotice(`${nameOf(id)} is already included in ${inside.p.name}.`)
+      setNotice([{ key: 'menu.alreadyInPackage', params: { service: nameOf(id), package: inside.p.name } }])
       return
     }
     if (count >= MAX_ITEMS) {
-      setNotice(FULL_NOTE)
+      setNotice([full])
       return
     }
     save({ ...selection, services: [...selection.services, id] })
@@ -156,7 +172,7 @@ export default function MenuPage() {
     const pkg = packages.find(({ p }) => p.id === id)?.p
     const covered = selection.services.filter((s) => pkg?.serviceIds.includes(s))
     if (count - covered.length + 1 > MAX_ITEMS) {
-      setNotice(FULL_NOTE)
+      setNotice([full])
       return
     }
     save(
@@ -165,18 +181,19 @@ export default function MenuPage() {
         packages: [...selection.packages, id],
       },
       covered.length && pkg
-        ? `${pkg.name} already includes ${covered.map(nameOf).join(', ')}, so ${
-            covered.length > 1 ? 'they were' : 'it was'
-          } taken off.`
-        : '',
+        ? {
+            key: covered.length > 1 ? 'menu.packageReplacesMany' : 'menu.packageReplacesOne',
+            params: { package: pkg.name, services: covered.map(nameOf).join(', ') },
+          }
+        : undefined,
     )
   }
 
   if (menuIsEmpty(data))
     return (
       <section className="flex flex-col gap-4">
-        <h1 className="font-heading text-heading">Services &amp; prices</h1>
-        <EmptyState title="No services yet" text="The menu is being updated. Please check back soon." />
+        <h1 className="font-heading text-heading">{t('menu.title')}</h1>
+        <EmptyState title={t('menu.empty.title')} text={t('menu.empty.text')} />
       </section>
     )
 
@@ -186,12 +203,16 @@ export default function MenuPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="font-heading text-heading">Services &amp; prices</h1>
-      <p role="status" className={notice ? 'rounded-control bg-warning-soft p-3' : 'sr-only'}>
-        {notice}
+      <h1 className="font-heading text-heading">{t('menu.title')}</h1>
+      <p role="status" className={notice.length ? 'rounded-control bg-warning-soft p-3' : 'sr-only'}>
+        {notice.map((n) => t(n.key, n.params)).join(' ')}
       </p>
-      <div role="group" aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4">
-        {[{ id: null, name: 'All' }, ...categories].map((c) => {
+      <div
+        role="group"
+        aria-label={t('menu.categoriesLabel')}
+        className="-mx-4 flex gap-2 overflow-x-auto px-4"
+      >
+        {[{ id: null, name: t('menu.allCategories') }, ...categories].map((c) => {
           const on = active === c.id
           return (
             <button
@@ -231,7 +252,7 @@ export default function MenuPage() {
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold">{s.name}</span>
-                        <span className="block text-small text-muted">{formatMinutes(s.minutes)}</span>
+                        <span className="block text-small text-muted">{formatMinutes(s.minutes, lang)}</span>
                         {s.description?.trim() && (
                           <span
                             data-testid="service-description"
@@ -242,7 +263,7 @@ export default function MenuPage() {
                         )}
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-2">
-                        <span className="font-semibold">{rupees(s.price)}</span>
+                        <span className="font-semibold">{fmt.money(s.price)}</span>
                         <span
                           className={`rounded-round border px-3 py-1 text-small font-semibold ${
                             on ? 'border-primary bg-primary text-primary-ink' : 'border-primary text-primary'
@@ -251,11 +272,11 @@ export default function MenuPage() {
                           {/* One name for the toggle (a11y): the pressed state says it was added. */}
                           {on ? (
                             <>
-                              <span aria-hidden="true">Added ✓</span>
-                              <span className="sr-only">Add to booking</span>
+                              <span aria-hidden="true">{t('menu.added')}</span>
+                              <span className="sr-only">{t('menu.add')}</span>
                             </>
                           ) : (
-                            'Add to booking'
+                            t('menu.add')
                           )}
                         </span>
                       </span>
@@ -269,7 +290,7 @@ export default function MenuPage() {
       {active === null && packages.length > 0 && (
         <section aria-labelledby="packages">
           <h2 id="packages" className="text-small font-semibold text-muted uppercase">
-            Bridal &amp; festival packages
+            {t('menu.packages.title')}
           </h2>
           <ul className="flex flex-col gap-2 pt-2">
             {packages.map(({ p, view }) => {
@@ -291,10 +312,13 @@ export default function MenuPage() {
                         {view.items.map((i) => i.name).join(', ')}
                       </span>
                       <span className="block text-small text-muted">
-                        {`${formatMinutes(view.minutes)} · save ${rupees(view.saving)}`}
+                        {t('menu.packages.summary', {
+                          duration: formatMinutes(view.minutes, lang),
+                          saving: fmt.money(view.saving),
+                        })}
                       </span>
                     </span>
-                    <span className="font-semibold">{rupees(p.price)}</span>
+                    <span className="font-semibold">{fmt.money(p.price)}</span>
                   </button>
                 </li>
               )
@@ -303,11 +327,13 @@ export default function MenuPage() {
         </section>
       )}
       <section
-        aria-label="Your selection"
+        aria-label={t('menu.selectionLabel')}
         className="sticky bottom-above-tabbar z-30 -mx-4 flex items-center gap-3 border-t border-line bg-surface px-4 py-3"
       >
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{count ? `${String(count)} selected` : 'Nothing selected'}</p>
+          <p className="font-semibold">
+            {count ? t('menu.selectedCount', { count }) : t('menu.nothingSelected')}
+          </p>
           <p className="text-small text-muted">{totals.label}</p>
         </div>
         {count ? (
@@ -315,7 +341,7 @@ export default function MenuPage() {
             to="/book/slots"
             className="inline-flex min-h-tap items-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
           >
-            Pick a time
+            {t('menu.pickTime')}
           </Link>
         ) : (
           // Not a real link until something is picked, so even "open in new tab" cannot skip the menu.
@@ -324,7 +350,7 @@ export default function MenuPage() {
             aria-disabled="true"
             className="inline-flex min-h-tap cursor-not-allowed items-center rounded-round bg-primary px-5 font-semibold text-primary-ink opacity-50"
           >
-            Pick a time
+            {t('menu.pickTime')}
           </span>
         )}
       </section>

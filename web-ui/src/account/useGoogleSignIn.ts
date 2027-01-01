@@ -1,13 +1,21 @@
 import { useState } from 'react'
 import type { AuthBackend, GoogleSignIn } from '../auth/backend'
 import type { CustomerStore } from '../booking/customerStore'
+import type { MessageKey } from '../i18n/catalogue'
+import type { Params } from '../i18n/translate'
 
 const CLOSED = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'])
 
+/** A message to show, kept as a key so it follows a language change while on screen (LNG-002). */
+export interface FlowMessage {
+  key: MessageKey
+  params?: Params
+}
+
 export interface GoogleFlow {
   busy: boolean
-  notice: string
-  error: string
+  notice: FlowMessage | null
+  error: FlowMessage | null
   confirm: { uid: string; name: string; phone: string } | null
   /** Her Google account already exists; switching would leave this phone's guest bookings (C-014). */
   existing: boolean
@@ -28,31 +36,31 @@ export function useGoogleSignIn(
   onSignedIn?: (result: GoogleSignIn) => void,
 ): GoogleFlow {
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [error, setError] = useState('')
+  const [notice, setNotice] = useState<FlowMessage | null>(null)
+  const [error, setError] = useState<FlowMessage | null>(null)
   const [confirm, setConfirm] = useState<GoogleFlow['confirm']>(null)
   const [existing, setExisting] = useState(false)
 
   function fail(e: unknown) {
     const code = (e as { code?: string }).code ?? ''
-    if (CLOSED.has(code)) setNotice('Sign-in was cancelled.')
+    if (CLOSED.has(code)) setNotice({ key: 'signIn.cancelled' })
     else if (code === 'auth/credential-already-in-use') setExisting(true)
-    else if (code === 'auth/popup-blocked')
-      setError('Your browser blocked the Google window. Allow pop-ups for this site and try again.')
+    else if (code === 'auth/popup-blocked') setError({ key: 'signIn.popupBlocked' })
     else if (code === 'auth/account-exists-with-different-credential')
-      setError('This email already signs in with a password, so Google sign-in can’t be used for it.')
-    else setError("Couldn't sign in. Check your connection and try again.")
+      setError({ key: 'signIn.passwordAccount' })
+    else setError({ key: 'signIn.failed' })
   }
 
   function signedIn(result: GoogleSignIn) {
-    setNotice(`Signed in as ${result.displayName ?? result.user.email ?? 'your Google account'}`)
+    const name = result.displayName ?? result.user.email
+    setNotice(name ? { key: 'signIn.signedInAs', params: { name } } : { key: 'signIn.signedInAsAccount' })
     onSignedIn?.(result)
   }
 
   async function start() {
     setBusy(true)
-    setNotice('')
-    setError('')
+    setNotice(null)
+    setError(null)
     setExisting(false)
     try {
       const result = await auth.signInWithGoogle()
@@ -77,7 +85,7 @@ export function useGoogleSignIn(
 
   async function switchToExisting() {
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       const result = await auth.continueWithExistingGoogle()
       setExisting(false)
@@ -94,7 +102,7 @@ export function useGoogleSignIn(
 
   function stayGuest() {
     setExisting(false)
-    setNotice('You’re still booking as a guest.')
+    setNotice({ key: 'signIn.stillGuest' })
   }
 
   async function answer(mine: boolean) {
@@ -108,10 +116,10 @@ export function useGoogleSignIn(
     try {
       await store.saveDetails(c.uid, { name: c.name, phone: c.phone, guest: false })
       setConfirm(null)
-      setNotice('Your earlier bookings are in your account.')
+      setNotice({ key: 'signIn.linked' })
       return c.phone
     } catch {
-      setError("Couldn't save your number. Check your connection and try again.")
+      setError({ key: 'signIn.confirmNumber.saveFailed' })
       return null
     } finally {
       setBusy(false)

@@ -2,9 +2,9 @@ import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AuthBackendContext, type AuthUser } from '../auth/backend'
 import { firebaseBackend } from '../auth/firebaseBackend'
+import { useI18n } from '../i18n/useI18n'
 import { Button, ErrorState, Skeleton } from '../ui'
-import { daySlots, nearestFree, timeLabel, type Held } from './availability'
-import { shortDate } from './blocks'
+import { daySlots, nearestFree, type Held } from './availability'
 import { attemptId, BookingStoreContext, clearAttempt } from './bookingStore'
 import { CustomerStoreContext } from './customerStore'
 import { firebaseBookingStore } from './firebaseBookingStore'
@@ -14,7 +14,7 @@ import { ItemList } from './ItemList'
 import { formatPhone } from './phone'
 import { rulesForCustomers } from './requestRules'
 import { formatMinutes } from './packages'
-import { FULL_NOTE, MAX_ITEMS, readSelection, rupees, selectionTotals, writeSelection } from './selection'
+import { fullNote, MAX_ITEMS, readSelection, selectionTotals, writeSelection } from './selection'
 import { SlotTaken } from './requestBooking'
 import { mayBeEmptyCache, readSlot, SlotStoreContext, writeSlot, type SlotData } from './slotStore'
 import { serverGate } from '../firebase/serverAnswer'
@@ -35,6 +35,12 @@ function Back({ to, children, why }: { to: string; children: string; why: string
   )
 }
 
+/** A sentence with one `<bold>…</bold>` part (CONVENTIONS §4 tag form): the bold word stays inside the sentence. */
+function WithBold({ text }: { text: string }) {
+  // "before <bold>word</bold> after" splits into [before, word, after]: the middle part is the bold one
+  return <>{text.split(/<bold>|<\/bold>/).map((part, i) => (i === 1 ? <b key={i}>{part}</b> : part))}</>
+}
+
 type Details =
   | { uid: string; name: string; phone: string }
   | { uid: string; missing: true }
@@ -46,6 +52,7 @@ type Details =
  * retrying after a lost reply never makes two bookings (V-1).
  */
 export default function ConfirmPage() {
+  const { t, fmt, lang } = useI18n()
   const injectedAuth = useContext(AuthBackendContext)
   const injectedCustomers = useContext(CustomerStoreContext)
   const injectedSlots = useContext(SlotStoreContext)
@@ -149,14 +156,14 @@ export default function ConfirmPage() {
     }
   }, [slots, slotDate, attempt])
 
-  const totals = data ? selectionTotals(readSelection(), data.menu) : null
+  const totals = data ? selectionTotals(readSelection(), data.menu, lang) : null
   const mine = details?.uid === uid ? details : null
 
   let body: ReactNode
   if (loadFailed || unreachable.data || unreachable.held || (mine && 'failed' in mine))
     body = (
       <ErrorState
-        message="Couldn't load your booking. Check your connection."
+        message={t('confirm.loadFailed')}
         onRetry={() => {
           setLoadFailed(false)
           setUnreachable({ data: false, held: false })
@@ -166,32 +173,32 @@ export default function ConfirmPage() {
       />
     )
   else if (!data || !totals || user === undefined || (uid && !mine))
-    body = <Skeleton label="Loading your booking" />
+    body = <Skeleton label={t('confirm.loadingLabel')} />
   else if (!totals.items.length)
     body = (
-      <Back to="/menu" why="Nothing picked yet. Choose at least one service first.">
-        Choose services
+      <Back to="/menu" why={t('confirm.nothingPicked')}>
+        {t('confirm.chooseServices')}
       </Back>
     )
   else if (totals.items.length > MAX_ITEMS)
     body = (
-      <Back to="/menu" why={FULL_NOTE}>
-        Change services
+      <Back to="/menu" why={fullNote(lang)}>
+        {t('confirm.changeServices')}
       </Back>
     )
   else if (!slot)
     body = (
-      <Back to="/book/slots" why="Pick a time for your visit first.">
-        Pick a time
+      <Back to="/book/slots" why={t('confirm.noTime')}>
+        {t('confirm.pickTime')}
       </Back>
     )
   else if (!uid || !mine || 'missing' in mine)
     body = (
-      <Back to="/book/details" why="Add your name and number first, so the parlour can reach you.">
-        Add your details
+      <Back to="/book/details" why={t('confirm.noDetails')}>
+        {t('confirm.addDetails')}
       </Back>
     )
-  else if (held?.date !== slot.date) body = <Skeleton label="Checking your time" />
+  else if (held?.date !== slot.date) body = <Skeleton label={t('confirm.checkingLabel')} />
   else {
     const day = (now: Date, holds: Held) =>
       daySlots({
@@ -201,31 +208,32 @@ export default function ConfirmPage() {
         blocks: data.blocks,
         held: holds,
         minutes: totals.minutes,
+        lang,
       })
     // The screen's own check, also handed to the request so it decides on the holds the server has (V-2).
     const isFree = (now: Date, holds: Held = held.held) =>
       day(now, holds).times.some((t) => t.time === slot.time && !t.full)
     const free = isFree(slots.now())
-    const when = `${shortDate(slot.date)} · ${timeLabel(slot.time)}`
+    const when = `${fmt.date(slot.date)} · ${fmt.time(slot.time)}`
     if (!free) {
       const nearest = nearestFree(day(slots.now(), held.held).times, slot.time)
       body = (
         <>
           <p role="status" className="rounded-control bg-danger-soft p-3 text-danger">
             {justTaken
-              ? `${timeLabel(slot.time)} on ${shortDate(slot.date)} was just taken.`
-              : `${when} is no longer available.`}
+              ? t('confirm.justTaken', { time: fmt.time(slot.time), date: fmt.date(slot.date) })
+              : t('confirm.unavailable', { date: fmt.date(slot.date), time: fmt.time(slot.time) })}
           </p>
           {nearest.length > 0 ? (
-            <div role="group" aria-label="Nearest free times" className="flex flex-col gap-2">
-              <p className="text-muted">The nearest free times that day:</p>
+            <div role="group" aria-label={t('confirm.nearestLabel')} className="flex flex-col gap-2">
+              <p className="text-muted">{t('confirm.nearestIntro')}</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {nearest.map((t) => (
+                {nearest.map((time) => (
                   <button
-                    key={t}
+                    key={time}
                     type="button"
                     onClick={() => {
-                      const next = { date: slot.date, time: t }
+                      const next = { date: slot.date, time }
                       writeSlot(next)
                       setSlot(next)
                       setJustTaken(false)
@@ -237,16 +245,16 @@ export default function ConfirmPage() {
                     }}
                     className="min-h-tap rounded-control border border-line bg-surface px-3 font-semibold"
                   >
-                    {timeLabel(t)}
+                    {fmt.time(time)}
                   </button>
                 ))}
               </div>
             </div>
           ) : (
-            <p className="text-muted">No other free times that day.</p>
+            <p className="text-muted">{t('confirm.noneNearby')}</p>
           )}
           <Link to="/book/slots" className={LINK}>
-            Pick another time
+            {t('confirm.pickAnother')}
           </Link>
         </>
       )
@@ -301,50 +309,48 @@ export default function ConfirmPage() {
         <>
           <section aria-labelledby="when" className={CARD}>
             <h2 id="when" tabIndex={-1} className={EYEBROW}>
-              When
+              {t('confirm.whenHeading')}
             </h2>
             <p className="font-semibold">{when}</p>
-            <p className="text-small text-muted">{formatMinutes(totals.minutes)}</p>
+            <p className="text-small text-muted">{formatMinutes(totals.minutes, lang)}</p>
           </section>
           <section aria-labelledby="services" className={CARD}>
             <h2 id="services" className={EYEBROW}>
-              Services
+              {t('confirm.servicesHeading')}
             </h2>
             <ItemList items={totals.items} />
             <p className="flex justify-between gap-3 border-t border-line pt-3 font-semibold">
-              <span>Total (pay at the parlour)</span>
-              <span>{rupees(totals.price)}</span>
+              <span>{t('confirm.total')}</span>
+              <span>{fmt.money(totals.price)}</span>
             </p>
           </section>
           <section aria-labelledby="you" className={CARD}>
             <h2 id="you" className={EYEBROW}>
-              Your details
+              {t('confirm.detailsHeading')}
             </h2>
             <p>
               {mine.name} · {formatPhone(mine.phone)}
             </p>
-            {note && <p className="text-muted">Note: {note}</p>}
+            {note && <p className="text-muted">{t('confirm.note', { note })}</p>}
             <Link to="/book/details" className="text-primary underline">
-              Change details
+              {t('confirm.changeDetails')}
             </Link>
           </section>
           <p className="rounded-control bg-info-soft p-3 text-info">
-            This is a <b>request</b>. Nothing is booked until the parlour confirms.
+            <WithBold text={t('confirm.requestNotice')} />
           </p>
           <ul className="list-disc pl-5 text-small text-muted">
-            {rulesForCustomers(data.settings.rules).map((r) => (
+            {rulesForCustomers(data.settings.rules, lang).map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ul>
           {failed && (
             <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
-              {failed === 'changed'
-                ? 'Something has changed (the time, a price or the parlour’s rules). Please check your booking and try again, or pick another time.'
-                : 'Couldn’t send your request. Check your connection and try again.'}
+              {failed === 'changed' ? t('confirm.changed') : t('confirm.sendFailed')}
             </p>
           )}
           <Button block loading={busy} onClick={() => void request()}>
-            Request booking
+            {t('confirm.submit')}
           </Button>
         </>
       )
@@ -356,12 +362,12 @@ export default function ConfirmPage() {
       <div className="flex items-center gap-3">
         <Link
           to="/book/details"
-          aria-label="Back to your details"
+          aria-label={t('confirm.backLabel')}
           className="min-h-tap min-w-tap inline-flex items-center justify-center rounded-round border border-line bg-surface"
         >
           <span aria-hidden="true">‹</span>
         </Link>
-        <h1 className="font-heading text-heading">Review &amp; request</h1>
+        <h1 className="font-heading text-heading">{t('confirm.title')}</h1>
       </div>
       {body}
     </div>

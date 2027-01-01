@@ -11,6 +11,7 @@ import { rebookSelection, type RebookState } from './rebook'
 import type { MenuData } from './selection'
 import { writeSelection } from './selection'
 import { writeSlot } from './slotStore'
+import { useI18n } from '../i18n/useI18n'
 
 const PRIMARY =
   'inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink'
@@ -73,6 +74,7 @@ type Outcome = { kind: 'missing' } | { kind: 'none'; left: string[] } | { kind: 
 export default function RebookPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
+  const { t } = useI18n()
   const uid = useSessionUid()
   const injectedBookings = useContext(BookingStoreContext)
   const injectedMenu = useContext(MenuStoreContext)
@@ -119,11 +121,11 @@ export default function RebookPage() {
   }, [uid, id, bookings, menu, navigate, attempt])
 
   const o = outcome?.attempt === attempt ? outcome.o : null
-  if (!o) return <Skeleton lines={3} label="Getting your services ready" />
+  if (!o) return <Skeleton lines={3} label={t('rebook.loadingLabel')} />
   if (o.kind === 'failed')
     return (
       <ErrorState
-        message="Couldn't load your booking. Check your connection."
+        message={t('rebook.loadFailed')}
         onRetry={() => {
           setAttempt((n) => n + 1)
         }}
@@ -132,22 +134,20 @@ export default function RebookPage() {
   if (o.kind === 'missing')
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="font-heading text-heading">Booking not found</h1>
+        <h1 className="font-heading text-heading">{t('status.notFound')}</h1>
         <Link to="/bookings" className="text-primary underline">
-          My bookings
+          {t('common.myBookings')}
         </Link>
       </div>
     )
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-heading">None of these are offered now</h1>
+      <h1 className="font-heading text-heading">{t('rebook.none.title')}</h1>
       <p className="text-muted">
-        {o.left.length
-          ? `${o.left.join(', ')} — the parlour doesn't offer these any more.`
-          : "The parlour doesn't offer these any more."}
+        {o.left.length ? t('rebook.none.named', { services: o.left.join(', ') }) : t('rebook.none.text')}
       </p>
       <Link to="/menu" className={`${PRIMARY} self-start`}>
-        See services
+        {t('rebook.seeServices')}
       </Link>
     </div>
   )

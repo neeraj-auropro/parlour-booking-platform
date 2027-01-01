@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Dialog, Skeleton } from '../ui'
-import { timeLabel } from './availability'
-import { shortDate } from './blocks'
+import { useI18n } from '../i18n/useI18n'
 
 /**
  * BKG-013: pick a new day and free time for a confirmed booking (C-046). The days and times come from `load`,
@@ -22,6 +21,7 @@ export function RescheduleDialog({
   onAsk: (date: string, start: string) => void
   onClose: () => void
 }) {
+  const { t, fmt } = useI18n()
   const [date, setDate] = useState(initial)
   const [options, setOptions] = useState<{ date: string; days: string[]; times: string[] } | null>(null)
   const [failed, setFailed] = useState(false)
@@ -45,11 +45,15 @@ export function RescheduleDialog({
 
   const ready = options?.date === date ? options : null
   return (
-    <Dialog open title="Choose a new time" onClose={onClose}>
+    <Dialog open title={t('status.move.title')} onClose={onClose}>
       <div className="flex flex-col gap-4">
-        <p className="text-muted">Your booking stays as it is until the parlour agrees to the new time.</p>
+        <p className="text-muted">{t('status.move.text')}</p>
         {options && (
-          <div role="group" aria-label="Day" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          <div
+            role="group"
+            aria-label={t('status.move.dayLabel')}
+            className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+          >
             {options.days.map((d) => (
               <button
                 key={d}
@@ -63,7 +67,7 @@ export function RescheduleDialog({
                   d === date ? 'border-primary bg-primary text-primary-ink' : 'border-line bg-surface'
                 }`}
               >
-                {shortDate(d)}
+                {fmt.date(d)}
               </button>
             ))}
           </div>
@@ -71,7 +75,7 @@ export function RescheduleDialog({
         {failed ? (
           <div className="flex flex-col gap-2">
             <p role="alert" className="text-danger">
-              Couldn&apos;t load the free times. Check your connection.
+              {t('status.move.loadFailed')}
             </p>
             <Button
               variant="secondary"
@@ -80,28 +84,28 @@ export function RescheduleDialog({
                 setAttempt((n) => n + 1)
               }}
             >
-              Try again
+              {t('common.retry')}
             </Button>
           </div>
         ) : !ready ? (
-          <Skeleton label="Loading free times" />
+          <Skeleton label={t('status.move.loadingLabel')} />
         ) : ready.times.length === 0 ? (
-          <p className="text-muted">No free times that fit on this day.</p>
+          <p className="text-muted">{t('status.move.empty')}</p>
         ) : (
-          <div role="group" aria-label="Free times" className="grid grid-cols-3 gap-2">
-            {ready.times.map((t) => (
+          <div role="group" aria-label={t('status.move.timesLabel')} className="grid grid-cols-3 gap-2">
+            {ready.times.map((time) => (
               <button
-                key={t}
+                key={time}
                 type="button"
-                aria-pressed={t === chosen}
+                aria-pressed={time === chosen}
                 onClick={() => {
-                  setChosen(t)
+                  setChosen(time)
                 }}
                 className={`min-h-tap rounded-control border px-1 text-small font-semibold ${
-                  t === chosen ? 'border-primary bg-primary text-primary-ink' : 'border-line bg-surface'
+                  time === chosen ? 'border-primary bg-primary text-primary-ink' : 'border-line bg-surface'
                 }`}
               >
-                {timeLabel(t)}
+                {fmt.time(time)}
               </button>
             ))}
           </div>
@@ -119,10 +123,10 @@ export function RescheduleDialog({
             if (chosen) onAsk(date, chosen)
           }}
         >
-          {chosen ? `Ask for ${timeLabel(chosen)}` : 'Pick a time'}
+          {chosen ? t('status.move.ask', { time: fmt.time(chosen) }) : t('status.move.pick')}
         </Button>
         <Button variant="secondary" block disabled={busy} onClick={onClose}>
-          Keep my time
+          {t('status.move.keep')}
         </Button>
       </div>
     </Dialog>

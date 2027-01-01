@@ -1,6 +1,9 @@
 // What the customer has picked on the menu (BKG-001): service and package ids only. Names, prices and times
 // always come from the live menu (V-1), so nothing stale is ever shown or booked. BKG-002/003 read the
 // selection with `readSelection` and price it with `selectionTotals`.
+import { translate } from '../i18n/catalogue'
+import { formatter } from '../i18n/format'
+import type { Language } from '../i18n/languages'
 import type { Category } from '../owner/categories/categoryStore'
 import type { Service } from '../owner/services/serviceStore'
 import { bookableServices } from './bookable'
@@ -25,7 +28,9 @@ export interface SelectedItem {
 
 /** At most this many services and packages in one booking: the rules' lookup limit (C-037). */
 export const MAX_ITEMS = 4
-export const FULL_NOTE = `You can book up to ${String(MAX_ITEMS)} items at a time. For more, make a second booking.`
+/** What she is told when she tries to pick more than MAX_ITEMS. */
+export const fullNote = (lang: Language = 'en') =>
+  translate(lang, 'menu.limitReached', { max: formatter(lang).number(MAX_ITEMS) })
 
 const KEY = 'parlour.selection'
 const EMPTY: Selection = { services: [], packages: [] }
@@ -56,19 +61,25 @@ export const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`
 
 /**
  * The selection priced from the current menu: only bookable services (C-023) and packages customers may see
- * (C-027) count. Anything else is dropped and named in `dropped` ("a service"/"a package" if it is gone).
+ * (C-027) count. Anything else is dropped: named in `dropped`, or counted in `droppedUnnamed` when it is gone
+ * from the menu entirely (no name to show; never a translated stand-in inside a sentence, LNG-002 V-2).
  */
-export function selectionTotals(sel: Selection, data: MenuData) {
+export function selectionTotals(sel: Selection, data: MenuData, lang: Language = 'en') {
   const bookable = new Map(bookableServices(data.services, data.categories).map((s) => [s.id, s]))
   const items: SelectedItem[] = []
   const dropped: string[] = []
+  let droppedUnnamed = 0
   const kept: Selection = { services: [], packages: [] }
   for (const id of sel.services) {
     const s = bookable.get(id)
     if (s) {
       items.push({ kind: 'service', id, name: s.name, price: s.price, minutes: s.minutes })
       kept.services.push(id)
-    } else dropped.push(data.services.find((x) => x.id === id)?.name ?? 'a service')
+    } else {
+      const name = data.services.find((x) => x.id === id)?.name
+      if (name) dropped.push(name)
+      else droppedUnnamed++
+    }
   }
   const packageServices = new Set<string>()
   for (const id of sel.packages) {
@@ -78,7 +89,8 @@ export function selectionTotals(sel: Selection, data: MenuData) {
       items.push({ kind: 'package', id, name: p.name, price: p.price, minutes: view.minutes })
       kept.packages.push(id)
       p.serviceIds.forEach((s) => packageServices.add(s))
-    } else dropped.push(p?.name ?? 'a package')
+    } else if (p?.name) dropped.push(p.name)
+    else droppedUnnamed++
   }
   // A service already inside a picked package is never counted twice (C-034).
   for (let i = items.length - 1; i >= 0; i--)
@@ -86,6 +98,11 @@ export function selectionTotals(sel: Selection, data: MenuData) {
   kept.services = kept.services.filter((s) => !packageServices.has(s))
   const price = items.reduce((sum, i) => sum + i.price, 0)
   const minutes = items.reduce((sum, i) => sum + i.minutes, 0)
-  const label = items.length ? `${rupees(price)} · ${formatMinutes(minutes)}` : 'Pick at least one'
-  return { items, price, minutes, label, dropped, kept }
+  const label = items.length
+    ? translate(lang, 'menu.totals', {
+        price: formatter(lang).money(price),
+        duration: formatMinutes(minutes, lang),
+      })
+    : translate(lang, 'menu.pickAtLeastOne')
+  return { items, price, minutes, label, dropped, droppedUnnamed, kept }
 }

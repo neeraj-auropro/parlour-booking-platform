@@ -3,8 +3,7 @@ import { Link } from 'react-router'
 import { serverGate } from '../firebase/serverAnswer'
 import { useSessionUid } from '../notifications/useSessionUid'
 import { EmptyState, ErrorState, Skeleton } from '../ui'
-import { timeLabel } from './availability'
-import { shortDate } from './blocks'
+import { useI18n } from '../i18n/useI18n'
 import { firebaseHistoryStore } from './firebaseHistoryStore'
 import { splitHistory, type HistoryRow } from './history'
 import { HistoryStoreContext } from './historyStore'
@@ -13,6 +12,7 @@ import { CHIP_TONE, statusChip } from './statusSteps'
 /** CX-010: her bookings on this phone's session — upcoming first, then past (C-057). Prototype `#my-bookings`. */
 export default function MyBookings() {
   const uid = useSessionUid()
+  const { t } = useI18n()
   const injected = useContext(HistoryStoreContext)
   // Firebase may fail to start (no configuration, blocked storage): the page then shows its error state.
   const store = useMemo(() => {
@@ -74,40 +74,41 @@ export default function MyBookings() {
   if (uid && failure?.uid === uid && failure.attempt === attempt)
     body = (
       <ErrorState
-        message="Couldn't load your bookings. Check your connection."
+        message={t('bookings.loadFailed')}
         onRetry={() => {
           setFailure(null)
           setAttempt((n) => n + 1)
         }}
       />
     )
-  else if (uid === undefined || (uid && rows?.uid !== uid)) body = <Skeleton label="Loading your bookings" />
+  else if (uid === undefined || (uid && rows?.uid !== uid))
+    body = <Skeleton label={t('bookings.loadingLabel')} />
   else {
     const { upcoming, past } = splitHistory(uid && rows ? rows.rows : [], store?.now() ?? new Date())
     body =
       upcoming.length + past.length === 0 ? (
         <EmptyState
-          title="No bookings yet"
-          text="Your upcoming and past visits appear here."
+          title={t('bookings.empty.title')}
+          text={t('bookings.empty.text')}
           action={
             <Link
               to="/menu"
               className="inline-flex min-h-tap items-center justify-center rounded-round bg-primary px-5 font-semibold text-primary-ink"
             >
-              Book a visit
+              {t('bookings.empty.action')}
             </Link>
           }
         />
       ) : (
         <>
-          <Section id="upcoming" title="Upcoming" rows={upcoming} />
-          <Section id="past" title="Past" rows={past} again />
+          <Section id="upcoming" title={t('bookings.upcoming')} rows={upcoming} />
+          <Section id="past" title={t('bookings.past')} rows={past} again />
         </>
       )
   }
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-heading">My bookings</h1>
+      <h1 className="font-heading text-heading">{t('bookings.title')}</h1>
       {body}
     </div>
   )
@@ -125,6 +126,7 @@ function Section({
   rows: HistoryRow[]
   again?: boolean
 }) {
+  const { t, fmt, lang } = useI18n()
   if (rows.length === 0) return null
   return (
     <section aria-labelledby={`bookings-${id}`} className="flex flex-col gap-3">
@@ -133,7 +135,9 @@ function Section({
       </h2>
       <ul className="flex flex-col gap-3">
         {rows.map(({ id: bookingId, booking: b }) => {
-          const chip = statusChip(b.status)
+          const chip = statusChip(b.status, lang)
+          // service names as she booked them (C-083)
+          const services = b.items.map((i) => i.name).join(', ')
           return (
             <li
               key={bookingId}
@@ -148,8 +152,10 @@ function Section({
                 }`}
               >
                 <span className="flex flex-1 flex-col gap-1">
-                  <span className="font-semibold">{`${shortDate(b.date)} · ${timeLabel(b.start)}`}</span>
-                  <span className="text-small text-muted">{b.items.map((i) => i.name).join(', ')}</span>
+                  <span className="font-semibold">
+                    {t('status.when', { date: fmt.date(b.date), time: fmt.time(b.start) })}
+                  </span>
+                  <span className="text-small text-muted">{services}</span>
                 </span>
                 <span
                   className={`inline-flex shrink-0 items-center rounded-round px-3 py-1 text-small font-semibold ${CHIP_TONE[chip.tone]}`}
@@ -160,10 +166,10 @@ function Section({
               {again && (
                 <Link
                   to={`/booking/${bookingId}/again`}
-                  aria-label={`Book again: ${b.items.map((i) => i.name).join(', ')} (${shortDate(b.date)})`}
+                  aria-label={t('bookings.againLabel', { services, date: fmt.date(b.date) })}
                   className="inline-flex min-h-tap items-center justify-center self-end rounded-round border border-line px-5 font-semibold text-ink"
                 >
-                  Book again
+                  {t('common.bookAgain')}
                 </Link>
               )}
             </li>

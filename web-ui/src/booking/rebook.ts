@@ -1,4 +1,6 @@
 // CX-011 "Book again": a past booking's services and packages, kept only where she can still book them today.
+import { translate } from '../i18n/catalogue'
+import type { Language } from '../i18n/languages'
 import { selectionTotals, type MenuData, type SelectedItem, type Selection } from './selection'
 
 /**
@@ -33,9 +35,10 @@ export interface RebookState {
   left: string[]
 }
 
-/** "Fruit facial is no longer offered, so it isn't included." — the menu's own wording (BKG-001). */
-export function leftOutNote(left: string[]): string {
-  return `${left.join(', ')} ${left.length > 1 ? 'are' : 'is'} no longer offered, so ${
-    left.length > 1 ? "they aren't" : "it isn't"
-  } included.`
+/** "Fruit facial is no longer offered, so it isn't included." — the menu's own wording (BKG-001). Names as typed. */
+export function leftOutNote(left: string[], lang: Language = 'en'): string {
+  // one name or several (not a plural rule: the sentence has no number in it)
+  return translate(lang, left.length > 1 ? 'rebook.leftOutMany' : 'rebook.leftOutOne', {
+    services: left.join(', '),
+  })
 }

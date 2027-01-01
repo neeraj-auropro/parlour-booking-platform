@@ -97,9 +97,9 @@ describe('reviews carousel', () => {
     expect(readReview(approvedDoc('r1'))).toEqual([
       { id: 'r1', firstName: 'Priya', rating: 5, comment: 'Lovely.', decidedAt: '2026-12-20T10:00:00Z' },
     ])
-    // Approved before CX-008 (no first name): shown as "A customer"; no comment: stars only.
+    // Approved before CX-008 (no first name): '' here, shown as "A customer" in her language; no comment: stars only.
     expect(readReview(approvedDoc('r2', { firstName: undefined, comment: undefined }))).toEqual([
-      { id: 'r2', firstName: 'A customer', rating: 5, comment: '', decidedAt: '2026-12-20T10:00:00Z' },
+      { id: 'r2', firstName: '', rating: 5, comment: '', decidedAt: '2026-12-20T10:00:00Z' },
     ])
     // A broken rating is skipped, never shown as 0 or 7 stars.
     expect(readReview(approvedDoc('r3', { rating: { integerValue: '7' } }))).toEqual([])

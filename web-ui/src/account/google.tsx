@@ -1,17 +1,19 @@
 import { useEffect, useRef } from 'react'
 import { formatPhone } from '../booking/phone'
+import { useI18n } from '../i18n/useI18n'
 import { Button } from '../ui'
 import type { GoogleFlow } from './useGoogleSignIn'
 
 export function SignInNotice({ google }: { google: GoogleFlow }) {
+  const { t } = useI18n()
   return (
     <>
       <p role="status" className={google.notice ? 'rounded-control bg-info-soft p-3 text-info' : 'sr-only'}>
-        {google.notice}
+        {google.notice && t(google.notice.key, google.notice.params)}
       </p>
       {google.error && (
         <p role="alert" className="rounded-control bg-danger-soft p-3 text-danger">
-          {google.error}
+          {t(google.error.key, google.error.params)}
         </p>
       )}
     </>
@@ -26,6 +28,7 @@ export function ConfirmNumber({
   google: GoogleFlow
   onConfirmed?: (phone: string) => void
 }) {
+  const { t } = useI18n()
   const question = useRef<HTMLParagraphElement>(null)
   const shown = google.confirm !== null
   // Move focus to the question so a screen reader reads it (it appears after the pop-up closes).
@@ -39,9 +42,9 @@ export function ConfirmNumber({
       className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4"
     >
       <p id="confirm-number" ref={question} tabIndex={-1} className="font-semibold">
-        Is {formatPhone(google.confirm.phone)} your WhatsApp number?
+        {t('signIn.confirmNumber.question', { phone: formatPhone(google.confirm.phone) })}
       </p>
-      <p className="text-small text-muted">Your bookings from this phone stay with your account.</p>
+      <p className="text-small text-muted">{t('signIn.confirmNumber.text')}</p>
       <Button
         block
         loading={google.busy}
@@ -51,10 +54,10 @@ export function ConfirmNumber({
           })
         }}
       >
-        Yes, it’s mine
+        {t('signIn.confirmNumber.yes')}
       </Button>
       <Button variant="ghost" block onClick={() => void google.answer(false)}>
-        Not my number
+        {t('signIn.confirmNumber.no')}
       </Button>
     </section>
   )
@@ -62,6 +65,7 @@ export function ConfirmNumber({
 
 /** Her Google account already exists: warn before leaving this phone's guest bookings (C-014). */
 export function ExistingAccount({ google }: { google: GoogleFlow }) {
+  const { t } = useI18n()
   const heading = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     if (google.existing) heading.current?.focus()
@@ -73,16 +77,14 @@ export function ExistingAccount({ google }: { google: GoogleFlow }) {
       className="flex flex-col gap-3 rounded-card border border-line bg-warning-soft p-4"
     >
       <p id="existing-account" ref={heading} tabIndex={-1} className="font-semibold">
-        This Google account is already set up.
+        {t('signIn.existing.title')}
       </p>
-      <p className="text-small">
-        Bookings you made as a guest on this phone won’t show in it — the parlour still has them.
-      </p>
+      <p className="text-small">{t('signIn.existing.text')}</p>
       <Button block loading={google.busy} onClick={() => void google.switchToExisting()}>
-        Sign in anyway
+        {t('signIn.existing.signIn')}
       </Button>
       <Button variant="ghost" block onClick={google.stayGuest}>
-        Stay as guest
+        {t('signIn.existing.stayGuest')}
       </Button>
     </section>
   )

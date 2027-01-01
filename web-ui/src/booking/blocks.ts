@@ -1,5 +1,7 @@
 // Blocked dates (SET-008): whole days off, or one time range on one day. All dates and times are the
 // parlour's (Asia/Kolkata). BKG-002 (pick a time) and CX-003 (open now) must take closures from here (C-032).
+import { translate } from '../i18n/catalogue'
+import type { Language } from '../i18n/languages'
 
 /** blocks/{id}: from–to whole days (start and end null), or start–end on a single day; `reason` is public. */
 export interface Block {
@@ -48,10 +50,14 @@ function overlaps(b: Block, start: string, minutes: number) {
 }
 
 /** If the whole parlour date is blocked, what customers see: the owner's reason, or "Closed". */
-export function dayClosure(date: string, blocks: readonly Block[]): { reason: string } | null {
+export function dayClosure(
+  date: string,
+  blocks: readonly Block[],
+  lang: Language = 'en',
+): { reason: string } | null {
   const day = blocks.find((b) => covers(b, date) && b.start === null)
   if (!day) return null
-  return { reason: day.reason.trim() || 'Closed' }
+  return { reason: day.reason.trim() || translate(lang, 'common.closed') }
 }
 
 /** Of `times` on a date for a service of `minutes`, those no block touches. Malformed blocks are ignored. */
@@ -64,10 +70,14 @@ export function openTimes(date: string, times: readonly string[], minutes: numbe
  * The time ranges closed on a date (not whole days), with the reason customers see ("Closed" if none).
  * BKG-002 must show these next to the times it leaves out (C-032).
  */
-export function timeClosures(date: string, blocks: readonly Block[]) {
+export function timeClosures(date: string, blocks: readonly Block[], lang: Language = 'en') {
   return blocks
     .filter((b) => covers(b, date) && b.start !== null && b.end !== null)
-    .map((b) => ({ start: b.start ?? '', end: b.end ?? '', reason: b.reason.trim() || 'Closed' }))
+    .map((b) => ({
+      start: b.start ?? '',
+      end: b.end ?? '',
+      reason: b.reason.trim() || translate(lang, 'common.closed'),
+    }))
     .sort((a, b) => a.start.localeCompare(b.start))
 }
 
